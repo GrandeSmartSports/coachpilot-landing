@@ -1,6 +1,7 @@
 // Hot Trips planner: forecast in, honest week out.
 // Run: node tests/rigs-trips.test.mjs
 import { readFileSync } from "node:fs";
+import { BRAND } from "./helpers/brand.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -447,7 +448,7 @@ const ids = (r, iso) => tripsOn(r, iso).map((t) => t.planId);
   ok(png.length > 1000 && m.icons.some((i) => /icon-v4-512/.test(i.src)), "the gold hook icon ships at 512");
   const html = readFileSync(resolve(ROOT, "rigs/index.html"), "utf8");
   const touch = /rel="apple-touch-icon" href="([^"]+)"/.exec(html);
-  ok(touch && existsSync(resolve(ROOT, touch[1].slice(1))) && /apple-mobile-web-app-title" content="Rig Card"/.test(html), "iPhone home screen gets the icon and the name");
+  ok(touch && existsSync(resolve(ROOT, touch[1].slice(1))) && html.indexOf('apple-mobile-web-app-title" content="' + BRAND.short + '"') > -1, "iPhone home screen gets the icon and the name");
 }
 
 // --- one trip, asked for by name: what a crew trip page shows -------------

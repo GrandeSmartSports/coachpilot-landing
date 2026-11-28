@@ -6,12 +6,13 @@
 // is done, a refused write is dropped and reported), what a pasted link may
 // look like, and the address the Messages button opens.
 import { readFileSync } from "node:fs";
+import { BRAND } from "./helpers/brand.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = readFileSync(resolve(ROOT, "rigs/crew.js"), "utf8");
-const BRAND = readFileSync(resolve(ROOT, "rigs/brand.js"), "utf8");
+const BRAND_SRC = readFileSync(resolve(ROOT, "rigs/brand.js"), "utf8");
 
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => {
@@ -77,7 +78,7 @@ function tab(opts = {}) {
     net: opts.net || (() => ({ status: 200, body: {} })),
   };
   if (opts.extra) Object.assign(root, opts.extra);
-  new Function("window", BRAND)(root);
+  new Function("window", BRAND_SRC)(root);
   new Function("window", SRC)(root);
   const fire = (type) => (listeners[type] || []).forEach((fn) => fn({ type }));
   return { root, crew: root.RIG.crew, calls, fire, store: root.localStorage,
@@ -123,7 +124,7 @@ function server(log = []) {
   ok(J(TOKEN) === TOKEN, "a bare token is taken as it is");
   ok(J("  " + TOKEN + "\n") === TOKEN, "spaces around a pasted token do not matter");
   ok(J("https://coachpilot.org/rigs/#/join/" + TOKEN) === TOKEN, "a whole link gives its token");
-  ok(J("Coach added you to the fishing crew on Rig Card. Tap to join: https://coachpilot.org/rigs/#/join/" + TOKEN + ". See you Saturday") === TOKEN,
+  ok(J("Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: https://coachpilot.org/rigs/#/join/" + TOKEN + ". See you Saturday") === TOKEN,
     "a whole text message with the link somewhere in it gives its token");
   ok(J("coachpilot.org/rigs/#/join/" + TOKEN + "?x=1") === TOKEN, "a link with something after it still reads");
   ok(J("see you saturday") === "" && J("") === "" && J(null) === "" && J(TOKEN.slice(1)) === "" && J(TOKEN + "x") === "",
@@ -192,7 +193,7 @@ function server(log = []) {
 
 // ------------------------------------------------- the Messages address
 {
-  const words = "Coach added you to the fishing crew on Rig Card. Tap to join: https://coachpilot.org/rigs/#/join/" + TOKEN;
+  const words = "Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: https://coachpilot.org/rigs/#/join/" + TOKEN;
   const iphone = tab({ ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" });
   const ipad = tab({ ua: "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1" });
   const ipadDesk = tab({ ua: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15", navigator: { maxTouchPoints: 5 } });

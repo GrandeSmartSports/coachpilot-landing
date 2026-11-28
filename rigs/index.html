@@ -1214,6 +1214,10 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   RIG.version = "1";
 
   var app = document.getElementById("app");
+  // The app's name. brand.js loads first, but right after a deploy an old
+  // worker can serve this page before brand.js is cached: fall back to the
+  // page title (brand-check keeps it in step) instead of throwing.
+  function appName() { return (RIG.brand && RIG.brand.name) || document.title; }
   var KEY = "rig.trip.v1";
 
   var GROUPS = [
@@ -3390,7 +3394,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var names = crewUi.st && crewUi.st.crew && crewUi.st.crew.nameOpen === true ? " You get to name it." : "";
     var head = s.kind === "link" ? "A new link for " + n : s.created === false ? n + " is already on the crew" : n + " is on the crew";
     if (s.link) {
-      var words = mine + " added you to the fishing crew on " + RIG.brand.name + "." + names + " Tap to join: " + s.link;
+      var words = mine + " added you to the fishing crew on " + appName() + "." + names + " Tap to join: " + s.link;
       return '<div class="cw-share" data-share><em class="eyebrow">Next: text the link</em><p class="cw-lead"><b>' + head + ".</b> " +
         (s.kind === "link" ? "The old link has stopped working. " : "") + "Text " + f + " the link. One tap and they are in.</p>" +
         '<a class="gold cw-go" data-share-text href="' + esc(RIG.crew.textLink(words)) + '">Text ' + f + " the link</a>" +
@@ -3399,7 +3403,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         '<button class="cw-plain" type="button" data-share-done>Done</button></div>' +
         (s.manual ? cwField("This phone would not copy it. Press and hold to copy.", '<input data-share-link type="text" readonly value="' + esc(s.link) + '">') : "") + "</div>";
     }
-    var page = mine + " added you to the fishing crew on " + RIG.brand.name + "." + names + " Sign in with your phone number: " + SITE + "#/crew";
+    var page = mine + " added you to the fishing crew on " + appName() + "." + names + " Sign in with your phone number: " + SITE + "#/crew";
     return '<div class="cw-share" data-share><em class="eyebrow">Next: tell them</em><p class="cw-lead"><b>' + head + ".</b> " +
       n + " already has an account with that number. They sign in with their number and a code.</p>" +
       '<a class="gold cw-go" data-share-text href="' + esc(RIG.crew.textLink(page)) + '">Text ' + f + " the sign-in page</a>" +
@@ -3688,13 +3692,13 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       // Safari), so this says how to get back in: with a number, a code;
       // without one, the link from the text, pasted on the crew screen
       // (a tapped link opens Safari, not the Home Screen copy).
-      var how = al.got && al.got.hasPhone ? "<li>Open " + RIG.brand.name + " from there, sign in with your number, and switch this on.</li>"
-        : "<li>Open " + RIG.brand.name + " from there. It starts signed out.</li><li>Copy the link from the text you were sent, paste it on the crew screen, and switch this on.</li>";
-      out = '<div class="cw-sw-note" data-al-install><p>Add ' + RIG.brand.name + ' to your Home Screen first.</p><p>Apple only allows alerts there.</p>' +
+      var how = al.got && al.got.hasPhone ? "<li>Open " + appName() + " from there, sign in with your number, and switch this on.</li>"
+        : "<li>Open " + appName() + " from there. It starts signed out.</li><li>Copy the link from the text you were sent, paste it on the crew screen, and switch this on.</li>";
+      out = '<div class="cw-sw-note" data-al-install><p>Add ' + appName() + ' to your Home Screen first.</p><p>Apple only allows alerts there.</p>' +
         "<ol><li>Tap Share.</li><li>Tap Add to Home Screen.</li>" + how + "</ol></div>";
     } else if (al.help === "denied") {
       out = '<div class="cw-sw-note" data-al-denied>' + (RIG.crew.alerts().ios
-        ? "<p>Alerts are turned off for " + RIG.brand.name + " on this phone.</p><p>To turn them back on, open Settings, then Notifications, then " + RIG.brand.name + ", and allow notifications. Then switch this on again.</p>"
+        ? "<p>Alerts are turned off for " + appName() + " on this phone.</p><p>To turn them back on, open Settings, then Notifications, then " + appName() + ", and allow notifications. Then switch this on again.</p>"
         : "<p>Alerts are blocked for this site in your browser.</p><p>To turn them back on, open the site settings next to the address, find Notifications, and choose Allow. Then switch this on again.</p>") + "</div>";
     }
     return out + alSaid("push");
@@ -4108,7 +4112,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   function keepLate(m) { if (m && m.late && !m.shown) { m.shown = true; return m; } return null; }
   function renderCrew() {
     if (!RIG.crew) {
-      app.innerHTML = crewHead("crew") + '<section class="float cw cwcard">' + cwMsg("The crew did not load. Open " + RIG.brand.name + " once with a signal.", "no", "data-crew-msg") + "</section></div>" + tripBarHtml();
+      app.innerHTML = crewHead("crew") + '<section class="float cw cwcard">' + cwMsg("The crew did not load. Open " + appName() + " once with a signal.", "no", "data-crew-msg") + "</section></div>" + tripBarHtml();
       return;
     }
     if (!RIG.crew.session()) {
@@ -4163,7 +4167,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (joinUi.token !== token) joinUi = { token: token, peek: null, asked: false, msg: null, whoAsked: false };
     var pk = joinUi.peek, body, signed = !!(RIG.crew && RIG.crew.session()), title = "Join the crew";
     if (!pk && RIG.crew && !RIG.crew.joinToken(token)) pk = joinUi.peek = { error: "That link is not complete.", dead: true };
-    if (!RIG.crew) body = cwMsg("The crew did not load. Open " + RIG.brand.name + " once with a signal.", "no", "data-join-msg");
+    if (!RIG.crew) body = cwMsg("The crew did not load. Open " + appName() + " once with a signal.", "no", "data-join-msg");
     else if (!pk) body = cwMsg("Checking your link...", "", "data-join-msg");
     else if (pk.ok) {
       // A crew nobody has named yet is never called by its stand-in name.
@@ -5879,7 +5883,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     }
     if (!/^\d{4}-\d\d-\d\d$/.test(v.newDate || "")) v.newDate = today;
     if (!plannerReady() || !RIG.trips.plansOn) {
-      app.innerHTML = head + '<div class="cw float cwcard">' + cwMsg("The trip planner did not load. Open " + RIG.brand.name + " once with a signal.", "no", "data-cw-new-msg") + "</div></div>" + tripBarHtml();
+      app.innerHTML = head + '<div class="cw float cwcard">' + cwMsg("The trip planner did not load. Open " + appName() + " once with a signal.", "no", "data-cw-new-msg") + "</div></div>" + tripBarHtml();
       return;
     }
     var bw0 = boxWin(), psig = v.newDate + "|" + (v.newPlan || "") + "|" + (lastPlan ? lastPlan.at : "") + "|" + (cwT.readOpen || "") + "|" + (bw0 ? bw0.winFrom + "-" + bw0.winTo : "");

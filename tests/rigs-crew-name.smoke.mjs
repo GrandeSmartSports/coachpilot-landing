@@ -10,6 +10,7 @@
 // Nothing here reaches Supabase: the crew is a stub named ZZTEST crew, with
 // Sam Owner running it and Russell joining.
 import { chromium } from "@playwright/test";
+import { BRAND } from "./helpers/brand.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "./helpers/rigs-server.mjs";
@@ -535,7 +536,7 @@ try {
     await p.locator("[data-invite-send]").click();
     await p.waitForSelector("[data-share-text]");
     const words = decodeURIComponent(String(await p.locator("[data-share-text]").getAttribute("href")).replace(/^sms:[?&]body=/, ""));
-    ok(words === "Sam added you to the fishing crew on Rig Card." + (named ? "" : " You get to name it.") + " Tap to join: " + LINK,
+    ok(words === "Sam added you to the fishing crew on " + BRAND.name + "." + (named ? "" : " You get to name it.") + " Tap to join: " + LINK,
       named ? "with a named crew, the text is as it was" : "while the name is open, the text says: You get to name it", words);
     await ctx.close();
   }

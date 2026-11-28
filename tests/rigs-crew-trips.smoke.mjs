@@ -5,6 +5,7 @@
 // function are all stand-ins, and a catch-all route fails the test if the
 // page asks Supabase for anything a test did not expect.
 import { chromium } from "@playwright/test";
+import { BRAND } from "./helpers/brand.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "./helpers/rigs-server.mjs";
@@ -987,7 +988,7 @@ try {
     const p2 = await open(ctx2, base + "#/crew/new");
     await p2.waitForSelector("[data-signin]");
     ok(await p2.locator('[data-view="crewnew"]').count() === 0, "signed out, the plan a trip address shows the sign-in screen too");
-    await p2.locator("[data-join-paste]").fill("Coach added you to the fishing crew on Rig Card. Tap to join: " + SITE + "#/join/" + TOKEN);
+    await p2.locator("[data-join-paste]").fill("Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: " + SITE + "#/join/" + TOKEN);
     await p2.locator("[data-join-send]").click();
     await p2.waitForSelector('[data-view="crewnew"] [data-cw-what]');
     ok(p2.url().endsWith("#/crew/new"), "and a link pasted there signs in and stays on the page they were headed for", p2.url());

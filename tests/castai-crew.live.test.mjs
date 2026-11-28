@@ -20,6 +20,7 @@
 // down. Plain node, global fetch, nothing to install. Takes about two minutes.
 // Run: node tests/castai-crew.live.test.mjs
 import { existsSync, readFileSync } from "node:fs";
+import { BRAND } from "./helpers/brand.mjs";
 import { homedir } from "node:os";
 import { join as pathJoin } from "node:path";
 import { addDays, dayLabel, hashToken, todayIn, tripLink } from "../supabase/functions/castai-crew/crew-core.mjs";
@@ -704,7 +705,7 @@ async function alerts({ soon, later, up, lu }) {
   const ta0 = await call(M, { action: "test_alert" });
   ok(ta0.status === 200 && same(ta0.body, { ok: true, push: "none", text: "none" }), "a test alert with nothing switched on goes nowhere: none and none", ta0.text);
   const tr0 = await settled(M);
-  ok(tr0.length === 1 && keys(tr0[0], ALERT_KEYS) && tr0[0].kind === "test" && tr0[0].title === "Rig Card test" && tr0[0].body === "It works." && tr0[0].url === "https://coachpilot.org/rigs/#/crew",
+  ok(tr0.length === 1 && keys(tr0[0], ALERT_KEYS) && tr0[0].kind === "test" && tr0[0].title === BRAND.name + " test" && tr0[0].body === "It works." && tr0[0].url === "https://coachpilot.org/rigs/#/crew",
     "it is kept in the outbox, in the contract's words", JSON.stringify(tr0));
   ok(tr0[0].status === "skipped" && tr0[0].why === "alerts off" && tr0[0].channel === null && tr0[0].tripId === null && tr0[0].by.id === member.id && isoTime(tr0[0].at) && isoTime(tr0[0].sendAfter),
     "skipped, because alerts are off", JSON.stringify(tr0[0]));

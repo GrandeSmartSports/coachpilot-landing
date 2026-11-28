@@ -10,6 +10,7 @@
 // and a catch-all route fails the test if the page asks Supabase for anything
 // a test did not expect.
 import { chromium } from "@playwright/test";
+import { BRAND } from "./helpers/brand.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -443,7 +444,7 @@ try {
     await p.waitForSelector("[data-al-install]");
     const t = await text(p, "[data-al-install]");
     ok(await asked(p) === 0, "an iPhone in Safari is never asked the permission question");
-    ok(/Add Rig Card to your Home Screen first\./.test(t) && /Apple only allows alerts there\./.test(t), "it says, in two short lines, to add it to the Home Screen first and why", t);
+    ok(t.indexOf("Add " + BRAND.name + " to your Home Screen first.") > -1 && /Apple only allows alerts there\./.test(t), "it says, in two short lines, to add it to the Home Screen first and why", t);
     const lines = await p.locator("[data-al-install] p").allInnerTexts();
     ok(lines.length === 2 && lines.every((l) => l.trim().length <= 44), "two lines, both short", lines);
     const steps = await p.locator("[data-al-install] ol li").allInnerTexts();
@@ -533,7 +534,7 @@ try {
     await sw(p, "push").click();
     await p.waitForSelector("[data-al-denied]");
     const t = await text(p, "[data-al-denied]");
-    ok(/turned off/i.test(t) && /Settings/.test(t) && /Notifications/.test(t) && /Rig Card/.test(t), "refused on an iPhone: it says where in Settings to turn alerts back on", t);
+    ok(/turned off/i.test(t) && /Settings/.test(t) && /Notifications/.test(t) && t.indexOf(BRAND.name) > -1, "refused on an iPhone: it says where in Settings to turn alerts back on", t);
     ok(await on(p, "push") === false && db.prefs.push === false && !calls.fn.some((b) => b.action === "push_subscribe") && sets(calls).length === 0, "and nothing is switched on or saved");
     ok(await wide(p) <= 390, "it fits the phone", await wide(p));
     await ctx.close();
@@ -787,14 +788,14 @@ try {
     ok(s && s.title === "Coach floated a trip" && s.opts.body === "Squid at Redondo, Sat Nov 28", "a push shows the alert with the title and body the server sent", s);
     ok(s && s.opts.tag === "crew-41" && /icon-v4-192\.png$/.test(s.opts.icon), "with its tag and the Rig Card icon", s && s.opts);
     ok(s && s.opts.data.url === origin + "/rigs/#/crew/trip/t1", "and remembers the trip, on the address this copy of the app lives at", s && s.opts.data.url);
-    s = await push({ title: "Rig Card test", body: "It works.", url: "https://www.coachpilot.org/rigs/#/crew" });
-    ok(s && s.title === "Rig Card test" && s.opts.data.url === origin + "/rigs/#/crew", "the test alert opens the crew screen, from the www address too", s && s.opts.data.url);
+    s = await push({ title: BRAND.name + " test", body: "It works.", url: "https://www.coachpilot.org/rigs/#/crew" });
+    ok(s && s.title === BRAND.name + " test" && s.opts.data.url === origin + "/rigs/#/crew", "the test alert opens the crew screen, from the www address too", s && s.opts.data.url);
     s = await push({ title: "x", body: "y", url: "https://example.com/rigs/#/crew/trip/t9" });
     ok(s && s.opts.data.url === origin + "/rigs/", "a link to anyone else's site is never kept, whatever its path", s && s.opts.data.url);
     s = await push({ title: "x", body: "y", url: "https://coachpilot.org/fields/#/x" });
     ok(s && s.opts.data.url === origin + "/rigs/", "nor one to another part of coachpilot.org", s && s.opts.data.url);
     s = await push("plain words, not JSON");
-    ok(s && s.title === "Rig Card" && s.opts.body === "plain words, not JSON" && s.opts.data.url === origin + "/rigs/#/trips", "a push that is not JSON still shows something sensible", s);
+    ok(s && s.title === BRAND.name && s.opts.body === "plain words, not JSON" && s.opts.data.url === origin + "/rigs/#/trips", "a push that is not JSON still shows something sensible", s);
 
     // A tap: the notification closes and the open app goes to that trip.
     const tap = (url) => worker.evaluate((u) => { let closed = 0; return alertTapped({ close() { closed++; }, data: u === null ? undefined : { url: u } }).then((went) => ({ went, closed })); }, url);

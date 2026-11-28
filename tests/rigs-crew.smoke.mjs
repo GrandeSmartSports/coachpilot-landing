@@ -4,6 +4,7 @@
 // Nothing here reaches Supabase: a catch-all route answers anything a test
 // did not expect and the test fails if that list is not empty.
 import { chromium } from "@playwright/test";
+import { BRAND } from "./helpers/brand.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "./helpers/rigs-server.mjs";
@@ -511,7 +512,7 @@ try {
     await p.locator("[data-join-send]").click();
     await p.waitForFunction(() => /does not look like a crew link/i.test(document.querySelector("[data-join-msg]")?.innerText || ""));
     ok(calls.fn.filter((b) => b.action === "join").length === 0, "a paste that is not a link says so and asks nobody");
-    await p.locator("[data-join-paste]").fill("Coach added you to the fishing crew on Rig Card. Tap to join: " + LINK);
+    await p.locator("[data-join-paste]").fill("Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: " + LINK);
     await p.locator("[data-join-send]").click();
     await p.waitForSelector('[data-view="trips"]');
     ok(calls.fn.some((b) => b.action === "join" && b.token === TOKEN && !b.peek) && calls.verify.length === 1, "the whole pasted text joins", calls.fn);
@@ -570,7 +571,7 @@ try {
     ok(inv.name === "Grandpa" && inv.phone === "253 555 0148", "the name and number go to the function", inv);
     ok(/^Text Grandpa the link$/i.test((await text(p, "[data-share-text]")).trim()), "after adding: Text Grandpa the link", await text(p, "[data-share-text]"));
     const href = await p.locator("[data-share-text]").getAttribute("href");
-    const words = "Coach added you to the fishing crew on Rig Card. Tap to join: " + LINK;
+    const words = "Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: " + LINK;
     ok(href === "sms:&body=" + encodeURIComponent(words), "it opens Messages on an iPhone with the words and the link written", href);
     ok(/^Copy the link$/.test((await text(p, "[data-share-copy]")).trim()), "and Copy the link");
     await p.locator("[data-share-copy]").click();
@@ -1109,7 +1110,7 @@ try {
     ok(shown.trip.title === "Coach floated a trip" && shown.trip.opts.body === "Squid at Redondo, Sat Nov 28" && shown.trip.opts.data.url === origin + "/rigs/#/crew/trip/t1",
       "a push shows the title and words the function sent, and remembers the trip link", shown.trip);
     ok(shown.elsewhere.opts.data.url === origin + "/rigs/", "a link that is not Rig Card's own is never kept", shown.elsewhere.opts.data.url);
-    ok(shown.text.title === "Rig Card" && shown.text.opts.body === "plain words" && shown.empty.title === "Rig Card" && shown.empty.opts.body.length > 0, "a push that is not JSON, or empty, still shows something sensible", shown);
+    ok(shown.text.title === BRAND.name && shown.text.opts.body === "plain words" && shown.empty.title === BRAND.name && shown.empty.opts.body.length > 0, "a push that is not JSON, or empty, still shows something sensible", shown);
     const went = await sw.evaluate((o) => openRig(o + "/rigs/#/crew/trip/t1"), origin);
     await p.waitForFunction(() => location.hash === "#/crew/trip/t1", null, { timeout: 3000 }).catch(() => {});
     ok(went === "sent" && await p.evaluate(() => location.hash) === "#/crew/trip/t1", "a tap on an alert sends the open app to that trip", went + " " + await p.evaluate(() => location.hash));
