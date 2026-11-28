@@ -471,9 +471,15 @@ try {
   // A page already on #/crew is not moved by going to #/crew again: it is opened afresh.
   await mp.goto(base + "#/crew", { waitUntil: "load" });
   await mp.reload({ waitUntil: "load" });
-  ok(await until(() => count(mp, "[data-namepick-card] [data-namepick-own]").then((n) => n === 1)) && (await text(mp, "[data-view] > .hero h1")).trim() === "The crew",
-    "the member's crew screen opens on Name the crew, titled The crew", await text(mp, "[data-view] > .hero h1"));
+  ok(await until(() => count(mp, "[data-crew-name-later]").then((n) => n === 1)) && await count(mp, "[data-namepick-own]") === 0 && (await text(mp, "[data-view] > .hero h1")).trim() === "The crew",
+    "the member's crew screen shows one quiet line, No name yet. Name it, no picker, titled The crew", await text(mp, "[data-view] > .hero h1"));
   ok(!(await screenText(mp)).includes(CREW), "with the stand-in name nowhere on it");
+  await mp.locator("[data-namepick-open]").click();
+  ok(await until(() => count(mp, "[data-namepick-card] [data-namepick-own]").then((n) => n === 1)), "Name it opens the picker");
+  await mp.locator("[data-namepick-close]").click();
+  ok(await until(() => count(mp, "[data-namepick-card]").then((n) => n === 0)) && (await call(owner.token, { action: "state" })).body.crew.nameOpen === true, "Leave it closes it, and the server still has the crew unnamed");
+  await mp.locator("[data-namepick-open]").click();
+  await until(() => count(mp, "[data-namepick-card] [data-namepick-own]").then((n) => n === 1));
   await mp.locator('[data-namepick="Two Fish Pros"]').click();
   ok(await mp.locator("[data-namepick-own]").inputValue() === "Two Fish Pros" && (await text(mp, "[data-jersey-name]")).trim().toUpperCase() === "TWO FISH PROS", "a tapped name goes in the box and on the jersey");
   await settle();

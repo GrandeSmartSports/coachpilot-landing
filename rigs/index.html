@@ -3236,8 +3236,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       openRow: "", addOpen: false, invNum: false, ended: false };
   }
   var crewUi = crewFresh(), joinUi = { token: null }, crewQuiet = false, crewLoad = 0, cwBusy = {};
-  // nameUi: { name } of someone who has just joined a crew with no name yet,
-  // while the step that asks them to name it is up. null the rest of the time.
+  // nameUi: { name } of whoever has the naming step (#/crew/name) up. Only
+  // opening the step by hand sets it; joining no longer does. null the rest of the time.
   var nameUi = null;
   // cwEnded: the sign-in ended by itself (the server said it is gone), not by Sign out.
   var cwEnded = false, cwSigningOut = false;
@@ -3385,11 +3385,9 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // takes the first card.
   function shareHtml() {
     var s = crewUi.share, mine = firstName(crewUi.st && crewUi.st.me && crewUi.st.me.name), n = esc(s.name), f = esc(firstName(s.name));
-    // While nobody has named the crew, the text says the one joining gets to.
-    var names = crewUi.st && crewUi.st.crew && crewUi.st.crew.nameOpen === true ? " You get to name it." : "";
     var head = s.kind === "link" ? "A new link for " + n : s.created === false ? n + " is already on the crew" : n + " is on the crew";
     if (s.link) {
-      var words = mine + " added you to the fishing crew on Rig Card." + names + " Tap to join: " + s.link;
+      var words = mine + " added you to the fishing crew on Rig Card. Tap to join: " + s.link;
       return '<div class="cw-share" data-share><em class="eyebrow">Next: text the link</em><p class="cw-lead"><b>' + head + ".</b> " +
         (s.kind === "link" ? "The old link has stopped working. " : "") + "Text " + f + " the link. One tap and they are in.</p>" +
         '<a class="gold cw-go" data-share-text href="' + esc(RIG.crew.textLink(words)) + '">Text ' + f + " the link</a>" +
@@ -3398,7 +3396,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         '<button class="cw-plain" type="button" data-share-done>Done</button></div>' +
         (s.manual ? cwField("This phone would not copy it. Press and hold to copy.", '<input data-share-link type="text" readonly value="' + esc(s.link) + '">') : "") + "</div>";
     }
-    var page = mine + " added you to the fishing crew on Rig Card." + names + " Sign in with your phone number: " + SITE + "#/crew";
+    var page = mine + " added you to the fishing crew on Rig Card. Sign in with your phone number: " + SITE + "#/crew";
     return '<div class="cw-share" data-share><em class="eyebrow">Next: tell them</em><p class="cw-lead"><b>' + head + ".</b> " +
       n + " already has an account with that number. They sign in with their number and a code.</p>" +
       '<a class="gold cw-go" data-share-text href="' + esc(RIG.crew.textLink(page)) + '">Text ' + f + " the sign-in page</a>" +
@@ -3409,10 +3407,12 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   var CREW_GETS = "They see the trips you plan, say if they are going, and split the gear.";
 
   // ---- the crew's name ------------------------------------------------------
-  // Whoever joins names the crew (Coach, 11/27: "let Russ choose on his
-  // invite"). Until somebody does, the stored name is only a stand-in and is
-  // never shown: a title says "The crew", a sentence "their fishing crew".
-  // The first name saved closes naming; after that only the owner renames it.
+  // Naming is optional and nobody is asked: not on the invite, not after
+  // joining. Until somebody names it, the stored name is only a stand-in and
+  // is never shown: a title says "The crew", a sentence "their fishing crew".
+  // Anyone on the crew can name it from the crew screen (a quiet "Name it"
+  // line, or #/crew/name by hand). The first name saved closes naming; after
+  // that only the owner renames it.
   var CREW_NAMES = ["Plateau Pro Staff", "Bonney Lake Skunk Works", "Two Fish Pros", "Sponsored by Nobody", "Professional (Allegedly)", "Twelve Trips Two Fish"];
   function crewTitle(crew) { return crew && crew.name && crew.nameOpen !== true ? crew.name : "The crew"; }
   // A jersey with the crew's name across the chest: what the name is for.
@@ -3468,7 +3468,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       '<label class="cw-fld cw-nameown"><span class="vh">The crew\'s name</span><input data-namepick-own data-keep="crewPick" data-enter="data-namepick-save" type="text" maxlength="60" ' +
         'autocomplete="off" autocapitalize="words" placeholder="Or write your own" value="' + kv("crewPick") + '"></label>' +
       '<button class="gold cw-go" type="button" data-namepick-save>Save</button>' +
-      (step ? '<button class="cw-plain" type="button" data-namepick-later>Later</button>' : "") +
+      (step ? '<button class="cw-plain" type="button" data-namepick-later>Later</button>'
+        : '<button class="cw-plain" type="button" data-namepick-close>Leave it</button>') +
       cwSaid(crewUi.pickMsg, "", "data-namepick-msg");
   }
   // A tapped name, or a letter typed: the box, the names and the jersey
@@ -3539,9 +3540,9 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       });
     });
   }
-  // Right after joining a crew that has no name yet: one small step to name
-  // it, then Hot Trips. Opened again (a reload), it shows only while the
-  // crew's name is still open and this person is not the one who runs it.
+  // The small step to name the crew. Nothing in the app sends anyone here:
+  // it opens only for someone who goes to #/crew/name by hand, and shows only
+  // while the crew's name is still open and this person does not run it.
   function renderCrewName() {
     if (!RIG.crew || !RIG.crew.session()) { location.replace("#/crew"); return; }
     var st = crewSt(), c = st && st.crew;
@@ -3555,6 +3556,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     }
     if (cwT.nav) crewUi.pickMsg = null;
     var me = (nameUi && nameUi.name) || (st && st.me && st.me.name) || "";
+    if (!nameUi && me) nameUi = { name: me };
     var top = crewTop("crewname", { title: "Name the crew", chips: me ? '<span class="chip"><b>You are in,</b> ' + esc(firstName(me)) + "</span>" : "" });
     var body = !c && !nameUi ? '<section class="float cw cwcard cw-wait-card">' + cwMsg("Loading the crew...", "", "data-crew-msg") + "</section>"
       : '<section class="float cw cwcard cw-namecard" data-namepick-card>' + namePickHtml(true) + "</section>";
@@ -3880,9 +3882,9 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     }
     var owner = r.crew.role === "owner", people = r.members || [], alone = owner && people.length < 2;
     var n = people.length, crewName = crewTitle(r.crew), next = nextCrewTrip(r), share = crewUi.share;
-    // While nobody has named the crew, anyone on it but the owner is asked to,
-    // first thing; after Later, in one line, until they open it.
-    var naming = r.crew.nameOpen === true && !owner, later = naming && !crewUi.pickOpen && saidLater(r.crew.id), picking = naming && !later;
+    // While nobody has named the crew, a member sees one quiet line, never the
+    // whole picker unasked; "Name it" opens the picker, "Leave it" closes it.
+    var naming = r.crew.nameOpen === true && !owner, later = naming && !crewUi.pickOpen, picking = naming && !later;
     // The title row: how many, who runs it, and for the owner a small Rename.
     var chips = '<span class="chip" data-crew-count><b>' + n + "</b>" + (n === 1 ? " person" : " people") + "</span>" +
       (owner ? '<span class="chip">You run it</span>' + (crewUi.nameEdit === "crew" ? "" : '<button class="chip" type="button" data-crew-edit>Rename</button>') : "") +
@@ -3915,7 +3917,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     // The owner, while the crew has no name: one line on who names it.
     if (owner && r.crew.nameOpen === true && crewUi.nameEdit !== "crew" && !(share && share.at === "first")) {
       first += '<div class="cw-namenote" data-crew-name-open>' + jerseyHtml("", "sm") + "<span>" +
-        (alone ? "The next person to join names the crew." : "No name yet. Anyone on the crew can pick it.") + "</span></div>";
+        "No name yet. Anyone on the crew can name it.</span></div>";
     }
     if (later) {
       first += '<div class="cw-namenote" data-crew-name-later>' + jerseyHtml("", "sm") +
@@ -4193,7 +4195,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         // Join sits right under who added you, so it is in view above Safari's
         // bottom bar even on a small iPhone; what joining gets you comes after.
         body = meetHtml(pk.by || "", pk.name) + '<em class="eyebrow">You are invited</em><p class="cw-lead" data-join-who>' + esc(said) +
-            (open ? " <span data-join-names>You get to name it.</span>" : "") + "</p>" +
+            "</p>" +
           '<button class="gold cw-go" type="button" data-join-go>Join</button>' +
           cwSaid(joinUi.msg, me && me.none ? "This phone is signed in, but not on a crew." : "One tap and you are in. No password.", "data-join-msg") +
           getsHtml(pk.by || "", pk.name);
@@ -4223,12 +4225,6 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     joinUi = { token: null };
     // A link pasted on the way to a trip stays on that trip. Otherwise: the week.
     if (/^#\/?crew\/(new$|trip\/)/.test(location.hash || "")) { crewRedraw(true); return; }
-    // A crew with no name yet: the one who just joined names it first, then the week.
-    if (r && r.name && r.nameOpen === true) {
-      nameUi = { name: r.name };
-      location.replace("#/crew/name");
-      return;
-    }
     var s = RIG.crew.session();
     welcome(r && r.name ? "You are in, " + firstName(r.name) + ". Here is the crew's week." : "You are signed in.",
       r && r.name ? faceOf(s && s.userId, r.name, "lg") : '<i class="cw-okmark" aria-hidden="true">' + TICK + "</i>");
@@ -4456,7 +4452,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       location.replace("#/trips");
       return true;
     }
-    // After Later, the crew screen's one line opens the whole picker.
+    // The crew screen's one line opens the whole picker.
+    if (t.closest("[data-namepick-close]")) { crewUi.pickOpen = false; crewUi.pickMsg = null; crewUi.vals.crewPick = ""; crewRedraw(); return true; }
     if (t.closest("[data-namepick-open]")) { crewUi.pickOpen = true; crewUi.pickMsg = null; crewRedraw(); window.scrollTo(0, 0); return true; }
     if (t.closest("[data-crew-name-reopen]")) { nameReopen(); return true; }
     if (t.closest("[data-me-edit]")) { nameOpen("me"); return true; }
