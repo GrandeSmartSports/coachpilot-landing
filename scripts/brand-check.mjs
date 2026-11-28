@@ -10,9 +10,20 @@ const ctx = { window: {} }; ctx.self = ctx.window;
 vm.createContext(ctx);
 vm.runInContext(readFileSync(resolve(ROOT, "rigs/brand.js"), "utf8"), ctx);
 const b = ctx.window.RIG.brand;
-const p = resolve(ROOT, "rigs/manifest.webmanifest");
-let s = readFileSync(p, "utf8");
-const out = s.replace(/("name"\s*:\s*)"[^"]*"/, "$1" + JSON.stringify(b.name))
-  .replace(/("short_name"\s*:\s*)"[^"]*"/, "$1" + JSON.stringify(b.short));
-if (out !== s) { writeFileSync(p, out); console.log("manifest updated to " + b.name + " / " + b.short); }
-else console.log("manifest already matches " + b.name + " / " + b.short);
+const changed = [];
+function rewrite(file, fn) {
+  const p = resolve(ROOT, file);
+  const before = readFileSync(p, "utf8");
+  const after = fn(before);
+  if (after !== before) { writeFileSync(p, after); changed.push(file); }
+}
+rewrite("rigs/manifest.webmanifest", (s) =>
+  s.replace(/("name"\s*:\s*)"[^"]*"/, "$1" + JSON.stringify(b.name))
+   .replace(/("short_name"\s*:\s*)"[^"]*"/, "$1" + JSON.stringify(b.short)));
+// sw.js cannot read brand.js, so its visible names are written here:
+// the offline page title and the two default notification titles.
+rewrite("rigs/sw.js", (s) =>
+  s.replace(/(<title>)[^<]*(<\/title>)/, (m, a, c) => a + b.name + c)
+   .replace(/(let d = \{ title: )"[^"]*"/, (m, a) => a + JSON.stringify(b.name))
+   .replace(/(d\.title \|\| )"[^"]*"/, (m, a) => a + JSON.stringify(b.name)));
+console.log(changed.length ? "updated " + changed.join(", ") + " to " + b.name + " / " + b.short : "already match " + b.name + " / " + b.short);

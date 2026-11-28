@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = readFileSync(resolve(ROOT, "rigs/crew.js"), "utf8");
+const BRAND = readFileSync(resolve(ROOT, "rigs/brand.js"), "utf8");
 
 let pass = 0, fail = 0;
 const ok = (c, m, extra) => {
@@ -76,6 +77,7 @@ function tab(opts = {}) {
     net: opts.net || (() => ({ status: 200, body: {} })),
   };
   if (opts.extra) Object.assign(root, opts.extra);
+  new Function("window", BRAND)(root);
   new Function("window", SRC)(root);
   const fire = (type) => (listeners[type] || []).forEach((fn) => fn({ type }));
   return { root, crew: root.RIG.crew, calls, fire, store: root.localStorage,

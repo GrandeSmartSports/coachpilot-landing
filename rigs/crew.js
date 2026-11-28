@@ -1358,13 +1358,13 @@
   function registration() { return within(Promise.resolve(root.navigator.serviceWorker.ready), limit()); }
   function pushSubscribe() {
     var a = alerts(), asked;
-    if (a.needsInstall) return Promise.resolve({ error: "Add Rig Card to your Home Screen first. Apple only allows alerts there.", needsInstall: true });
+    if (a.needsInstall) return Promise.resolve({ error: "Add " + RIG.brand.name + " to your Home Screen first. Apple only allows alerts there.", needsInstall: true });
     if (!a.supported) return Promise.resolve({ error: "This browser cannot show alerts.", unsupported: true });
     if (!session()) return Promise.resolve({ signedOut: true });
     // Asked right here, inside the tap, or the phone will not show the question.
     try { asked = Promise.resolve(root.Notification.requestPermission()); } catch (e) { asked = Promise.resolve("denied"); }
     return asked.then(function (perm) {
-      if (perm !== "granted") return { error: "Alerts are turned off for Rig Card on this phone. Turn them on in the phone's settings, then try again.", denied: true };
+      if (perm !== "granted") return { error: "Alerts are turned off for " + RIG.brand.name + " on this phone. Turn them on in the phone's settings, then try again.", denied: true };
       return hello({ fresh: true }).then(function (h) {
         if (!h || !h.vapidKey) return h && h.offline ? { offline: true } : { error: "Alerts are not ready yet. Try again later." };
         return registration().then(function (reg) {
