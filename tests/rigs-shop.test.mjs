@@ -75,6 +75,82 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(/^Squid, /.test(S2.today.head) && /^8 to 12: fair/.test(S2.today.line), "wx null with a saved read: the saved read is shown", S2.today);
   const bad = S.lines({ ...base, wx: {}, tides: {}, flow: {} });
   ok(bad.today && typeof bad.today.line === "string" && bad.today.line.length > 0, "an empty forecast never throws, never blank", bad.today);
+  ok(bad.today.line === "No forecast yet", "an empty forecast says so, never 'Nothing worth the drive'", bad.today);
+  // A saved read from weeks ago no longer covers today: plan() has no days.
+  const old = { wx: forecast(["2026-11-10", "2026-11-11", "2026-11-12"]), tides: {}, flow: {} };
+  const stale = S.lines({ ...base, wx: null, tides: null, flow: null, saved: old }).today;
+  ok(stale.line === "No forecast yet" && !/worth the drive/.test(stale.line), "a stale saved read says No forecast yet, not a false 'nothing worth the drive'", stale);
+}
+
+// ---- errors are not hidden as a load ---------------------------------------------
+{
+  const warns = [], keep = ctx.console.warn;
+  ctx.console.warn = (...a) => { warns.push(a.join(" ")); };
+  const boom = S.lines({ ...base, wx: null, tides: null, flow: null, saved: { wx: { redondo: { hours: [{}] } }, tides: {}, flow: {} } }).today;
+  ok(boom.line !== "Checking the water" && boom.head === "Today" && boom.line, "a planner error never claims 'Checking the water'", boom);
+  ok(warns.length > 0, "and it is logged with console.warn", warns);
+  // Only the read is guarded: a read that throws falls back to the trip's own words, the pick stays.
+  warns.length = 0;
+  const realRead = T.read;
+  T.read = () => { throw new Error("read broke"); };
+  const rb = S.lines({ ...base }).today;
+  T.read = realRead;
+  ok(/^Squid, /.test(rb.head) && rb.line && rb.line !== "Checking the water" && /^#\/trips\/2026-/.test(rb.href), "a read that throws keeps the call's pick and a real line", rb);
+  ok(warns.some((w) => /read broke/.test(w)), "the read failure is logged", warns);
+  ctx.console.warn = keep;
+}
+
+// ---- today: the day, and the saved window per kind -----------------------------
+{
+  // 30 mph tonight, calm tomorrow: the call is tomorrow evening, and the line says so.
+  const windy = forecast([NIGHT, "2026-11-28", "2026-11-29"]);
+  for (const id of Object.keys(windy)) for (const h of windy[id].hours) if (h.t.startsWith(NIGHT)) { h.wind = 30; h.gust = 40; }
+  const b = { ...base, wx: windy, nowHour: 12 };
+  const p = T.plan({ today: NIGHT, wx: windy, tides: TIDES, flow: {} });
+  const c = T.theCall(p, { nowHour: 12 });
+  ok(c.day.iso !== NIGHT, "fixture sanity: the call is a later day", c.day.iso);
+  const L = S.lines(b).today;
+  const words = c.headline.split(". ")[0];
+  ok(L.line.indexOf(words) === 0, "a later day's pick says its day first: " + words, L);
+  ok(L.href === "#/trips/" + encodeURIComponent(c.day.iso + "~" + c.trip.planId), "and its href is that day's trip", L.href);
+  const t2 = S.lines({ ...b, nowHour: 22 }).today;
+  ok(t2.line.indexOf(c.day.iso === NIGHT ? "Tonight" : words) === 0, "late tonight too", t2);
+  // A pick for today carries no day word.
+  const td = S.lines({ ...base }).today;
+  ok(!/^(Tonight|This |Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/.test(td.line), "today's own pick has no day word", td.line);
+}
+{
+  // The saved window is kept per kind: night for squid, day for a trout pond or the river.
+  const store = {};
+  ctx.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const M = T.myWin;
+  // Squid night (dark kind), saved night window 20-0, saved day window 7-11 as well.
+  M.set("dark", "20:00", "00:00"); M.set("day", "07:00", "11:00");
+  const night = S.lines({ ...base, win: undefined }).today;
+  ok(/^8 to 12: fair/.test(night.line), "a dark pick reads through the saved night window", night);
+  // A day pick: trout at Bonney Lake on 12/05 with evenings windy.
+  const D5 = "2026-12-05", spots = T.spots;
+  const wx5 = {};
+  for (const s of spots) {
+    const hours = [], sun = { [D5]: { rise: 7.6, set: 16.3 } };
+    for (let h = 0; h < 24; h++) hours.push({ t: `${D5}T${pad(h)}:00`, temp: 48, rain: 0, pop: 0, wind: h >= 15 ? 30 : 3, gust: h >= 15 ? 40 : 6, clouds: 40 });
+    wx5[s.id] = { hours, sun };
+  }
+  const p5 = T.plan({ today: D5, wx: wx5, tides: {}, flow: {} });
+  const c5 = T.theCall(p5, { nowHour: 6 });
+  const kind5 = !c5.none && M.kindOf(c5.trip.planId);
+  console.log("note: 12/05 call", c5.none ? "none" : c5.trip.planId + " " + kind5 + " " + c5.day.iso);
+  if (!c5.none && kind5 === "day") {
+    const day = S.lines({ ...base, today: D5, nowHour: 6, wx: wx5, tides: {}, win: undefined }).today;
+    ok(!/dark by then|after dark/.test(day.line), "a day pick is not judged by the night window", day.line);
+    const own = S.lines({ ...base, today: D5, nowHour: 6, wx: wx5, tides: {}, win: M.hours(M.get("day")) }).today;
+    ok(day.line === own.line, "it reads through the saved day window", [day.line, own.line]);
+  } else ok(false, "fixture: a day-kind pick on 12/05", c5.none ? "none" : c5.trip.planId);
+  // An explicit win still overrides.
+  const over = S.lines({ ...base, win: { winFrom: 20, winTo: 0 } }).today;
+  ok(over.line === night.line, "an explicit win overrides the saved ones", over.line);
+  M.clear("dark"); M.clear("day");
+  delete ctx.localStorage;
 }
 
 // ---- learn of the day ----------------------------------------------------------
@@ -107,7 +183,8 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(tokul > 0, "fixture sanity: the next season's run card has gear to get or check", tokul);
   ok(L.ready && L.ready.head === "Get ready", "ready has its head", L.ready);
   ok(L.ready.line === `Steelhead, Dec 1: ${tokul} things`, "the real data on 11/27: steelhead opens Dec 1, count = need + check", L.ready.line);
-  ok(L.ready.href === "#/trips/" + encodeURIComponent("2026-12-01~steelhead-tokul") + "/gear", "href is the run card's gear section", L.ready.href);
+  ok(L.ready.href === "#/trips/~steelhead-tokul/gear", "href is the plan's own gear card, which needs no forecast day", L.ready.href);
+  ok(/^#\/trips\/~[a-z0-9-]+\/gear$/.test(L.ready.href) && T.runs[L.ready.href.split("/")[2].slice(1)] && T.plans.some((p) => p.id === L.ready.href.split("/")[2].slice(1)), "and that plan has a run card to open", L.ready.href);
 
   // Nothing to get: the same season with every item owned. Stub the run card, restore after.
   const run = T.runs["steelhead-tokul"], keep = run.gear;
@@ -117,6 +194,14 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   run.gear = keep.slice(0, 1).map((g) => ({ ...g, s: "need" }));
   ok(S.lines({ ...base }).ready.line === "Steelhead, Dec 1: 1 thing", "one thing is singular", S.lines({ ...base }).ready.line);
   run.gear = keep;
+
+  // The Puyallup shuts Sun to Tue; its Wednesday reopening is not a season start.
+  for (const d of ["2026-08-19", "2026-09-02", "2026-09-16", "2026-09-23"]) {
+    const r = S.lines({ ...base, today: d }).ready;
+    ok(!r || !/^(King, (Aug 26|Sep 2|Sep 9)|Coho, (Sep 23|Sep 30))\b/.test(r.line), "no weekly Puyallup reopening as a start on " + d, r);
+  }
+  const sep2 = S.lines({ ...base, today: "2026-09-02" }).ready;
+  ok(!sep2 || !/^King, Sep 9/.test(sep2.line), "2026-09-02 is not 'King, Sep 9'", sep2);
 
   // No season starts within 30 days: ready is null. 2027-01-15 has the squid, steelhead and the rest all running.
   const mid = S.lines({ ...base, today: "2027-01-15" });

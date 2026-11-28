@@ -92,6 +92,23 @@ try {
   ok(st && st.href === "#/learn/guides/start" && st.t === "Start here in Washington" && st.art >= 6, "Learn's Start here opens with Start here in Washington, with its picture", st);
   const first = await page.evaluate(() => [...document.querySelectorAll("[data-learn-first] .row")].map((r) => r.dataset.knot || r.dataset.cast));
   ok(first.join() === "arbor-knot,double-uni,palomar,dropper-loop,pendulum-cast", "Learn these first: arbor, double uni, Palomar, dropper loop, and the pier swing", first);
+  // The shop's Get ready link (rigs/shop.js) opens a plan's gear with no forecast day behind it.
+  await go("#/trips/~steelhead-tokul/gear", '[data-view="card"][data-run="steelhead-tokul"] .gear li');
+  const gearLink = await page.evaluate(() => ({ hash: location.hash, n: document.querySelectorAll('[data-view="card"] .gear li').length, h1: document.querySelector(".hero h1").textContent }));
+  ok(gearLink.hash === "#/trips/~steelhead-tokul/gear" && gearLink.n > 3 && /Gear/.test(gearLink.h1), "a plan's gear card opens from #/trips/~plan/gear, no forecast day needed", gearLink);
+  await go("#/learn", "[data-learn-first] .row");
+  // A first open on an old cache has no shop.js: Learn still draws its first list.
+  {
+    const bare = await ctx.newPage(), bareErrors = [];
+    bare.on("pageerror", (e) => bareErrors.push(e.message));
+    await bare.route("**/rigs/shop.js*", (r) => r.abort());
+    await bare.clock.setFixedTime(NOW);
+    await bare.goto(`http://127.0.0.1:${PORT}/rigs/#/learn`, { waitUntil: "load" });
+    await bare.waitForSelector("[data-learn-first] .row", { timeout: 15000 }).catch(() => {});
+    const rows = await bare.evaluate(() => ({ shop: typeof (window.RIG && RIG.shop), rows: [...document.querySelectorAll("[data-learn-first] .row")].map((r) => r.dataset.knot || r.dataset.cast) }));
+    ok(rows.shop === "undefined" && rows.rows.length >= 4 && bareErrors.length === 0, "shop.js missing: the Learn tab still draws its first knots", { rows, bareErrors });
+    await bare.close();
+  }
   ok(/^Learn these first/.test(await page.textContent("[data-learn-first] .sect")), "and the heading says learn, since the pier swing is not tied");
   const lv = await page.evaluate(() => [...document.querySelectorAll("[data-learn-first] .row")].map((r) => ({ lv: (r.querySelector(".badge.lv") || {}).textContent || "", any: [...r.querySelectorAll(".badge")].map((b) => b.textContent).join() })));
   ok(lv.every((r) => /^(Easy|Medium|Tricky|Hard)$/.test(r.lv) && !/video/i.test(r.any)), "each row carries its level as a tinted badge, and no \"1 video\" pill", lv);

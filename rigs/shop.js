@@ -48,24 +48,46 @@
 
   function titleName(name) { return String(name || "").replace(/ at /, ", "); }
 
+  function warn(what, e) {
+    try { if (root.console && root.console.warn) root.console.warn("shop: " + what + ": " + (e && e.message ? e.message : e)); } catch (x) { /* nowhere to say it */ }
+  }
+  // The saved window for this kind of trip (night for a dark one, day for a
+  // daylight one), unless the caller hands one in.
+  function winFor(o, t) {
+    if (o.win !== undefined) return o.win;
+    var M = RIG.trips && RIG.trips.myWin;
+    try { return M ? M.hours(M.get(M.kindOf(t.planId))) : null; } catch (e) { return null; }
+  }
+
   function todayLine(o, src) {
     var loading = { head: "Today", line: "Checking the water", href: "#/trips" };
+    var none = { head: "Today", line: "No forecast yet", href: "#/trips" };
     if (!src || !src.wx) return loading;
     var T = RIG.trips;
     if (!T || !T.plan || !T.theCall) return loading;
+    var p, c;
     try {
-      var p = T.plan({ today: o.today, wx: src.wx, tides: src.tides || {}, flow: src.flow || {}, waters: src.waters });
-      var c = T.theCall(p, { nowHour: o.nowHour });
-      if (c.none) return { head: "Today", line: c.headline, href: "#/trips" };
-      var t = c.trip, r = null;
-      if (T.read) {
+      p = T.plan({ today: o.today, wx: src.wx, tides: src.tides || {}, flow: src.flow || {}, waters: src.waters });
+      // A forecast that stops before today has no days: say so, never "nothing worth the drive".
+      if (!p || !p.days || !p.days.length) return none;
+      c = T.theCall(p, { nowHour: o.nowHour });
+    } catch (e) { warn("the week", e); return none; }
+    if (c.none) return { head: "Today", line: c.headline, href: "#/trips" };
+    var t = c.trip, r = null, w = winFor(o, t);
+    if (T.read) {
+      try {
         r = T.read({ planId: t.planId, iso: c.day.iso, from: t.from, to: t.to,
-          winFrom: o.win ? o.win.winFrom : null, winTo: o.win ? o.win.winTo : null,
+          winFrom: w ? w.winFrom : null, winTo: w ? w.winTo : null,
           wx: src.wx, tides: src.tides || {}, flow: src.flow || {}, nowHour: c.day.iso === o.today ? o.nowHour : null });
-      }
-      return { head: titleName(t.name), line: (r && r.headline) || t.when || t.slot || c.headline,
-        href: "#/trips/" + encodeURIComponent(c.day.iso + "~" + t.planId) };
-    } catch (e) { return loading; }
+      } catch (e) { warn("the read", e); r = null; }
+    }
+    var line = (r && r.headline) || t.when || t.slot || c.headline;
+    // A pick for another day says its day ("Tomorrow evening", "Monday evening").
+    if (c.day.iso !== o.today) {
+      var day = String(c.headline || "").split(". ")[0];
+      if (day) line = day + (line.indexOf(":") === -1 ? ": " : ", ") + line;
+    }
+    return { head: titleName(t.name), line: line, href: "#/trips/" + encodeURIComponent(c.day.iso + "~" + t.planId) };
   }
 
   function fishName(species) {
@@ -83,7 +105,12 @@
     T.plans.forEach(function (p) {
       var run = T.runs[p.id];
       if (!run || p.gen || p.access) return;
-      var on = function (d) { return !!T.season(p, d) && T.ruleOn(p, d) === "confirmed"; };
+      // Weekly closures (the Puyallup, Sunday to Tuesday) are masked: a Wednesday
+      // reopening is not a new season.
+      var open = {};
+      for (var k in p) open[k] = p[k];
+      open.closedDays = null;
+      var on = function (d) { return !!T.season(open, d) && T.ruleOn(p, d) === "confirmed"; };
       prev = on(plus(today, 0));
       for (i = 1; i <= AHEAD; i++) {
         cur = plus(today, i);
@@ -102,7 +129,8 @@
     return {
       head: "Get ready",
       line: n ? fish + ", " + when + ": " + n + (n === 1 ? " thing" : " things") : "Next up: " + fish.toLowerCase() + ", " + when + ". You have the gear.",
-      href: "#/trips/" + encodeURIComponent(best.day.iso + "~" + best.plan.id) + "/gear"
+      // The plan's own gear card: opens with no forecast day behind it.
+      href: "#/trips/" + encodeURIComponent("~" + best.plan.id) + "/gear"
     };
   }
 
