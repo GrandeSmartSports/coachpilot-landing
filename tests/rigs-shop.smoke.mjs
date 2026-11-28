@@ -9,8 +9,14 @@
 // thumb-sized and no label covers another at 360, 390 by 664 and 1280; every
 // word reads under all eight skies; the night shop is lit; only gear the app
 // knows he owns is drawn; the calendar is this month; the corkboard pins the
-// crew's next trip; the dock's home button goes home. Nothing here reaches a
-// real server (the weather is faked, the crew is stubbed).
+// crew's next trip; the dock's home button goes home. Round 1 (behaviour):
+// opening the shop signed in asks the crew for fresh state and the corkboard
+// follows it; a trip in progress shows on the shop without a bar over the
+// lines; the sky follows the forecast when it lands; Today's eyebrow says
+// This week over another day's pick; one forecast load is shared; the sky
+// button is named on every screen; every way in is tapped for real; opening
+// a knot or cast moves Learn on. Nothing here reaches a real server (the
+// weather is faked, the crew is stubbed).
 import { chromium } from "@playwright/test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +30,7 @@ const ok = (c, m, extra) => {
   if (c) { pass++; console.log("ok  ", m); }
   else { fail++; console.log("FAIL", m, extra === undefined ? "" : String(typeof extra === "string" ? extra : JSON.stringify(extra)).slice(0, 700)); }
 };
-const watchdog = setTimeout(() => { console.log("FAIL watchdog\n\n" + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); }, 300000);
+const watchdog = setTimeout(() => { console.log("FAIL watchdog\n\n" + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); }, 480000);
 watchdog.unref?.();
 
 // 2026-11-27, the day after Thanksgiving, noon: Task 2's fixture day
@@ -34,8 +40,10 @@ const DAYS = ["2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-0
 // 2027-01-15: every season already running, so nothing starts within 30 days.
 const JAN = new Date("2027-01-15T12:00:00-08:00");
 const JAN_DAYS = ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21"];
-// 10 PM the same day: night.
+// 10 PM the same day: night. 3:30 PM: the forecast's sky is overcast (90%
+// cloud), the engine's guess before it lands is golden hour.
 const NIGHT_AT = new Date("2026-11-27T22:00:00-08:00");
+const LATE_DAY = new Date("2026-11-27T15:30:00-08:00");
 const SPOTS = ["kayaks", "rods", "board", "pegboard", "chest", "calendar"];
 const WANT = { kayaks: ["Trips", "#/trips"], rods: ["Learn", "#/learn"], board: ["Crew", "#/crew"], pegboard: ["Gear", "#/gear"], chest: ["Catches", "#/catches"], calendar: ["Seasons", "#/learn/guides/year"] };
 
@@ -99,6 +107,47 @@ const clearOf = (page) => page.evaluate(() => {
   return { things, art, labels };
 });
 const gap = (a, b) => Math.hypot(Math.max(0, a.x - b.r, b.x - a.r), Math.max(0, a.y - b.b, b.y - a.b));
+// A trip in progress on this phone: two cards in it (rig.trip.v1).
+const tripGoing = (ctx) => ctx.addInitScript(() => { try { localStorage.setItem("rig.trip.v1", JSON.stringify({ cards: ["squid-gear", "squid-regs"] })); } catch (e) { /* none */ } });
+// The crew server, stubbed, behind the real crew.js: state answers with the
+// trips the test says the server has now. Anything else asked of Supabase is
+// listed in calls.other (the test wants it empty).
+const COACH = { id: "u-coach", name: "Coach" }, CREWROW = { id: "c1", name: "ZZTEST crew", role: "owner" };
+const SESSION = { token: "tok-123", refresh: "ref-123", at: Date.now() + 36e5, userId: "u-coach" };
+async function crewServer(ctx, trips) {
+  const calls = { state: 0, fn: [], other: [] };
+  const answer = (r, status, body) => r.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+  // (the lakes and rules feeds are the forecast's, faked by fake(): left to it)
+  await ctx.route(/geigvuysptjvvqanumld\.supabase\.co/, (r) => { if (/castai-(waters|rules)/.test(r.request().url())) return r.fallback(); calls.other.push(r.request().method() + " " + r.request().url()); return answer(r, 404, { error: "not stubbed" }); });
+  await ctx.route(/functions\/v1\/castai-crew/, (r) => {
+    const b = JSON.parse(r.request().postData() || "{}");
+    calls.fn.push(b.action);
+    if (b.action === "state") { calls.state++; return answer(r, 200, { me: COACH, crew: CREWROW, members: [{ id: "u-coach", name: "Coach", role: "owner", alerts: false, signIn: "code" }], trips: trips(), sms: true }); }
+    if (b.action === "hello") return answer(r, 200, { ok: true, sms: true, vapidKey: "BKey" });
+    return answer(r, 200, { ok: true });
+  });
+  return calls;
+}
+// Signed in on this phone, with the crew's state as it was last saved.
+const signedIn = (ctx, savedTrips) => ctx.addInitScript(([ses, saved]) => {
+  if (sessionStorage.getItem("seeded")) return;
+  localStorage.setItem("rig.session.v1", JSON.stringify(ses));
+  localStorage.setItem("rig.crew.v1", JSON.stringify(saved));
+  sessionStorage.setItem("seeded", "1");
+}, [SESSION, { me: COACH, crew: CREWROW, members: [], trips: savedTrips, sms: true, at: NOW.getTime() - 6e5 }]);
+const pinOf = (page) => page.evaluate(() => { const c = document.querySelector('[data-view="shop"] [data-pin-card]'); return c ? { id: c.getAttribute("data-pin-card"), text: [...c.querySelectorAll("text")].map((x) => x.textContent.trim()).join(" ") } : null; });
+// A point a thumb can press on a spot's painted thing itself (not its tap
+// ground, not under a label), from a grid over what is drawn.
+const onThing = (page, id) => page.evaluate((id) => {
+  const g = document.querySelector('[data-view="shop"] svg g[data-spot="' + id + '"]'), a = g && g.closest("a");
+  let u = null;
+  g.querySelectorAll(":scope > *:not(.sh-hit)").forEach((e) => { const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : { x: b.left, y: b.top, r: b.right, b: b.bottom }; });
+  for (const fy of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) for (const fx of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+    const x = u.x + (u.r - u.x) * fx, y = Math.max(0, u.y) + (Math.min(innerHeight, u.b) - Math.max(0, u.y)) * fy, h = document.elementFromPoint(x, y);
+    if (h && h !== g && g.contains(h) && !h.closest(".sh-hit") && h.closest("a") === a) return { x, y, el: (h.className && h.className.baseVal) || h.tagName };
+  }
+  return null;
+}, id);
 
 try {
   browser = await chromium.launch();
@@ -157,7 +206,12 @@ try {
     ok(t && t.href === callHref, "Today names the same trip as Hot Trips' call", [t && t.href, callHref]);
     ok(l && want.names.indexOf(l.line) !== -1 && l.line === want.L.learn.line && l.href === want.L.learn.href, "Learn is the day's pick from Learn these first", [l, want.L.learn]);
     ok(g && g.line === "Steelhead, Dec 1: " + want.need + " things" && g.href === "#/trips/~steelhead-tokul/gear", "Get ready: Task 2's fixture day, steelhead opens Dec 1", [g, want.need]);
-    ok(r.every((x) => /Today|Learn|Get ready/.test(x.text)), "each row says which line it is", r.map((x) => x.text));
+    ok(r.every((x) => /^(Today|This week|Learn|Get ready)/.test(x.text)), "each row says which line it is", r.map((x) => x.text));
+    // Today's eyebrow: "Today" only over a pick for today. On 11/27 at noon
+    // the week's best is another day (Task 2's fixture), so it says This week.
+    const when = await page.evaluate(() => { const e = document.querySelector('[data-shop-line="today"] [data-line-when]'); return e ? e.textContent.trim() : null; });
+    ok(want.L.today.day && want.L.today.day !== "2026-11-27" && when === "This week" && when === want.L.today.when,
+      "Today's row over a pick for " + want.L.today.day + ": its eyebrow reads This week, not Today", [when, want.L.today.day, want.L.today.when]);
     ok(!errors.length, "no page errors", errors);
     await ctx.close();
   }
@@ -206,6 +260,17 @@ try {
     ok(r[0] && r[0].k === "today" && !/Checking/.test(r[0].text) && r[0].text.length > 5 && r[0].text.length < 60 && r[0].href === "#/trips",
       "offline with nothing saved: Today says something true and short, not checking forever", r[0]);
     ok(await page.locator("[data-spot-label]").count() === 6, "and the shop still stands");
+    // The fallback follows the line's loading state, not its words: with
+    // Task 2's "Checking" said another way, offline still says something true.
+    await page.evaluate(() => {
+      const real = RIG.shop.line;
+      RIG.shop.line = (k, o) => { const v = real(k, o); return k === "today" && v && v.line === "Checking the water" ? Object.assign({}, v, { line: "Looking at the water" }) : v; };
+      location.hash = "#/learn"; location.hash = "#/";
+    });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="today"]');
+    await page.waitForFunction(() => !/Looking|Checking/.test((document.querySelector('[data-shop-line="today"]') || {}).textContent || "Looking"), null, { timeout: 8000 }).catch(() => {});
+    const r2 = await rows(page);
+    ok(r2[0] && !/Looking|Checking/.test(r2[0].text) && r2[0].line === r[0].line, "the offline line follows the loading state, not Task 2's words for it", [r[0], r2[0]]);
     ok(!errors.length, "no page errors offline", errors);
     await ctx.close();
   }
@@ -249,8 +314,9 @@ try {
     await page.waitForSelector('[data-view="shop"]', { timeout: 8000 }).catch(() => {});
     const s = await page.evaluate(() => ({ view: !!document.querySelector('[data-view="shop"]'),
       labels: [...document.querySelectorAll("[data-spot-label]")].map((l) => [l.getAttribute("data-spot-label"), l.textContent.trim(), l.getAttribute("href")]),
-      today: !!document.querySelector('[data-shop-line="today"]') }));
+      today: (document.querySelector('[data-shop-line="today"]') || {}).textContent || "" }));
     ok(s.view && s.labels.length === 6 && s.labels.every(([id, t, h]) => WANT[id] && WANT[id][0] === t && WANT[id][1] === h) && s.today, "shop.js missing: the first screen still stands with its six ways in and Today", s);
+    ok(/^This week/.test(s.today) && !/week.*week/i.test(s.today), "and Today says This week once, not twice (" + s.today + ")", s.today);
     ok(!errors.length, "no page errors without shop.js", errors);
     await ctx.close();
   }
@@ -347,13 +413,35 @@ try {
   // ---- contrast under all eight skies, and night is lit --------------------
   {
     const { ctx, page, errors } = await open();
+    await tripGoing(ctx); // so the trip's few words on the sky are read under every sky too
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
     await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    // a crew trip pinned, so the pinned card's words are on the picture too
+    await page.evaluate(() => {
+      const st = () => ({ me: { id: "u", name: "Coach" }, crew: { id: "c", name: "Crew" }, members: [], sms: true, trips: [{ id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] }] });
+      RIG.crew.session = () => ({ token: "t", userId: "u" }); RIG.crew.cached = st; RIG.crew.state = () => Promise.resolve(st());
+    });
     for (const id of SKIES) {
       await sky(page, id);
-      const u = await unreadable(page, '[data-view="shop"]');
-      ok(u.n >= 6 + 3 && !u.bad.length, id + ": every label and line on the shop can be read (" + u.n + " pieces of text)", u.bad);
+      // every piece of text the shop shows: each label, each line's words, and the words painted in the picture
+      const want = await page.evaluate(() => {
+        const v = document.querySelector('[data-view="shop"]'), out = [];
+        const walk = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!n.nodeValue.trim() || n.parentElement.closest(".vh,[hidden]")) continue;
+          const r = document.createRange(); r.selectNodeContents(n);
+          for (const b of r.getClientRects()) if (b.width >= 3 && b.height >= 3) out.push({ t: n.nodeValue.trim().slice(0, 28), svg: !!n.parentElement.closest("svg") });
+        }
+        return out;
+      });
+      const u = await unreadable(page, '[data-view="shop"]', { svg: true });
+      const key = (x) => x.t + (x.svg ? "@svg" : "");
+      const missed = want.map(key).filter((k) => !u.seen.some((x) => key(x) === k));
+      const painted = want.filter((x) => x.svg).map((x) => x.t);
+      ok(want.length >= 6 + 6 + 1 && want.some((x) => x.t === "2 cards in this trip") && painted.includes("NOV") && painted.includes("SAT") && painted.includes("28") && u.n === want.length && !missed.length,
+        id + ": every label, every word of the three lines and every word painted in the picture is measured (" + u.n + " of " + want.length + ")", { missed, painted });
+      ok(!u.bad.length, id + ": and every one can be read", u.bad);
     }
     // night: measure what the lights add, not the brightest warm pixel. The
     // same screen with the light group shown and hidden: each lamp's cone
@@ -478,7 +566,9 @@ try {
         pin: !!svg.querySelector("[data-pin]"), card: !!svg.querySelector("[data-pin-card]") };
     });
     ok(g.kitKayaks === 2 && g.kayaks === 2, "two kayaks, his two", g);
-    ok(g.kitRods >= 5 && g.rods === Math.min(g.kitRods, g.rack) && g.rack >= g.kitRods, "the rack holds his rods, one drawn for each owned rod", g);
+    const kit = await page.evaluate(() => ({ ids: RIG.shop.kit.rods.map((r) => r.id), cap: RIG.shop.rack, drawn: [...document.querySelectorAll('[data-view="shop"] svg [data-rod]')].map((e) => e.getAttribute("data-rod")) }));
+    // (the rack stands them in its own order, a bare rod between reels, so the ids are compared as a set)
+    ok(kit.ids.length >= 5 && g.rods === Math.min(kit.ids.length, kit.cap) && kit.drawn.slice().sort().join() === kit.ids.slice(0, kit.cap).sort().join(), "the rack holds his rods: one drawn for each rod in RIG.shop.kit, up to the rack's " + kit.cap, kit);
     ok(g.lures === 0, "no lures on the pegboard yet: none drawn that no data confirms", g.lures);
     ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|YETI|GRANDE|TORTILLA/i.test(g.text) && g.jersey === 0, "no brand or model names and no jerseys in the drawing", g.text);
     ok(g.month === "2026-11" && /\bNOV\b/.test(g.cal), "the calendar shows this month", g);
@@ -527,6 +617,238 @@ try {
     await page.mouse.click(k.x, k.y);
     await page.waitForSelector('[data-view="trips"]', { timeout: 5000 }).catch(() => {});
     ok(/#\/trips$/.test(page.url()), "tapping the kayaks themselves opens Trips", page.url());
+    ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- signed in: opening the shop asks the crew, and the corkboard follows ----
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await fake(ctx, { days: DAYS, now: NOW });
+    // Saved on the phone: the Sat 28 idea. Since then the crew called it off
+    // and planned Sunday the 29th.
+    let server = [{ id: "t1", date: "2026-11-28", status: "done", title: "Chum on the Green", going: [] }, { id: "t2", date: "2026-11-29", status: "planned", title: "Coho on the Green", from: 7, going: [] }];
+    const calls = await crewServer(ctx, () => server);
+    await signedIn(ctx, [{ id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] }]);
+    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForFunction(() => { const c = document.querySelector('[data-view="shop"] [data-pin-card]'); return c && c.getAttribute("data-pin-card") === "t2"; }, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    let pin = await pinOf(page);
+    ok(calls.state === 1 && pin && pin.id === "t2" && /SUN/.test(pin.text) && /\b29\b/.test(pin.text), "opening the shop asks the crew for fresh state once, and the board pins what the crew has now (Sun 29, not the saved Sat 28)", { asked: calls.state, pin });
+    // Back from Messages while on the shop: what the crew did meanwhile is asked for, and the board follows.
+    server = [{ id: "t2", date: "2026-11-29", status: "done", title: "Coho on the Green", going: [] }, { id: "t3", date: "2026-11-30", status: "idea", title: "Squid at Redondo", from: 18, going: [] }];
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.waitForFunction(() => { const c = document.querySelector('[data-view="shop"] [data-pin-card]'); return c && c.getAttribute("data-pin-card") === "t3"; }, null, { timeout: 5000 }).catch(() => {});
+    pin = await pinOf(page);
+    ok(calls.state === 2 && pin && pin.id === "t3" && /MON/.test(pin.text) && /\b30\b/.test(pin.text), "back on the shop from another app: the crew is asked again and the board repaints (Mon 30)", { asked: calls.state, pin });
+    // All of it gone: the board is an empty pin again.
+    server = [{ id: "t3", date: "2026-11-30", status: "done", title: "Squid at Redondo", going: [] }];
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.waitForFunction(() => !document.querySelector('[data-view="shop"] [data-pin-card]') && !!document.querySelector('[data-view="shop"] [data-pin="empty"]'), null, { timeout: 5000 }).catch(() => {});
+    ok(!(await pinOf(page)) && await page.locator('[data-view="shop"] [data-pin="empty"]').count() === 1, "and when nothing is ahead any more, the board is an empty pin");
+    ok(!calls.other.length, "nothing else is asked of the crew servers", calls.other);
+    ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- the next trip is worked out once: the board pins Trips' first crew card ----
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await fake(ctx, { days: DAYS, now: NOW });
+    // two on Sunday (the earlier start first), one with no start, one done, one past
+    const trips = [{ id: "late", date: "2026-11-29", status: "idea", title: "Squid", from: 18, going: [] }, { id: "early", date: "2026-11-29", status: "planned", title: "Coho", from: 6, going: [] },
+      { id: "open", date: "2026-11-29", status: "idea", title: "Chum", going: [] }, { id: "gone", date: "2026-11-28", status: "done", title: "Old", going: [] }, { id: "was", date: "2026-11-26", status: "planned", title: "Past", going: [] }];
+    const calls = await crewServer(ctx, () => trips);
+    await signedIn(ctx, trips);
+    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
+    await page.goto(base + "#/trips", { waitUntil: "load" });
+    await page.waitForSelector("[data-cw-trips] [data-cw-trip]");
+    const first = await page.getAttribute("[data-cw-trips] [data-cw-trip]", "data-cw-trip");
+    await page.click(".dock [data-home]");
+    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
+    const pin = await pinOf(page);
+    ok(first === "early" && pin && pin.id === first, "the corkboard pins the same trip the Trips tab lists first (" + first + ")", { first, pin });
+    ok(!calls.other.length, "nothing else asked", calls.other);
+    await ctx.close();
+  }
+
+  // ---- a trip in progress: nothing covers the three lines -------------------
+  for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await tripGoing(ctx);
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
+    await page.waitForTimeout(150);
+    const tag = vp.width + "x" + vp.height;
+    const t = await page.evaluate(() => {
+      const row = document.querySelector('[data-shop-line="ready"]'), lines = document.querySelector("[data-shop-lines]"), bar = document.querySelector(".tripbar");
+      const r = row.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { row: [Math.round(r.top), Math.round(r.bottom)], lines: Math.round(lines.getBoundingClientRect().bottom), bar: bar ? [Math.round(bar.getBoundingClientRect().top), Math.round(bar.getBoundingClientRect().bottom)] : null,
+        onRow: !!(hit && hit.closest('[data-shop-line="ready"]')), hit: hit ? hit.className || hit.tagName : null, vh: innerHeight, sh: document.documentElement.scrollHeight };
+    });
+    ok(t.onRow && t.lines <= t.vh && !t.bar, tag + " with a trip going: Get ready is in plain view and its tap is its own (no bar over it)", t);
+    ok(t.sh <= t.vh + 1, tag + " with a trip going: the shop and its three lines are still the whole first screen", t);
+    // the shop says the trip is going: a few words on the sky, clear of everything
+    const go = await page.evaluate(() => {
+      const v = document.querySelector('[data-view="shop"]'), e = v.querySelector("[data-shop-going]");
+      if (!e) return null;
+      const R = (x) => { const b = x.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; }, b = R(e);
+      const hit = document.elementFromPoint((b.x + b.r) / 2, (b.y + b.b) / 2);
+      const others = [...v.querySelectorAll("[data-spot-label], [data-shop-lines], svg [data-kayak], svg [data-rod], svg [data-prop], svg [data-hook], svg [data-pin]")].map(R);
+      const eave = v.querySelector(".sh-gutter"), dock = document.querySelector(".dock");
+      return { text: e.textContent.replace(/\s+/g, " ").trim(), href: e.getAttribute("href"), box: b, own: !!(hit && e.contains(hit)), vw: innerWidth, vh: innerHeight,
+        clash: others.filter((o) => b.x < o.r - 0.5 && o.x < b.r - 0.5 && b.y < o.b - 0.5 && o.y < b.b - 0.5).length,
+        dock: Math.round(dock.getBoundingClientRect().bottom), eave: eave ? Math.round(eave.getBoundingClientRect().top) : null };
+    });
+    ok(go && go.text === "2 cards in this trip" && go.href === "#/trips" && go.own && go.box.x >= 0 && go.box.r <= go.vw && go.box.y >= go.dock && go.box.b <= go.eave && !go.clash,
+      tag + " with a trip going: the shop says so on its sky (\"2 cards in this trip\"), under the dock, over the roof, covering nothing", go);
+    await page.click('[data-shop-line="ready"]', { timeout: 4000 }).catch(() => {});
+    await page.waitForFunction(() => /#\/trips\/~/.test(location.hash), null, { timeout: 5000 }).catch(() => {});
+    ok(/#\/trips\/~steelhead-tokul\/gear$/.test(page.url()), tag + " with a trip going: tapping Get ready opens its gear", page.url());
+    if (vp.width === 390 && vp.height === 664) {
+      await page.goto(base, { waitUntil: "load" });
+      await page.waitForSelector('[data-view="shop"] [data-shop-going]', { timeout: 4000 }).catch(() => {});
+      await page.click('[data-view="shop"] [data-shop-going]', { timeout: 4000 }).catch(() => {});
+      await page.waitForSelector('[data-view="trips"]', { timeout: 5000 }).catch(() => {});
+      ok(/#\/trips$/.test(page.url()) && await page.locator(".tripbar [data-mode-field]").count() === 1, "tapping it opens Hot Trips, where the trip's bar and Field mode are", page.url());
+    }
+    ok(!errors.length, tag + " with a trip going: no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- every way in, tapped for real: six things, six labels, with and without a trip ----
+  for (const going of [false, true]) {
+    const { ctx, page, errors } = await open();
+    if (going) await tripGoing(ctx);
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const home = async () => {
+      await page.evaluate(() => { location.hash = "#/"; });
+      await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+      await page.waitForTimeout(60);
+    };
+    const went = [], missed = [];
+    for (const id of SPOTS) {
+      await home();
+      await page.click('[data-view="shop"] [data-spot-label="' + id + '"]', { timeout: 4000 }).catch(() => {});
+      await page.waitForFunction((h) => location.hash === h, WANT[id][1], { timeout: 4000 }).catch(() => {});
+      const h1 = await page.evaluate(() => location.hash);
+      (h1 === WANT[id][1] ? went : missed).push("label " + id + " -> " + h1);
+      await home();
+      const at = await onThing(page, id);
+      if (!at) { missed.push("thing " + id + ": no point on it"); continue; }
+      await page.mouse.click(at.x, at.y);
+      await page.waitForFunction((h) => location.hash === h, WANT[id][1], { timeout: 4000 }).catch(() => {});
+      const h2 = await page.evaluate(() => location.hash);
+      (h2 === WANT[id][1] ? went : missed).push("thing " + id + " (" + at.el + ") -> " + h2);
+    }
+    ok(went.length === 12 && !missed.length, (going ? "with a trip going" : "no trip") + ": each of the twelve ways in (six things, six labels) opens its place when tapped", missed.length ? missed : went);
+    ok(!errors.length, "no page errors tapping every way in", errors);
+    await ctx.close();
+  }
+
+  // ---- a fresh phone: the sky follows the forecast when it lands -----------
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await fake(ctx, { days: DAYS, now: LATE_DAY });
+    let release; const gate = new Promise((r) => { release = r; });
+    await ctx.route(/api\.open-meteo\.com/, async (route) => { await gate; await route.fallback(); });
+    const page = await ctx.newPage(); await page.clock.setFixedTime(LATE_DAY);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const before = await page.evaluate(() => document.documentElement.getAttribute("data-sky"));
+    release();
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return !!t; }, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(150);
+    const after = await page.evaluate(() => {
+      const c = RIG.trips.cached(), w = c && c.wx && (c.wx.redondo || c.wx[Object.keys(c.wx)[0]]), hr = w && w.hours.filter((x) => x.t.slice(0, 13) === "2026-11-27T15")[0];
+      return { sky: document.documentElement.getAttribute("data-sky"), want: RIG.sky.resolve(15.5, w && w.sun && w.sun["2026-11-27"], { clouds: hr ? hr.clouds : null, rain: 0 }, "auto").id,
+        theme: document.querySelector('meta[name="theme-color"]').getAttribute("content"), filled: !!document.querySelector('[data-shop-line="today"] [data-line-head]') };
+    });
+    ok(before === "golden" && after.want === "overcast", "3:30 PM on a fresh phone: the sky starts on the engine's guess (golden), the forecast says overcast", [before, after]);
+    ok(after.filled && after.sky === after.want, "when the forecast lands the shop takes the real sky at once (" + after.sky + "), with no wait for the ten-minute tick", after);
+    ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- one forecast load: a quick tap from the shop to Trips shares it ----
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await fake(ctx, { days: DAYS, now: NOW });
+    let release; const gate = new Promise((r) => { release = r; });
+    const asked = [];
+    await ctx.route(/api\.open-meteo\.com/, async (route) => { const u = new URL(route.request().url()); if (u.hostname === "api.open-meteo.com") asked.push(u.pathname); await gate; await route.fallback(); });
+    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label="kayaks"]');
+    await page.click('[data-view="shop"] [data-spot-label="kayaks"]');
+    await page.waitForSelector('[data-view="trips"]');
+    await page.waitForTimeout(200);
+    release();
+    await page.waitForSelector('[data-view="trips"] [data-call]', { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    ok(asked.length === 1, "the shop then a quick tap to Trips: the weather is asked for once, not twice (" + asked.length + ")", asked);
+    ok(await page.locator('[data-view="trips"] [data-call]').count() === 1, "and Hot Trips draws from that one load");
+    ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- the sky button is named on every screen, even with its word hidden ----
+  {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await ctx.route(/open-meteo|tidesandcurrents|water\.noaa|castai-/, (r) => r.abort());
+    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    const named = () => page.evaluate(() => [...document.querySelectorAll("[data-skymode]")].map((b) => ({ label: b.getAttribute("aria-label"), word: getComputedStyle(b.querySelector("[data-skylabel]")).display })));
+    const seen = {};
+    for (const h of ["#/", "#/trips", "#/water", "#/fish", "#/learn", "#/crew"]) {
+      await page.goto("about:blank");
+      await page.goto(base + h, { waitUntil: "load" });
+      await page.waitForSelector("[data-skymode]");
+      seen[h] = await named();
+    }
+    // Hot Trips with no signal: Try again draws the screen again, and the forecast still does not come
+    await page.goto("about:blank");
+    await page.goto(base + "#/trips", { waitUntil: "load" });
+    await page.waitForSelector("[data-week] [data-refresh]", { timeout: 12000 }).catch(() => {});
+    await page.click("[data-week] [data-refresh]", { timeout: 4000 }).catch(() => {});
+    await page.waitForSelector("[data-week] [data-refresh]", { timeout: 12000 }).catch(() => {});
+    seen["#/trips after Try again"] = await named();
+    const bad = Object.entries(seen).filter(([, v]) => !(v.length === 1 && v[0].word === "none" && /sky/i.test(v[0].label || "")));
+    ok(Object.keys(seen).length === 7 && !bad.length, "360 wide: the sky button shows its coin alone, and on every screen its aria-label still names it", bad.length ? bad : seen);
+    ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- opening a knot or a cast marks it seen, and Learn moves on ----------
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="learn"]');
+    const read = () => page.evaluate(() => { const a = document.querySelector('[data-shop-line="learn"]'); return { line: a.querySelector("[data-line-text]").textContent, href: a.getAttribute("href") }; });
+    const a = await read();
+    await page.click('[data-shop-line="learn"]', { timeout: 4000 }).catch(() => {});
+    await page.waitForFunction((h) => location.hash === h, a.href, { timeout: 5000 }).catch(() => {});
+    await page.waitForSelector('[data-view="card"], [data-card]', { timeout: 5000 }).catch(() => {});
+    const seen1 = await page.evaluate(() => JSON.parse(localStorage.getItem("rig.learnseen.v1") || "[]"));
+    await page.click(".dock [data-home]");
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="learn"]');
+    const b = await read();
+    ok(page.url().endsWith("#/") && seen1.length === 1 && a.href.endsWith("/" + seen1[0]) && b.line !== a.line && b.href !== a.href,
+      "opening Learn's pick (" + a.line + ") marks it seen, and back home Learn moves on (" + b.line + ")", { a, b, seen1 });
+    // the next one opened from the Learn tab, not the shop, counts the same
+    await page.evaluate((h) => { location.hash = h; }, b.href);
+    await page.waitForFunction((h) => location.hash === h, b.href);
+    await page.waitForTimeout(150);
+    await page.click(".dock [data-home]");
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="learn"]');
+    const c = await read(), seen2 = await page.evaluate(() => JSON.parse(localStorage.getItem("rig.learnseen.v1") || "[]"));
+    ok(seen2.length === 2 && c.line !== a.line && c.line !== b.line, "the next one opened at its own address: both are kept, and Learn offers a third (" + c.line + ")", { c, seen2 });
     ok(!errors.length, "no page errors", errors);
     await ctx.close();
   }

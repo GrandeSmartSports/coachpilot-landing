@@ -148,6 +148,25 @@ try {
     await ctx.close();
   }
 
+  // Signed out, the first screen (the shop) is the same: it demands nothing
+  // and asks the crew servers for nothing, even coming back from another app.
+  {
+    const ctx = await browser.newContext(phone);
+    const calls = await stub(ctx);
+    const p = await ctx.newPage();
+    const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(base, { waitUntil: "load" });
+    await p.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const words = await screenText(p);
+    ok(await p.locator("[data-crew-gate], [data-signin], [data-phone]").count() === 0 && !/\bsign(ed|ing)?[ -]?(in|up)\b|\blog ?in\b|\bjoin\b/i.test(words), "signed out, the shop demands no sign-in", words.match(/\bsign(ed|ing)?[ -]?(in|up)\b|\blog ?in\b|\bjoin\b/i));
+    ok(await p.locator('[data-view="shop"] [data-pin="empty"]').count() === 1 && await p.locator("[data-pin-card]").count() === 0, "signed out, the corkboard has its empty pin");
+    await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await later(400);
+    ok(calls.fn.length === 0 && calls.other.length === 0, "signed out, the shop asks the crew servers for nothing, back from another app too", calls.fn.concat(calls.other));
+    ok(errs.length === 0, "no page errors", errs.join(" | "));
+    await ctx.close();
+  }
+
   // Signed out, with a real week on screen: the four tabs and a run card
   // say nothing about signing in, apart from that one row.
   {

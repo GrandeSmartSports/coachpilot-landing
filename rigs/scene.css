@@ -622,6 +622,13 @@
 .shop.bare .shop-tag{position:relative;transform:none;min-height:44px;padding:0 18px;font-size:13.5px}
 .shop.bare .shop-tag::before{display:none}
 
+/* a trip in progress: a glass chip on the shop's own sky, a gold light in
+   it (on), clear of the room and of the lines; a thumb-sized tap round it */
+.shop-going{position:absolute;z-index:2;left:50%;transform:translate(-50%,-50%);gap:7px;color:var(--t1);text-decoration:none}
+.shop-going i{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 28%,transparent)}
+.shop-going::after{content:"";position:absolute;inset:-8px -4px}
+.shop-going:focus-visible{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 0 5px color-mix(in srgb,var(--shore) 78%,transparent)}
+
 /* the three lines: one card across the foot of the picture */
 .shop-lines{position:relative;z-index:3;margin:-36px 16px 0;padding:3px 0}
 .shop-lines .sl{display:flex;align-items:center;gap:12px;padding:11px 14px 11px 18px;color:inherit}
@@ -755,8 +762,10 @@
 .sh-calsky{fill:color-mix(in oklab,var(--accent) 22%,var(--paper))}
 .sh-calhill{fill:color-mix(in oklab,var(--accent) 85%,var(--ink))}
 .sh-calwater{fill:color-mix(in oklab,var(--accent) 52%,var(--paper))}
-.sh-calband,.sh-pinband{fill:var(--accent)}
-.sh-caltext{fill:var(--paper);font:700 12.5px/1 "Barlow Condensed",sans-serif;letter-spacing:1.2px}
+.sh-calband{fill:color-mix(in oklab,var(--accent) 46%,var(--paper))}
+.sh-pinband{fill:var(--accent)}
+/* the month in dark print on a light band: the sun's patch lifts both, and it still reads */
+.sh-caltext{fill:var(--ink);font:700 12.5px/1 "Barlow Condensed",sans-serif;letter-spacing:1.2px}
 .sh-calday{fill:var(--shade);opacity:.14}
 .sh-calpast{fill:var(--shade);opacity:.36}
 .sh-caltoday{fill:var(--gold)}

@@ -59,9 +59,13 @@
     try { return M ? M.hours(M.get(M.kindOf(t.planId))) : null; } catch (e) { return null; }
   }
 
+  // when: the row's eyebrow. "Today" only over a pick for today; a pick for
+  // another day is the week's best, and no pick at all is not today's either,
+  // so "This week". day: the pick's day. loading: the forecast is not here
+  // yet (the screen reads this, never the words, to say when it will not come).
   function todayLine(o, src) {
-    var loading = { head: "Today", line: "Checking the water", href: "#/trips" };
-    var none = { head: "Today", line: "No forecast yet", href: "#/trips" };
+    var loading = { head: "Today", line: "Checking the water", href: "#/trips", when: "This week", loading: true };
+    var none = { head: "Today", line: "No forecast yet", href: "#/trips", when: "This week" };
     if (!src || !src.wx) return loading;
     var T = RIG.trips;
     if (!T || !T.plan || !T.theCall) return loading;
@@ -72,7 +76,7 @@
       if (!p || !p.days || !p.days.length) return none;
       c = T.theCall(p, { nowHour: o.nowHour });
     } catch (e) { warn("the week", e); return none; }
-    if (c.none) return { head: "Today", line: c.headline, href: "#/trips" };
+    if (c.none) return { head: "Today", line: c.headline, href: "#/trips", when: "This week" };
     var t = c.trip, r = null, w = winFor(o, t);
     if (T.read) {
       try {
@@ -87,7 +91,8 @@
       var day = String(c.headline || "").split(". ")[0];
       if (day) line = day + (line.indexOf(":") === -1 ? ": " : ", ") + line;
     }
-    return { head: titleName(t.name), line: line, href: "#/trips/" + encodeURIComponent(c.day.iso + "~" + t.planId) };
+    return { head: titleName(t.name), line: line, href: "#/trips/" + encodeURIComponent(c.day.iso + "~" + t.planId),
+      when: c.day.iso === o.today ? "Today" : "This week", day: c.day.iso };
   }
 
   function fishName(species) {
@@ -493,11 +498,14 @@
   }
   function join(a, b, pad) { return [Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[2], b[2]) + pad, Math.max(a[3], b[3]) + pad]; }
 
-  // paint(el, { owned: { kayaks, rods }, glow, today: "YYYY-MM-DD", pin: { id, dow, day } | null, top })
+  // paint(el, { owned: { kayaks, rods }, glow, today: "YYYY-MM-DD", pin: { id, dow, day } | null, top, going })
   // Draws one SVG with the six spots, and a label by each, into el, fitted
   // to el's own shape. top: where the dock's foot is, in CSS pixels from the
   // top of el (the dock floats on the sky); a band of sky always shows
   // under it. Day or night is not asked: scene.css lights the room by the sky.
+  // going: the cards in the trip in progress (0 or none: no trip). The trip
+  // says so in a few words on that band of sky, a way to Hot Trips, where
+  // its bar and Field mode are; nothing covers the lines under the picture.
   function paint(el, o) {
     if (!el) return;
     borrow();
@@ -761,7 +769,9 @@
       var p = lab[x.id];
       return '<a class="shop-tag" href="' + x.href + '" data-spot-label="' + x.id + '" style="left:' + Math.round((p.x / 390) * 10000) / 100 + "%;top:" + Math.round((p.y / H) * 10000) / 100 + '%">' + esc(x.label) + "</a>";
     }).join("");
-    el.innerHTML = svg + tags;
+    var going = o.going > 0 ? '<a class="chip shop-going" href="#/trips" data-shop-going style="top:' + Math.round(((top + skyB) / 2 / H) * 10000) / 100 + '%"><i></i><span>' +
+      o.going + (o.going === 1 ? " card" : " cards") + " in this trip</span></a>" : "";
+    el.innerHTML = svg + tags + going;
     el.setAttribute("data-painted", pw + "x" + ph);
     return { hooks: peg.hooks };
   }

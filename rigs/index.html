@@ -1717,11 +1717,13 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         (t[0] === tab ? "true" : "false") + '">' + t[1] + "</button>";
     }).join("");
     // The sky button needs the sky engine. Without it the button could not
-    // change the screen, so it is not there.
+    // change the screen, so it is not there. Its name is in its own markup:
+    // under 381 px its word is hidden, and a screen drawn again without the
+    // sky being applied (Try again, offline) must still name it.
     return '<header class="top dock"><a class="homebtn" href="#/" data-home aria-label="Home"' + (tab === "home" ? ' aria-current="page"' : "") + ">" + HOME_ICON + "</a>" +
       '<nav class="tabs seg" role="tablist">' + tabs + "</nav>" +
       (RIG.sky ? '<button class="skymode skybtn" type="button" data-skymode data-held="' + (m === "auto" ? "no" : "yes") +
-      '" title="Screen: follows the sky, or held light or dark"><i class="skytok"></i>' +
+      '" aria-label="' + skyModeName(m) + '" title="Screen: follows the sky, or held light or dark"><i class="skytok"></i>' +
       "<span data-skylabel>" + (m === "auto" ? "Sky" : m === "light" ? "Light" : "Dark") + "</span></button>" : "") +
       (sub ? '<nav class="jump" aria-label="Filter"><span class="jumpin">' + sub + "</span></nav>" : "") + "</header>";
   }
@@ -3052,12 +3054,27 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   function shopPin() {
     var st = null;
     try { st = crewIn(); } catch (e) { st = null; }
-    if (!st) return null;
-    var today = todayIso(), next = (st.trips || []).filter(function (t) { return t && t.status !== "done" && t.date >= today; })
-      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.from == null ? 99 : a.from) - (b.from == null ? 99 : b.from); })[0];
+    var next = st ? nextCrewTrip(st) : null;
     if (!next) return null;
     var d = isoDay(next.date);
     return isNaN(d) ? null : { id: next.id, dow: DAY3[d.getDay()], day: d.getDate() };
+  }
+  // The pin as last painted. Fresh crew state repaints the picture only when
+  // the board would change.
+  var shopPinKey = "";
+  function pinKey(p) { return p ? p.id + "|" + p.dow + "|" + p.day : ""; }
+  function shopPinSync() {
+    if (!onShop()) return;
+    var p = null;
+    try { p = shopPin(); } catch (e) { p = null; }
+    if (pinKey(p) !== shopPinKey) shopPaint();
+  }
+  // Opening the shop signed in asks the crew for its fresh state, once, as
+  // Hot Trips did when it was the first screen; the board follows what comes.
+  // Signed out, nobody is asked for anything.
+  function shopCrewLoad() {
+    if (!RIG.crew || !RIG.crew.session()) return;
+    RIG.crew.state({ onFresh: shopPinSync }).then(shopPinSync, function () { /* the saved pin stands */ });
   }
   function shopPaint() {
     var el = app.querySelector("[data-shop]");
@@ -3067,21 +3084,26 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         // Day or night is not passed: the room lights itself from the sky
         // (scene.css), so the Sky button and a phone waking into daylight
         // need no repaint. top: where the dock's foot is, so sky shows under it.
-        var kit = RIG.shop.kit || {}, dock = document.querySelector(".dock"), top = dock ? dock.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0;
-        RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, glow: null, today: todayIso(), pin: shopPin(), top: top });
+        // going: a trip in progress says so on the picture's sky (its bar stays on Hot Trips).
+        var kit = RIG.shop.kit || {}, dock = document.querySelector(".dock"), top = dock ? dock.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0, pin = shopPin();
+        RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, glow: null, today: todayIso(), pin: pin, top: top, going: state.cards.length });
+        shopPinKey = pinKey(pin);
         el.classList.remove("bare");
         return;
       } catch (e) { shopWarn("the painting", e); }
     }
     el.classList.add("bare");
     el.setAttribute("data-painted", "bare");
-    el.innerHTML = SHOP_WAYS.map(function (w) { return '<a class="shop-tag" href="' + w[2] + '" data-spot-label="' + w[0] + '">' + w[1] + "</a>"; }).join("");
+    var n = state.cards.length;
+    el.innerHTML = SHOP_WAYS.map(function (w) { return '<a class="shop-tag" href="' + w[2] + '" data-spot-label="' + w[0] + '">' + w[1] + "</a>"; }).join("") +
+      (n ? '<a class="chip" href="#/trips" data-shop-going><span>' + n + (n === 1 ? " card" : " cards") + " in this trip</span></a>" : "");
   }
   function shopLineOf(k, o) {
     try {
       if (RIG.shop && RIG.shop.line) return RIG.shop.line(k, o);
       // no shop.js: Today still points at the week, Learn at Learn
-      if (k === "today") return { head: "Today", line: "This week's trips", href: "#/trips" };
+      // (under the This week eyebrow, so the line is the place it opens)
+      if (k === "today") return { head: "Today", line: "Hot Trips", href: "#/trips", when: "This week" };
       if (k === "learn") return { head: "Learn", line: "Knots and casts", href: "#/learn" };
       return null;
     } catch (e) { shopWarn("the " + SHOP_HEAD[k] + " line", e); return null; }
@@ -3090,10 +3112,11 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (!v || !v.line) return "";
     var href = esc(v.href || "#/trips");
     if (k === "today") {
-      var named = v.head && v.head !== "Today";
-      return '<a class="sl sl-today" href="' + href + '" data-shop-line="today"><span class="tx">' +
-        (named ? '<em class="eyebrow">Today</em><b data-line-head>' + esc(v.head) + "</b><span data-line-text>" + esc(v.line) + "</span>"
-          : '<em class="eyebrow" data-line-head>' + esc(v.head || "Today") + "</em><b data-line-text>" + esc(v.line) + "</b>") +
+      // The eyebrow says Today only over a pick for today (lines().today.when);
+      // a pick for another day is the week's best: This week.
+      var named = !!v.day, when = '<em class="eyebrow" data-line-when>' + esc(v.when === "Today" ? "Today" : "This week") + "</em>";
+      return '<a class="sl sl-today" href="' + href + '" data-shop-line="today"><span class="tx">' + when +
+        (named ? "<b data-line-head>" + esc(v.head) + "</b><span data-line-text>" + esc(v.line) + "</span>" : "<b data-line-text>" + esc(v.line) + "</b>") +
         "</span>" + IC.chev + "</a>";
     }
     var text = esc(v.line);
@@ -3110,7 +3133,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (shopLive && shopLive.today === o.today) { o.wx = shopLive.wx; o.tides = shopLive.tides; o.flow = shopLive.flow; o.waters = shopLive.waters; }
     var today = shopLineOf("today", o);
     // Nothing saved and nothing coming: say so, never "checking" forever.
-    if (today && today.head === "Today" && /^Checking/.test(today.line) && (shopFailed || !plannerReady())) today = { head: "Today", line: "The forecast did not load", href: "#/trips" };
+    if (today && today.loading && (shopFailed || !plannerReady())) today = { head: "Today", line: "The forecast did not load", href: "#/trips", when: "This week" };
     host.innerHTML = shopLineHtml("today", today) + shopLineHtml("learn", shopLineOf("learn", o)) + shopLineHtml("ready", shopLineOf("ready", o));
     host.hidden = !host.innerHTML;
     shopFit();
@@ -3129,15 +3152,21 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (onShop()) shopFit(); });
   function renderShop() {
+    // No trip bar here: a trip in progress says so on the picture (shopPaint),
+    // and its bar and Field mode stay on Hot Trips, so nothing sits over the
+    // three lines and the shop stays the whole first screen.
     app.innerHTML = topHtml("home", "", "sound") +
-      '<div data-view="shop"><div class="shop" data-shop></div><div class="float shop-lines" data-shop-lines></div></div>' + tripBarHtml();
+      '<div data-view="shop"><div class="shop" data-shop></div><div class="float shop-lines" data-shop-lines></div></div>';
     shopFailed = false;
     // the lines first, so the picture is painted to the box they leave it
     shopLinesFill();
+    shopCrewLoad();
     if (!plannerReady()) return;
     RIG.trips.load().then(function (data) {
       shopLive = data; shopFailed = false;
-      if (onShop()) shopLinesFill();
+      // the forecast holds today's cloud and sun: the sky (the door, the
+      // light, the night) is worked out again from it, as Hot Trips does
+      if (onShop()) { shopLinesFill(); applySky(); }
     }, function () {
       shopFailed = true;
       if (onShop()) shopLinesFill();
@@ -3439,12 +3468,20 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       heroHtml({ title: o.title || "The crew", attr: o.attr, back: { href: "#/trips", text: "Hot Trips" }, chips: o.chips || "" });
   }
   function crewHead(view) { return crewTop(view, { chips: '<span class="chip wrap"><b>The crew</b> Everyone sees the same week.</span>' }); }
-  // The crew's next trip still ahead, or null.
-  function nextCrewTrip(st) {
-    var today = todayIso(), live = ((st && st.trips) || []).filter(function (t) { return t.status !== "done" && t.date >= today; });
-    live.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.from == null ? 99 : a.from) - (b.from == null ? 99 : b.from); });
-    return live[0] || null;
+  // The crew's trips in two lists: still ahead (not done, today or later),
+  // soonest first by day and then start hour; and over, latest first. The
+  // one rule for "next": the corkboard, the crew screen's picture and the
+  // Trips tab's crew group all read it here.
+  function crewTripsSplit(st) {
+    var today = todayIso(), ahead = [], past = [];
+    ((st && st.trips) || []).forEach(function (t) { if (t) (t.status !== "done" && t.date >= today ? ahead : past).push(t); });
+    function soonest(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.from == null ? 99 : a.from) - (b.from == null ? 99 : b.from); }
+    ahead.sort(soonest);
+    past.sort(function (a, b) { return soonest(b, a); });
+    return { ahead: ahead, past: past };
   }
+  // The crew's next trip still ahead, or null.
+  function nextCrewTrip(st) { return crewTripsSplit(st).ahead[0] || null; }
   function crewScene(st) {
     var t = nextCrewTrip(st);
     return t ? { kind: sceneFor({ planId: t.planId, spot: t.spotId, species: t.species, name: t.title }), paint: placePaint(t.spotId, t.species, crewAt(t)) } : { kind: "sound", paint: null };
@@ -5775,11 +5812,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // go with the crew row under the week: planning a new one, and past ones.
   function crewTripsHtml(st) {
     if (!st || !st.crew) return { top: "", foot: "" };
-    var today = todayIso(), live = [], past = [];
-    (st.trips || []).forEach(function (t) { (t.status !== "done" && t.date >= today ? live : past).push(t); });
-    function soonest(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.from == null ? 99 : a.from) - (b.from == null ? 99 : b.from); }
-    live.sort(soonest);
-    past.sort(function (a, b) { return soonest(b, a); });
+    var split = crewTripsSplit(st), live = split.ahead, past = split.past;
     return { top: '<section class="grp" data-cw-trips><h2 class="vh">Crew trips</h2>' + live.map(crewTripCard).join("") + "</section>",
       foot: '<a class="row" href="#/crew/new" data-cw-plan><span class="tx"><b>Plan a trip</b><span>Pick one and a day. The crew sees it.</span></span>' +
       IC.chev + "</a>" +
@@ -6919,7 +6952,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       if (!RIG.crew.session()) return;
       var h = location.hash || "";
       if (/^#\/?crew\/trip\/[^/]+/.test(h) && tripUi.id) tripLoad(tripUi.id);
-      else if (/^(#\/?)?(trips\/?)?$/.test(h)) crewTripsLoad();
+      else if (onShop()) shopCrewLoad();
+      else if (/^#\/?trips\/?$/.test(h)) crewTripsLoad();
     }, 900);
   }
   // A write that lands, or one that starts waiting, redraws the screen it is on.
@@ -6944,8 +6978,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       if (/^#\/?crew\/?$/.test(h) && (w.kind === "state" || (w.kind === "queue" && "dropped" in w))) { nameLanded(); return; }
       if (/^#\/?crew\/trip\//.test(h)) { tripRedraw(); return; }
       // the shop: the corkboard pins the crew's next trip as this phone now has it
-      if (onShop()) { shopPaint(); return; }
-      if (/^(#\/?)?(trips\/?)?$/.test(h)) crewTripsDraw();
+      if (onShop()) { shopPinSync(); return; }
+      if (/^#\/?trips\/?$/.test(h)) crewTripsDraw();
     });
   }
   // Signal back while a trip is open: ask again, so "no signal" does not linger.
@@ -6958,7 +6992,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (document.visibilityState === "hidden" || !RIG.crew || !RIG.crew.session()) return;
     var h = location.hash || "";
     if (/^#\/?crew\/trip\/[^/]+/.test(h) && tripUi.id) tripLoad(tripUi.id);
-    else if (/^(#\/?)?(trips\/?)?$/.test(h)) crewTripsLoad();
+    else if (onShop()) shopCrewLoad();
+    else if (/^#\/?trips\/?$/.test(h)) crewTripsLoad();
   });
 
   // The scene field mode stands under: the water the trip's first card is
@@ -7064,6 +7099,11 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     try { var v = localStorage.getItem(SKY_KEY); return v === "light" || v === "dark" ? v : "auto"; } catch (e) { return "auto"; }
   }
   function setSkyMode(v) { try { localStorage.setItem(SKY_KEY, v); } catch (e) { /* private mode: this visit only */ } }
+  // What the sky button is called, for a screen reader, in each of its three ways.
+  function skyModeName(mode) {
+    return mode === "auto" ? "Screen follows the sky. Tap to hold it light."
+      : mode === "light" ? "Screen held light. Tap to hold it dark." : "Screen held dark. Tap to follow the sky.";
+  }
   // Today's sun and cloud at the water, from the cached forecast.
   function skyNow() {
     var n = new Date(), h = n.getHours() + n.getMinutes() / 60;
@@ -7103,8 +7143,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (theme) theme.setAttribute("content", r.p.sky[0]);
     app.querySelectorAll("[data-skymode]").forEach(function (b) {
       b.setAttribute("data-held", mode === "auto" ? "no" : "yes");
-      b.setAttribute("aria-label", mode === "auto" ? "Screen follows the sky. Tap to hold it light."
-        : mode === "light" ? "Screen held light. Tap to hold it dark." : "Screen held dark. Tap to follow the sky.");
+      b.setAttribute("aria-label", skyModeName(mode));
       var l = b.querySelector("[data-skylabel]");
       if (l) l.textContent = mode === "auto" ? "Sky" : mode === "light" ? "Light" : "Dark";
     });

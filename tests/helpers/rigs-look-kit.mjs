@@ -92,13 +92,15 @@ export const contrast = ratio;
 
 // Every piece of text on the screen, with its colour, against what is
 // painted behind it. Returns the ones that cannot be read. within: a
-// selector, to check only the text inside those parts.
-export async function unreadable(page, within) {
+// selector, to check only the text inside those parts. o.svg: the words
+// painted inside a picture (svg <text>) are measured too, by their fill and
+// at the size they are drawn. Also returns every piece it measured (seen).
+export async function unreadable(page, within, o = {}) {
   // The whole page in view, so nothing pinned sits on top of something else.
   const tall = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.setViewportSize({ width: 390, height: Math.max(844, tall) });
   await page.waitForTimeout(120);
-  const texts = await page.evaluate((within) => {
+  const texts = await page.evaluate(([within, withSvg]) => {
     const out = [], app = document.getElementById("app");
     // A computed colour can come back as rgb(), rgba() or color(srgb ...).
     // Painting one pixel with it gives the same four numbers every time.
@@ -110,7 +112,9 @@ export async function unreadable(page, within) {
       const el = n.parentElement;
       // map tiles, pins and controls sit on the map's own pictures; an open
       // pin's card is the page's and is measured like any other
-      if (!el || el.closest(".dia, .tyer, .leaflet-tile-pane, .leaflet-marker-pane, .leaflet-control-container, svg, [hidden], .vh, option")) continue;
+      if (!el || el.closest(".dia, .tyer, .leaflet-tile-pane, .leaflet-marker-pane, .leaflet-control-container, [hidden], .vh, option")) continue;
+      const inSvg = !!el.closest("svg");
+      if (inSvg && !withSvg) continue;
       // inside a closed <details> (not its summary) nothing is on screen,
       // though the browser may still report boxes for it
       if (el.closest("details:not([open]) > :not(summary)")) continue;
@@ -119,7 +123,11 @@ export async function unreadable(page, within) {
       if (cs.visibility === "hidden" || cs.display === "none") continue;
       let alpha = 1;
       for (let e = el; e && e !== document.documentElement; e = e.parentElement) alpha *= parseFloat(getComputedStyle(e).opacity);
-      const m = rgba(cs.color);
+      // painted words: their fill, and the size the picture draws them at
+      if (inSvg) alpha *= parseFloat(cs.fillOpacity || "1");
+      const m = rgba(inSvg ? cs.fill : cs.color);
+      const svgEl = inSvg ? el.closest("svg") : null, ctm = svgEl && svgEl.getScreenCTM ? svgEl.getScreenCTM() : null;
+      const size = parseFloat(cs.fontSize) * (ctm ? Math.hypot(ctm.a, ctm.b) : 1);
       const r = document.createRange(); r.selectNodeContents(n);
       for (const b of r.getClientRects()) {
         if (b.width < 3 || b.height < 3) continue;
@@ -127,13 +135,14 @@ export async function unreadable(page, within) {
         const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         if (!hit || !(el === hit || el.contains(hit) || hit.contains(el))) continue;
         out.push({ t: n.nodeValue.trim().slice(0, 28), x: b.left, y: b.top, w: b.width, h: b.height, c: m.slice(0, 3), a: m[3] * alpha,
-          px: parseFloat(cs.fontSize), cls: (el.className && String(el.className).slice(0, 30)) || el.tagName });
+          px: size, svg: inSvg, cls: (el.className && (el.className.baseVal != null ? el.className.baseVal : String(el.className)).slice(0, 30)) || el.tagName });
       }
     }
     return out;
-  }, within || "");
+  }, [within || "", !!o.svg]);
   // The same screen with its words taken out: what is left is what they sit on.
-  const style = await page.addStyleTag({ content: "#app *{color:transparent!important;text-shadow:none!important}#app input::placeholder{color:transparent!important}" });
+  const style = await page.addStyleTag({ content: "#app *{color:transparent!important;text-shadow:none!important}#app input::placeholder{color:transparent!important}" +
+    (o.svg ? "#app svg text,#app svg tspan{fill:transparent!important;stroke:transparent!important}" : "") });
   const img = decodePng(await page.screenshot());
   await style.evaluate((n) => n.remove());
   await page.setViewportSize({ width: 390, height: 844 });
@@ -147,5 +156,5 @@ export async function unreadable(page, within) {
     const got = ratio(ink, bg), need = t.px >= 24 ? 3 : 4.5;
     if (got < need) bad.push(`"${t.t}" ${got.toFixed(2)} < ${need} (${Math.round(t.px)}px .${t.cls})`);
   }
-  return { n: texts.length, bad };
+  return { n: texts.length, bad, seen: texts.map((t) => ({ t: t.t, px: Math.round(t.px * 10) / 10, svg: !!t.svg })) };
 }

@@ -796,6 +796,17 @@ const ids = (r, iso) => tripsOn(r, iso).map((t) => t.planId);
   await T.load();
   ok(calls.length === 0, "a whole forecast is still good for three hours");
 
+  // Two screens that want the forecast while it is on its way (the shop, then
+  // a quick tap to Trips) share the one load: the weather is asked for once.
+  store["rig.wx.v1"] = JSON.stringify({ ...JSON.parse(store["rig.wx.v1"]), at: Date.now() - 4 * 3600e3 });
+  calls.length = 0;
+  const first = T.load(), second = T.load(), forced = T.load(true);
+  const [a1, a2, a3] = await Promise.all([first, second, forced]);
+  ok(calls.filter(isWx).length === 1 && a1 === a2 && a2 === a3, "a load already on its way is shared: one weather call for three asks (" + calls.filter(isWx).length + ")", calls.filter(isWx).length);
+  calls.length = 0;
+  await T.load(true);
+  ok(calls.filter(isWx).length === 1, "once it has landed, the next forced load asks again", calls.filter(isWx).length);
+
   delete ctx.fetch; delete ctx.localStorage;
   T.addWaters(snap);
 }

@@ -71,7 +71,7 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
 // ---- while the forecast loads and offline -------------------------------------
 {
   const L = S.lines({ ...base, wx: null, tides: null, flow: null });
-  ok(JSON.stringify(L.today) === JSON.stringify({ head: "Today", line: "Checking the water", href: "#/trips" }), "wx null: Checking the water", L.today);
+  ok(JSON.stringify(L.today) === JSON.stringify({ head: "Today", line: "Checking the water", href: "#/trips", when: "This week", loading: true }), "wx null: Checking the water, marked as loading (the screen reads the flag, not the words)", L.today);
   const saved = { wx, tides: TIDES, flow: {}, at: Date.now() };
   const S2 = S.lines({ ...base, wx: null, tides: null, flow: null, saved, win: { winFrom: 20, winTo: 0 } });
   ok(/^Squid, /.test(S2.today.head) && /^8 to 12: fair/.test(S2.today.line), "wx null with a saved read: the saved read is shown", S2.today);
@@ -120,6 +120,14 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   // A pick for today carries no day word.
   const td = S.lines({ ...base }).today;
   ok(!/^(Tonight|This |Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/.test(td.line), "today's own pick has no day word", td.line);
+  // The row's eyebrow: "Today" only over a pick for today; a pick for
+  // another day is the week's best, so "This week" (ruling, 11/27).
+  ok(td.when === "Today" && td.day === NIGHT, "a pick for today: its eyebrow is Today", td);
+  ok(L.when === "This week" && L.day === c.day.iso, "a pick for another day (" + c.day.iso + "): its eyebrow is This week, never Today", L);
+  ok(t2.when === (t2.day === NIGHT ? "Today" : "This week"), "late tonight the eyebrow still follows the pick's day", t2);
+  // No pick at all is not today's pick either; only the loading line is marked as loading.
+  const none = S.lines({ ...base, wx: {}, tides: {}, flow: {} }).today, wait = S.lines({ ...base, wx: null, tides: null, flow: null }).today;
+  ok(none.when === "This week" && !none.loading && wait.when === "This week" && wait.loading === true && !td.loading && !L.loading, "no pick: This week; only Checking the water carries loading", [none, wait]);
 }
 {
   // The saved window is kept per kind: night for squid, day for a trout pond or the river.
@@ -296,6 +304,21 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   const drawn = new Set([...src.matchAll(/sh-[a-z0-9]+/g)].map((m) => m[0]));
   const dead = [...new Set([...shopCss.matchAll(/\.(sh-[a-z0-9]+)/g)].map((m) => m[1]))].filter((c) => !drawn.has(c));
   ok(!dead.length && !/\[data-on\]/.test(shopCss), "every shop rule in scene.css paints something shop.js draws (no dead rules, no [data-on])", dead);
+}
+
+// ---- review round 1 (behaviour): the crew's next trip is worked out once ----
+{
+  // The corkboard and the Trips tab's crew group both need "the soonest trip
+  // not done, today or later". One function answers both, so they can never
+  // pin and list different trips.
+  const html = readFileSync(resolve(ROOT, "rigs", "index.html"), "utf8");
+  const body = (name) => { const i = html.indexOf("function " + name + "("); if (i < 0) return ""; const j = html.indexOf("\n  function ", i + 10); return html.slice(i, j < 0 ? i + 4000 : j); };
+  const rule = (html.match(/\(a\.from == null \? 99 : a\.from\)/g) || []).length;
+  const split = (html.match(/function crewTripsSplit\(/g) || []).length;
+  ok(rule === 1 && split === 1, "the next-trip rule (date, then the start hour) is written once in index.html (" + rule + " copies)", { rule, split });
+  const reads = (name) => /crewTripsSplit\(|nextCrewTrip\(/.test(body(name)) && !/\.sort\(/.test(body(name));
+  ok(reads("shopPin") && reads("crewTripsHtml") && /crewTripsSplit\(/.test(body("nextCrewTrip")) && !/\.sort\(/.test(body("nextCrewTrip")),
+    "the corkboard (shopPin), the crew screen's picture (nextCrewTrip) and the Trips tab's crew group (crewTripsHtml) all read it from crewTripsSplit", { shopPin: body("shopPin").slice(0, 300) });
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
