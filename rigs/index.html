@@ -3064,8 +3064,11 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (!el) return;
     if (RIG.shop && RIG.shop.paint) {
       try {
-        var p = RIG.sky ? RIG.sky.paletteFor(skyId()) : null, kit = RIG.shop.kit || {};
-        RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, night: !!(p && p.dark), glow: null, today: todayIso(), pin: shopPin() });
+        // Day or night is not passed: the room lights itself from the sky
+        // (scene.css), so the Sky button and a phone waking into daylight
+        // need no repaint. top: where the dock's foot is, so sky shows under it.
+        var kit = RIG.shop.kit || {}, dock = document.querySelector(".dock"), top = dock ? dock.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0;
+        RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, glow: null, today: todayIso(), pin: shopPin(), top: top });
         el.classList.remove("bare");
         return;
       } catch (e) { shopWarn("the painting", e); }

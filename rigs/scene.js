@@ -4716,6 +4716,9 @@
     view: view,
     dress: dress,
     stops: stops,
+    // the painter's own small tools, shared so another picture (the shop,
+    // rigs/shop.js) is drawn in the same hand and never drifts from it
+    tools: { rnd: rnd, n: n, poly: poly, smooth: smooth, conifer: conifer, clamp: clamp },
     // where the moon stands (degrees true, degrees up) at a local moment
     moonSky: moonSky,
     // for the tests: where today's water stands at a spot (metres), from its paint

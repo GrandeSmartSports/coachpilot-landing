@@ -18,7 +18,9 @@ const load = (files) => {
   for (const f of files) vm.runInContext(readFileSync(resolve(ROOT, "rigs", f), "utf8"), ctx);
   return ctx;
 };
-const ctx = load(["content.js", "trips.js", "runs.js", "rules.js", "waters.js", "read.js", "guides.js", "library.js", "shop.js"]);
+// sky.js and scene.js first, as in index.html: the painter draws with the
+// scene painter's own tools (RIG.water.tools), never a copy of them.
+const ctx = load(["sky.js", "scene.js", "content.js", "trips.js", "runs.js", "rules.js", "waters.js", "read.js", "guides.js", "library.js", "shop.js"]);
 const RIG = ctx.RIG, T = RIG.trips, S = RIG.shop;
 
 let pass = 0, fail = 0;
@@ -242,6 +244,58 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(/data-pin-card="t1"/.test(h2) && />SAT</.test(h2) && />28</.test(h2) && /data-month="2027-01"/.test(h2) && />JAN</.test(h2), "a pinned trip shows its day; January is January");
   S.paint(el, { glow: "rods", today: "2026-11-27" });
   ok(/<a [^>]*data-glow[^>]*><g data-spot="rods"/.test(el.innerHTML), "glow marks its spot (room for the Get ready glow)");
+}
+
+// ---- review round 1: the painter's own hand, and only what is on record ----
+{
+  const src = readFileSync(resolve(ROOT, "rigs", "shop.js"), "utf8");
+  const W = RIG.water && RIG.water.tools;
+  ok(W && ["rnd", "poly", "smooth", "conifer", "clamp"].every((k) => typeof W[k] === "function"), "scene.js shares its tools (RIG.water.tools: rnd, poly, smooth, conifer, clamp)", W && Object.keys(W));
+  const copies = ["rnd", "n1", "poly", "smooth", "clamp", "fir", "conifer"].filter((f) => new RegExp("function " + f + "\\s*\\(").test(src));
+  ok(!copies.length, "shop.js keeps no copy of the scene painter's tools", copies);
+
+  const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  S.paint(el, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: { id: "t1", dow: "Sat", day: 28 } });
+  const h = el.innerHTML;
+  // each rod's own group: a reel is drawn only where the kit says one is on record
+  const rodSvg = {};
+  (h.match(/<g data-rod="[^"]+">[\s\S]*?<\/g>/g) || []).forEach((g) => { rodSvg[/data-rod="([^"]+)"/.exec(g)[1]] = g; });
+  const noReel = S.kit.rods.filter((r) => !r.reel), withReel = S.kit.rods.filter((r) => r.reel);
+  ok(noReel.length >= 1 && noReel.every((r) => rodSvg[r.id] && !/sh-reel/.test(rodSvg[r.id])), "a rod with no reel on record is drawn with no reel", noReel.map((r) => r.id + ":" + /sh-reel/.test(rodSvg[r.id] || "")));
+  ok(withReel.every((r) => /class="sh-reel"/.test(rodSvg[r.id] || "")), "a rod with its reel on record is drawn with it", withReel.map((r) => r.id));
+
+  // the kit is the one authority on reels: a reel is on record for the two
+  // river rods ("your river reels"), the 8 ft 6 in ("on one of the old
+  // spinning reels") and the baitcaster (spooled); none for the rest
+  const reelOn = Object.fromEntries(S.kit.rods.map((r) => [r.id, !!r.reel]));
+  ok(["river-1", "river-2", "salmon-86", "baitcaster"].every((id) => reelOn[id]) && ["micro", "spin-7", "fly-4", "surf-1", "surf-2"].every((id) => reelOn[id] === false),
+    "the kit records a reel only where a source names one (none on the micro rod, the 7 ft, the fly rod or the surf rods)", reelOn);
+
+  // every prop has value: a main tone, a lit edge toward the light, a shaded
+  // fold, a tight contact shadow and a wide soft one
+  const spot = (id) => { const m = new RegExp('<g data-spot="' + id + '"[\\s\\S]*?</g></a>').exec(h); return m ? m[0] : ""; };
+  const props = ["kayaks", "rods", "calendar", "board", "pegboard", "chest"].map((id) => ({ id, lit: /class="sh-propl"/.test(spot(id)), fold: /class="sh-propf"/.test(spot(id)), touch: /class="sh-touch"/.test(spot(id)), cast: /class="sh-cast"/.test(spot(id)) }));
+  ok(props.every((p) => p.lit && p.fold && p.touch && p.cast), "the kayaks, rods, calendar, corkboard, pegboard and chest each have a lit edge, a shaded fold, a contact shadow and a soft one", props);
+
+  // never mirrored: seen in three quarters from left of the door's middle,
+  // the right wall angling toward you, and the two lamps not a pair
+  const eye = /data-eye="([\d.-]+),([\d.-]+)"/.exec(h);
+  ok(eye && 195 - +eye[1] >= 90, "the room is seen in three quarters: the eye stands well left of the middle (" + (eye && eye[1]) + ")", eye && eye[0]);
+  ok(/class="sh-sidew"/.test(h) && /data-wall="right"/.test(h) && /<g data-spot="pegboard"[^>]*data-on-wall="right"/.test(h), "the right wall angles toward you and holds the pegboard", /data-on-wall="[a-z]+"/.exec(h));
+  const lamps = [...h.matchAll(/data-lamp="([\d.-]+),([\d.-]+)"/g)].map((m) => [+m[1], +m[2]]);
+  ok(lamps.length === 2 && (Math.abs((lamps[0][0] + lamps[1][0]) / 2 - 195) >= 10 || Math.abs(lamps[0][1] - lamps[1][1]) >= 6), "the two lamps are not a mirrored pair", lamps);
+  // no brand, no logo, no number on the drawn gear, the mat included
+  ok(!/<text[^>]*>[^<]*\d[^<]*<\/text>/.test(h.replace(/<g data-pin-card[\s\S]*?<\/g>/, "")) && !/data-logo|sh-logo/.test(h), "no numbers, logos or words on the gear or the mat (only the calendar's month and the pinned day)");
+  // the lights follow the sky in the CSS: nothing in the drawing is fixed on or off
+  const lit = (night) => { const e = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} }; S.paint(e, { owned: { kayaks: 2 }, night, glow: null, today: "2026-11-27", pin: null }); return e.innerHTML; };
+  ok(lit(true) === lit(false) && !/\sdata-on(?=[\s=>])|data-night/.test(lit(true)), "the drawing carries no fixed day or night: the sky's own flag lights it (scene.css), so a sky change needs no repaint");
+
+  // the CSS that paints it: no rule for a class the painter never draws, and
+  // no switch the painter never sets (a dead [data-on])
+  const css = readFileSync(resolve(ROOT, "rigs", "scene.css"), "utf8"), shopCss = css.slice(css.indexOf("the shop: the first screen"));
+  const drawn = new Set([...src.matchAll(/sh-[a-z0-9]+/g)].map((m) => m[0]));
+  const dead = [...new Set([...shopCss.matchAll(/\.(sh-[a-z0-9]+)/g)].map((m) => m[1]))].filter((c) => !drawn.has(c));
+  ok(!dead.length && !/\[data-on\]/.test(shopCss), "every shop rule in scene.css paints something shop.js draws (no dead rules, no [data-on])", dead);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
