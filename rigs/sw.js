@@ -48,6 +48,7 @@ const SHELL = [
   "/rigs/trips.js",
   "/rigs/runs.js",
   "/rigs/read.js",
+  "/rigs/shop.js",
   "/rigs/brand.js",
   "/rigs/sky.js",
   "/rigs/crew.js",

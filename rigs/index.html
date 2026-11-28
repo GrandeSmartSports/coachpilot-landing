@@ -1203,6 +1203,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
 <script src="/rigs/trips.js"></script>
 <script src="/rigs/runs.js"></script>
 <script src="/rigs/read.js"></script>
+<script src="/rigs/shop.js"></script>
 <script src="/rigs/crew.js"></script>
 <script src="/rigs/rules.js"></script>
 <script src="/rigs/waters.js"></script>
@@ -2535,8 +2536,11 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         '<span class="cap"><span class="nm">' + esc(x[1]) + '</span><span class="meta">' + (n === null ? "&nbsp;" : esc(n)) + "</span></span></a>";
     }).join("") + "</div>";
     var first = !one && L ? '<section class="grp" data-learn-first><h2 class="sect">Learn these first</h2><div class="panel list">' +
-      L.firstKnots.map(function (id) { var k = knotById(id); return k ? libRow(knotCard(k), "#/learn/knots/" + k.id, 'data-knot="' + esc(k.id) + '"') : ""; }).join("") +
-      libRow(castCard(castById("pendulum-cast")), "#/learn/casting/pendulum-cast", 'data-cast="pendulum-cast"') + "</div></section>" : "";
+      // The list is the shop's (rigs/shop.js), so the shop's Learn line and this one never differ.
+      RIG.shop.learnFirst().map(function (x) {
+        if (x.kind === "knot") { var k = knotById(x.id); return k ? libRow(knotCard(k), x.href, 'data-knot="' + esc(k.id) + '"') : ""; }
+        var c = castById(x.id); return c ? libRow(castCard(c), x.href, 'data-cast="' + esc(c.id) + '"') : "";
+      }).join("") + "</div></section>" : "";
     var courses = one ? "" : '<section class="grp" data-courses><h2 class="sect">Courses</h2><div class="ptiles ltiles">' + every.map(function (n) {
       var id = n.toLowerCase(), cnt = all.filter(function (c) { return c.section === n; }).length;
       return '<a class="ptile" href="#/learn/' + esc(id) + '" data-course-tile="' + esc(id) + '">' + learnPic(id) +
