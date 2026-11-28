@@ -1,7 +1,8 @@
-// The shop's three lines: what today holds, what to learn next, what to get
-// ready for. Pure logic, no drawing (the shop screen draws them). Reads the
-// planner (trips.js), the read (read.js), the run cards (runs.js) and the
-// library (library.js, loaded after the first screen).
+// The shop, the first screen, in two halves. The three lines (what today
+// holds, what to learn next, what to get ready for) are pure logic: they read
+// the planner (trips.js), the read (read.js), the run cards (runs.js) and the
+// library (library.js, which index.html loads as the shop opens). The painter
+// (RIG.shop.paint, below them) draws the shop itself with its six ways in.
 (function (root) {
   "use strict";
   var RIG = (root.RIG = root.RIG || {});
@@ -325,7 +326,7 @@
   // cx, yb: its middle and its foot.
   function calendar(day, cx, yb) {
     var y = day.y, m = day.m, d = day.d, first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), len = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    var W = 54, Hh = 70, x0 = cx - W / 2, y0 = yb - Hh, cw = 5.7, ch = 3.9, gx = 1.1, gy = 1, gl = cx - (7 * cw + 6 * gx) / 2, gt = y0 + 34, cells = "", r = rnd(5);
+    var W = 58, Hh = 72, x0 = cx - W / 2, y0 = yb - Hh, cw = 6.2, ch = 3.7, gx = 1.1, gy = 1, gl = cx - (7 * cw + 6 * gx) / 2, gt = y0 + 38, cells = "", r = rnd(5);
     for (var i = 1; i <= len; i++) {
       var p = first + i - 1, ccx = gl + (p % 7) * (cw + gx), ccy = gt + Math.floor(p / 7) * (ch + gy);
       cells += R(i === d ? "sh-caltoday" : i < d ? "sh-calpast" : "sh-calday", ccx, ccy, cw, ch, ' rx=".6"' + (i === d ? " data-today" : ""));
@@ -335,15 +336,15 @@
     hill.push([x0 + W - 3, y0 + 14]);
     return '<g data-prop="calendar">' + R("sh-cast", x0, y0, W, Hh, ' rx="1.4" filter="url(#sh-b3)"') + R("sh-touch", x0 + 0.6, y0 + 0.8, W, Hh, ' rx="1.4"') +
       R("sh-paper", x0, y0, W, Hh, ' rx="1.4"') + R("sh-calsky", x0 + 3, y0 + 3, W - 6, 13, ' rx=".8"') + P("sh-calhill", poly(hill)) + R("sh-calwater", x0 + 3, y0 + 14, W - 6, 2.4) +
-      R("sh-calband", x0, y0 + 18.5, W, 13.5) +
-      '<text class="sh-caltext" x="' + n1(cx) + '" y="' + n1(y0 + 29.6) + '" text-anchor="middle">' + ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1] + "</text>" +
+      R("sh-calband", x0, y0 + 18, W, 17) +
+      '<text class="sh-caltext" x="' + n1(cx) + '" y="' + n1(y0 + 32) + '" text-anchor="middle">' + ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1] + "</text>" +
       cells + R("sh-propl", x0, y0, W, 1, ' rx=".5"') + R("sh-propf", x0 + W - 1.4, y0 + 1, 1.4, Hh - 1) + R("sh-propf", x0, yb - 1.6, W, 1.6) +
       E("sh-nail", cx, y0 - 2.6, 1.4, 1.4) + "</g>";
   }
   // The corkboard, and on it the crew's next trip as a pinned card (its day),
   // or a pin with nothing on it. cx, yb: its middle and its foot.
   function board(pin, cx, yb) {
-    var W = 86, Hh = 58, x0 = cx - W / 2, y0 = yb - Hh, r = rnd(19), s = "", i;
+    var W = 88, Hh = 62, x0 = cx - W / 2, y0 = yb - Hh, r = rnd(19), s = "", i;
     s += R("sh-cast", x0, y0, W, Hh, ' filter="url(#sh-b3)"') + R("sh-touch", x0 + 0.7, y0 + 0.9, W, Hh, ' rx="1.5"') +
       R("sh-frame", x0, y0, W, Hh, ' rx="1.5"') + R("sh-propl", x0, y0, W, 1.3, ' rx=".6"') + R("sh-propf", x0 + 1.5, yb - 1.8, W - 1.5, 1.8) + R("sh-propf", x0 + W - 1.8, y0 + 1.3, 1.8, Hh - 1.3) +
       R("sh-corkb", x0 + 3.4, y0 + 3.4, W - 6.8, Hh - 6.8) + R("sh-speck", x0 + 3.4, y0 + 3.4, W - 6.8, Hh - 6.8, ' fill="url(#sh-specks)"') +
@@ -353,10 +354,10 @@
     var pcx = x0 + W * 0.42, pcy = y0 + 6;
     if (pin) {
       s += '<g data-pin-card="' + esc(pin.id || "") + '" transform="rotate(-4 ' + n1(pcx) + " " + n1(pcy + 20) + ')">' +
-        R("sh-cast", pcx - 17, pcy, 34, 41, ' filter="url(#sh-b1)"') + R("sh-paper", pcx - 17, pcy, 34, 41, ' rx="1.2"') +
-        R("sh-pinband", pcx - 17, pcy, 34, 13, ' rx="1.2"') + R("sh-pinband", pcx - 17, pcy + 6, 34, 7) +
-        '<text class="sh-pindow" x="' + n1(pcx) + '" y="' + n1(pcy + 10.4) + '" text-anchor="middle">' + esc(String(pin.dow || "").toUpperCase()) + "</text>" +
-        '<text class="sh-pinday" x="' + n1(pcx) + '" y="' + n1(pcy + 35.6) + '" text-anchor="middle">' + esc(String(pin.day || "")) + "</text>" + "</g>" +
+        R("sh-cast", pcx - 19, pcy, 38, 46, ' filter="url(#sh-b1)"') + R("sh-paper", pcx - 19, pcy, 38, 46, ' rx="1.2"') +
+        R("sh-pinband", pcx - 19, pcy, 38, 16, ' rx="1.2"') + R("sh-pinband", pcx - 19, pcy + 8, 38, 8) +
+        '<text class="sh-pindow" x="' + n1(pcx) + '" y="' + n1(pcy + 12.6) + '" text-anchor="middle">' + esc(String(pin.dow || "").toUpperCase()) + "</text>" +
+        '<text class="sh-pinday" x="' + n1(pcx) + '" y="' + n1(pcy + 40.4) + '" text-anchor="middle">' + esc(String(pin.day || "")) + "</text>" + "</g>" +
         '<g data-pin="card">' + E("sh-pin", pcx + 0.4, pcy + 1.6, 2.5, 2.5) + E("sh-pinlit", pcx - 0.4, pcy + 0.8, 0.9, 0.8) + "</g>";
     } else {
       s += '<g data-pin="empty">' + E("sh-touch", pcx + 2, pcy + 22, 2.6, 1.6) + E("sh-pin", pcx, pcy + 20, 2.5, 2.5) + E("sh-pinlit", pcx - 0.8, pcy + 19.2, 0.9, 0.8) + "</g>";
@@ -451,7 +452,8 @@
   // with a clip for each rod, the rods standing between them.
   function rack(g, rods) {
     var x0 = 16, x1 = 80, h = 12, dr = 0.05, s = "", i, rr = rnd(41), gap = (x1 - x0 - 8) / Math.max(1, RACK);
-    s += P("sh-cast", g.quad([[x0, -150, 0], [x1, -150, 0], [x1, 0, dr], [x0, 0, dr]]), ' filter="url(#sh-b3)"');
+    // (the rods are thin: the soft shadow on the wall is the foot's and the reels', low down)
+    s += P("sh-cast", g.quad([[x0, -46, 0], [x1, -46, 0], [x1, 0, dr], [x0, 0, dr]]), ' filter="url(#sh-b3)"');
     s += P("sh-touch", g.quad([[x0 - 2, 0, dr - 0.01], [x1 + 2, 0, dr - 0.01], [x1 + 3, 0, dr + 0.03], [x0 - 1, 0, dr + 0.03]]));
     // the bar on the wall and its clips
     var bar = R("sh-cast", x0 - 2, -122, x1 - x0 + 4, 9, ' filter="url(#sh-b1)"') + R("sh-rack", x0 - 2, -124, x1 - x0 + 4, 8, ' rx="1"') + R("sh-propl", x0 - 2, -124, x1 - x0 + 4, 1.1);
@@ -473,11 +475,14 @@
     return s;
   }
 
-  // A spot: its painted things in a link to its place, on a ground a thumb
-  // can find that takes in its label too (hit: x0, y0, x1, y1, picture units).
-  function spotHtml(spot, inner, hit, glow, attr) {
+  // A spot: its painted things in a link to its place, on grounds a thumb
+  // can find: one round the thing itself and one under its plate, each its
+  // own (never the box round both, which would lie over a neighbour).
+  // hits: [x0, y0, x1, y1] boxes in picture units.
+  function spotHtml(spot, inner, hits, glow, attr) {
+    var ground = hits.map(function (h) { return R("sh-hit", h[0], h[1], h[2] - h[0], h[3] - h[1]); }).join("");
     return '<a href="' + spot.href + '" xlink:href="' + spot.href + '" tabindex="-1"' + (glow === spot.id ? " data-glow" : "") + ">" +
-      '<g data-spot="' + spot.id + '"' + (attr || "") + ">" + R("sh-hit", hit[0], hit[1], hit[2] - hit[0], hit[3] - hit[1]) + inner + "</g></a>";
+      '<g data-spot="' + spot.id + '"' + (attr || "") + ">" + ground + inner + "</g></a>";
   }
   // A ragged treeline: a canopy of teeth, each its own height, now and then
   // a taller top. Far off, so no single tree is drawn out.
@@ -518,26 +523,35 @@
 
     // ---- where things stand. The sky: from the top to the eave, at least
     // 50 CSS px of it under the dock, more on a taller screen. Then the
-    // door's opening; the room inside it fitted to the opening ----
+    // header over the door, one dark band. Then the door's opening, and the
+    // room inside it as deep as the screen leaves room for: the labels keep
+    // their size, so a short screen gets a shallower room (K, how much
+    // nearer the door is than the back wall: 1.3 to 2.12). The eye is low,
+    // so the door overhead runs back over most of the room ----
     var top = (o.top > 0 ? o.top : 70) * u;
     var skyB = top + (50 + clamp((H / u - 490) * 0.2, 0, 32)) * u;
-    var OT = skyB + 26, OB = H - 50 * u, OL = 18, span = OB - OT;
-    var g = { K: 1.32 + clamp((span - 280) / 200, 0, 1) * 0.3, vx: -36 };
+    var OT = skyB + 26 * u, OB = H - 50 * u, OL = 14, span = OB - OT;
+    var g = { K: clamp(span / (168 * u), 1.3, 2.12), vx: 62 };
     g.sc = span / g.K / 280;
-    g.vy = OT + 0.47 * span;
+    g.vy = OT + 0.6 * span;
     g.bb = g.vy + (OT - g.vy) / g.K + 280 * g.sc;
     g.bl = g.vx + (OL - g.vx) / g.K;
-    g.wd = Math.max(312, (g.vx + (404 - g.vx) / g.K - g.bl) / g.sc);
-    roomOf(g);
-    var WD = g.wd, BR = g.bl + WD * g.sc, OR = g.pt(WD, 0, 1)[0], pt = g.pt;
     // a label's size in wall units: 22 CSS px tall, its width by its letters
     var lh = (22 * u) / g.sc, lwOf = function (t) { return ((16 + 7.6 * t.length) * u) / g.sc; };
-    // the back wall: the chest on the floor; the calendar, a gap for the
-    // kayaks' label and the corkboard above it, clear of the labels under
-    // them; the white kayak over those, the grey one over it
-    var chH = 46, yb2 = -chH - lh - 17, calX = 130, tripsW = lwOf("Trips"), boardX = calX + 27 + 6 + tripsW + 6 + 43;
-    var yW = Math.min(-188, yb2 - 70 - 12 - 28), yG = yW - 58;
-    var kx = (94 + WD - 8) / 2, chX = (96 + WD) / 2, chW = 124;
+    // across the back wall: the rack, the calendar, the kayaks' label, the
+    // corkboard; the wall wide enough for them, its right corner leaving the
+    // right wall in view
+    var calX = 134, tripsW = lwOf("Trips"), boardX = calX + 29 + 6 + tripsW + 6 + 44;
+    g.wd = Math.max((390 - 95 * u - g.bl) / g.sc, boardX + 56, 330);
+    roomOf(g);
+    var WD = g.wd, BR = g.bl + WD * g.sc, OR = g.pt(WD, 0, 1)[0], pt = g.pt;
+    // up the back wall: the chest on the floor, the labels over it, the
+    // calendar and the corkboard, the kayaks' label under the white kayak
+    // (between those two), the white kayak and the grey one over it. A short
+    // screen brings the two kayaks closer rather than lift one into the ceiling.
+    var chH = 46, yb2 = -chH - lh - 14, yW = Math.min(yb2 - 72 - 34, yb2 - 37 - lh);
+    var yG = Math.max(yW - clamp(yW + 253, 44, 58), -253);
+    var kc = (104 + WD - 14) / 2, kh = Math.min(132, (WD - 118) / 2), chX = (96 + WD) / 2, chW = 124;
     // the pegboard on the right wall, from its corner toward you
     var px0 = BR + 6 * u, px1 = Math.min(BR + 76 * u, 388), d0 = g.dAt(px0), d1 = g.dAt(px1), dm = (d0 + d1) / 2;
     var sp = {}, lab = {}, hit = {};
@@ -556,14 +570,15 @@
       '<radialGradient id="sh-pool">' + lampStops(".62", ".24") + "</radialGradient>" +
       '<linearGradient id="sh-spill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--lampc);stop-opacity:.42"/><stop offset="1" style="stop-color:var(--lampc);stop-opacity:0"/></linearGradient>' +
       // by day: the door's light, strongest on the near floor, gone by the back wall
-      '<linearGradient id="sh-floorday" gradientUnits="userSpaceOnUse" x1="0" y1="' + n1(g.bb) + '" x2="0" y2="' + n1(OB) + '"><stop offset="0" style="stop-color:var(--hz);stop-opacity:0"/><stop offset=".55" style="stop-color:color-mix(in oklab,var(--sky1) 40%,var(--hz));stop-opacity:.34"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--hz) 60%,var(--lum));stop-opacity:.8"/></linearGradient>' +
+      '<linearGradient id="sh-floorday" gradientUnits="userSpaceOnUse" x1="0" y1="' + n1(g.bb) + '" x2="0" y2="' + n1(OB) + '"><stop offset="0" style="stop-color:var(--hz);stop-opacity:0"/><stop offset=".45" style="stop-color:color-mix(in oklab,var(--sky1) 40%,var(--hz));stop-opacity:.34"/><stop offset=".8" style="stop-color:color-mix(in oklab,var(--hz) 40%,var(--lum));stop-opacity:.82"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--hz) 30%,var(--lum));stop-opacity:.94"/></linearGradient>' +
       // the back wall: lighter low and in the middle where the door's light lands, the top corners in shade
       '<radialGradient id="sh-wallfall" gradientUnits="userSpaceOnUse" cx="' + n1(g.bl + WD * g.sc * 0.42) + '" cy="' + n1(g.bb) + '" r="' + n1(Math.max(WD * g.sc * 0.75, 300 * g.sc)) + '"><stop offset="0" style="stop-color:var(--shade);stop-opacity:0"/><stop offset=".5" style="stop-color:var(--shade);stop-opacity:.08"/><stop offset="1" style="stop-color:var(--shade);stop-opacity:.42"/></radialGradient>' +
       '<linearGradient id="sh-walllow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hz);stop-opacity:0"/><stop offset="1" style="stop-color:color-mix(in oklab,var(--hz) 50%,var(--lum));stop-opacity:.5"/></linearGradient>' +
       // the right wall: the door's light on its near end, shade toward the corner
-      '<linearGradient id="sh-sidelit" gradientUnits="userSpaceOnUse" x1="' + n1(BR) + '" y1="0" x2="' + n1(Math.max(BR + 20, OR)) + '" y2="0"><stop offset="0" style="stop-color:var(--shade);stop-opacity:.22"/><stop offset=".6" style="stop-color:var(--shade);stop-opacity:0"/></linearGradient>' +
+      '<linearGradient id="sh-sidelit" gradientUnits="userSpaceOnUse" x1="' + n1(BR) + '" y1="0" x2="' + n1(Math.max(BR + 20, OR)) + '" y2="0"><stop offset="0" style="stop-color:var(--shade);stop-opacity:.4"/><stop offset=".7" style="stop-color:var(--shade);stop-opacity:.06"/><stop offset="1" style="stop-color:var(--shade);stop-opacity:0"/></linearGradient>' +
       '<linearGradient id="sh-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--shade);stop-opacity:0"/><stop offset="1" style="stop-color:var(--shade);stop-opacity:.5"/></linearGradient>' +
-      '<linearGradient id="sh-ceil" gradientUnits="userSpaceOnUse" x1="0" y1="' + n1(OT) + '" x2="0" y2="' + n1(pt(0, -280, 0)[1]) + '"><stop offset="0" style="stop-color:var(--shade);stop-opacity:0"/><stop offset="1" style="stop-color:var(--shade);stop-opacity:.5"/></linearGradient>' +
+      '<linearGradient id="sh-ceil" gradientUnits="userSpaceOnUse" x1="0" y1="' + n1(OT) + '" x2="0" y2="' + n1(pt(0, -280, 0)[1]) + '"><stop offset="0" style="stop-color:var(--shade);stop-opacity:0"/><stop offset=".35" style="stop-color:var(--shade);stop-opacity:.1"/><stop offset="1" style="stop-color:var(--shade);stop-opacity:.42"/></linearGradient>' +
+      '<linearGradient id="sh-doorlight" gradientUnits="userSpaceOnUse" x1="0" y1="' + n1(OT) + '" x2="0" y2="' + n1(pt(0, -278, 0.3)[1]) + '"><stop offset="0" style="stop-color:color-mix(in oklab,var(--hz) 30%,var(--lum));stop-opacity:.85"/><stop offset=".5" style="stop-color:var(--hz);stop-opacity:.2"/><stop offset="1" style="stop-color:var(--hz);stop-opacity:0"/></linearGradient>' +
       '<pattern id="sh-specks" width="9" height="7" patternUnits="userSpaceOnUse"><circle class="sh-specka" cx="1.5" cy="2" r=".55"/><circle class="sh-specka" cx="6.2" cy="1.1" r=".4"/><circle class="sh-specka" cx="4.1" cy="5.3" r=".6"/><circle class="sh-specka" cx="8" cy="4.6" r=".35"/></pattern>' +
       '<filter id="sh-b1" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".9"/></filter>' +
       '<filter id="sh-b3" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="2.6"/></filter>' +
@@ -584,10 +599,6 @@
     // the near firs, more of them to the right, none a pair
     [[10, 26], [27, 20], [228, 24], [252, 36], [276, 50], [301, 40], [327, 58], [352, 44], [377, 54]].forEach(function (c) { near += conifer(fr, c[0] + (fr() - 0.5) * 6, skyB + 3, c[1] + fr() * 8); });
     s += E("w-mist", 195, skyB - 2, 240, 6, ' filter="url(#sh-b6)"') + P("w-l2", near);
-    // the house's front: the eave, the siding round the door
-    s += R("sh-siding", -2, skyB + 6, 394, H - skyB);
-    for (var sy = skyB + 10.4; sy < H; sy += 4.2) s += R("sh-sidingseam", -2, sy, 394, 0.8);
-    s += R("sh-gutter", -2, skyB, 394, 3) + R("sh-fascia", -2, skyB + 3, 394, 5) + R("sh-eaveshade", -2, skyB + 8, 394, 5);
 
     // ---- the room: ceiling, back wall, right wall, floor ----
     s += P("sh-ceil", g.quad([[0, -280, 0], [WD, -280, 0], [WD, -280, 1], [0, -280, 1]]));
@@ -606,35 +617,45 @@
     // the floor in shade along the foot of the walls, where little light reaches
     s += P("sh-ao", g.quad([[0, 0, 0], [WD, 0, 0], [WD, 0, 0.06], [0, 0, 0.06]]), ' filter="url(#sh-b1)"');
     // the concrete: its joints, a few old stains
-    s += P("sh-joint", g.quad([[WD * 0.6, 0, 0], [WD * 0.6 + 1.6, 0, 0], [WD * 0.6 + 1.6, 0, 1], [WD * 0.6, 0, 1]])) + P("sh-joint", g.quad([[0, 0, 0.5], [WD, 0, 0.5], [WD, 0, 0.508], [0, 0, 0.508]]));
+    s += P("sh-joint", g.quad([[WD * 0.6, 0, 0], [WD * 0.6 + 1.6, 0, 0], [WD * 0.6 + 1.6, 0, 1], [WD * 0.6, 0, 1]])) + P("sh-joint", g.quad([[WD * 0.22, 0, 0], [WD * 0.22 + 1.6, 0, 0], [WD * 0.22 + 1.6, 0, 1], [WD * 0.22, 0, 1]])) + P("sh-joint", g.quad([[0, 0, 0.5], [WD, 0, 0.5], [WD, 0, 0.508], [0, 0, 0.508]]));
     var fs = rnd(13);
     for (i = 0; i < 5; i++) { var sp0 = pt(30 + fs() * (WD - 60), 0, 0.15 + fs() * 0.7), sk = g.s(0.5) * g.sc; s += E("sh-stain", sp0[0], sp0[1], (8 + fs() * 16) * sk, (1.6 + fs() * 2.4) * sk, ' filter="url(#sh-b1)"'); }
     s += '<rect class="sh-floorref" fill="none" x="' + n1(pt(28, 0, 0.18)[0]) + '" y="' + n1(pt(28, 0, 0.18)[1]) + '" width="' + n1(pt(92, 0, 0.42)[0] - pt(28, 0, 0.18)[0]) + '" height="' + n1(pt(92, 0, 0.42)[1] - pt(28, 0, 0.18)[1]) + '"/>';
     s += '<path class="sh-sidewref" fill="none" d="' + g.quad([[WD, -74, d0 + 0.05], [WD, -74, d1 - 0.05], [WD, -24, d1 - 0.05], [WD, -24, d0 + 0.05]]) + '"/>';
 
     // ---- overhead: the door rolled up on its tracks, seen from under it ----
-    var yD = -276, dF = 0.985, dE = 0.42, nP = 5, dw = "";
+    // Five sections from the header back, each with four raised panels whose
+    // sides run back to the eye's point, so the door narrows into the room;
+    // a dark seam and its hinges between sections. No line runs across a
+    // section: the door's light is in its fill (lit near the opening by the
+    // day, by the lamps further in after dark: scene.css).
+    var yD = -278, dF = 0.99, dE = 0.3, nP = 5, dw = "", sec = (dF - dE) / nP;
     for (i = 0; i < nP; i++) {
-      var da = dF - ((dF - dE) * i) / nP, db = dF - ((dF - dE) * (i + 1)) / nP;
+      var da = dF - sec * i, db = da - sec, cw2 = (WD - 24) / 4;
       dw += P("sh-door", g.quad([[2, yD, da], [WD - 2, yD, da], [WD - 2, yD, db], [2, yD, db]]));
-      // its two long raised panels and the stiffener across it
-      [[0.16, 0.44], [0.56, 0.84]].forEach(function (t) {
-        dw += P("sh-doorpan", g.quad([[10, yD, da - (da - db) * t[0]], [WD - 10, yD, da - (da - db) * t[0]], [WD - 10, yD, da - (da - db) * t[1]], [10, yD, da - (da - db) * t[1]]]));
-      });
-      dw += P("sh-doorrib", g.quad([[4, yD + 2.4, da - (da - db) * 0.5], [WD - 4, yD + 2.4, da - (da - db) * 0.5], [WD - 4, yD + 2.4, da - (da - db) * 0.56], [4, yD + 2.4, da - (da - db) * 0.56]]));
-      dw += P("sh-doorseam", g.quad([[2, yD, db + 0.008], [WD - 2, yD, db + 0.008], [WD - 2, yD, db], [2, yD, db]])) +
-        // each panel's near edge, where the day's light from the door catches it
-        P("sh-doorlit", g.quad([[2, yD, da], [WD - 2, yD, da], [WD - 2, yD, da - 0.006], [2, yD, da - 0.006]]));
-      [0.22, 0.5, 0.78].forEach(function (t) { dw += P("sh-iron", g.quad([[WD * t - 5, yD + 1.2, db + 0.012], [WD * t + 5, yD + 1.2, db + 0.012], [WD * t + 5, yD + 1.2, db - 0.006], [WD * t - 5, yD + 1.2, db - 0.006]])); });
-      var rl = pt(WD - 3, yD + 3, db), rk = g.s(db) * g.sc;
-      dw += E("sh-iron", rl[0], rl[1], 2.6 * rk, 1.8 * rk);
+      for (var c = 0; c < 4; c++) {
+        var px = 12 + cw2 * c + 5, qx = 12 + cw2 * (c + 1) - 5;
+        dw += P("sh-doorpan", g.quad([[px, yD, da - sec * 0.16], [qx, yD, da - sec * 0.16], [qx, yD, db + sec * 0.2], [px, yD, db + sec * 0.2]]));
+        // the raised panel's far side, in its own shadow: a line that runs back to the eye's point
+        dw += P("sh-doorpf", g.quad([[qx - 2, yD, da - sec * 0.16], [qx, yD, da - sec * 0.16], [qx, yD, db + sec * 0.2], [qx - 2, yD, db + sec * 0.2]]));
+      }
+      if (i < nP - 1) {
+        dw += P("sh-doorseam", g.quad([[2, yD, db + 0.005], [WD - 2, yD, db + 0.005], [WD - 2, yD, db - 0.005], [2, yD, db - 0.005]]));
+        [0.25, 0.5, 0.75].forEach(function (t) { dw += P("sh-hinge", g.quad([[WD * t - 3.5, yD + 1, db + 0.012], [WD * t + 3.5, yD + 1, db + 0.012], [WD * t + 3.5, yD + 1, db - 0.012], [WD * t - 3.5, yD + 1, db - 0.012]])); });
+      }
     }
-    // its leading edge, the rubber seal along it, catching the day's light
-    dw += P("sh-doorseal", g.quad([[2, yD + 3.2, dF], [WD - 2, yD + 3.2, dF], [WD - 2, yD, dF], [2, yD, dF]])) + P("sh-sheen", g.quad([[2, yD + 3.2, dF], [WD - 2, yD + 3.2, dF], [WD - 2, yD + 4.4, dF], [2, yD + 4.4, dF]]));
+    // the door's bottom edge, its rubber seal, near the header
+    dw += P("sh-doorseal", g.quad([[2, yD + 3.4, dF], [WD - 2, yD + 3.4, dF], [WD - 2, yD, dF], [2, yD, dF]]));
+    // deeper in, the door's underside falls into the room's shade
     dw += P("sh-doorsh", g.quad([[2, yD, dF], [WD - 2, yD, dF], [WD - 2, yD, dE], [2, yD, dE]]), ' fill="url(#sh-ceil)"');
-    // the right track, back along the ceiling, on its hangers
-    dw += P("sh-track", g.quad([[WD - 1, -279, 1.02], [WD - 1, -279, 0.4], [WD - 1, -270, 0.4], [WD - 1, -270, 1.02]])) + P("sh-tracklit", g.quad([[WD - 1, -270, 1.02], [WD - 1, -270, 0.4], [WD - 1, -268.6, 0.4], [WD - 1, -268.6, 1.02]]));
-    [0.46, 0.72].forEach(function (d) { dw += P("sh-iron", g.quad([[WD - 1, -280, d], [WD - 1, -280, d + 0.012], [WD - 6, -270, d + 0.012], [WD - 6, -270, d]])); });
+    // its two tracks along the walls under the ceiling, running back past the
+    // door's end to their hangers, each one lit along its lower edge
+    [[0, 1], [WD, -1]].forEach(function (t) {
+      var x = t[0], o2 = t[1];
+      dw += P("sh-track", g.quad([[x, -280, 1.02], [x, -280, dE - 0.08], [x + o2 * 1.5, -268, dE - 0.08], [x + o2 * 1.5, -268, 1.02]])) +
+        P("sh-tracklit", g.quad([[x + o2 * 1.5, -269.6, 1.02], [x + o2 * 1.5, -269.6, dE - 0.08], [x + o2 * 1.5, -268, dE - 0.08], [x + o2 * 1.5, -268, 1.02]]));
+      [dE + 0.02, (dE + 1) / 2].forEach(function (d) { dw += P("sh-iron", g.quad([[x, -280, d], [x, -280, d + 0.014], [x + o2 * 8, -268, d + 0.014], [x + o2 * 8, -268, d]])); });
+    });
     s += '<g class="sh-overhead">' + dw + "</g>";
 
     // ---- the day's light, in through the door (none after dark: .sh-day) ----
@@ -643,39 +664,51 @@
     // right edge the right jamb's shadow), up the back wall as far as the
     // sky's sun is low. How strong, how high: the sky's (scene.css).
     var sB = WD * 0.76, sOff = -WD * 0.17, sunF = g.quad([[0, 0, 1], [sB, 0, 1], [sB + sOff, 0, 0], [0, 0, 0]]);
-    var sunW = "<g" + g.plane(0) + ">" + R("sh-shaftw", 0, -150, sB + sOff, 150) + "</g>";
-    var day = R("sh-walllow", g.bl, g.bb - 150 * g.sc, WD * g.sc, 150 * g.sc, ' fill="url(#sh-walllow)"') +
+    // (on the wall its edge leans, the jamb's shadow rising away from the sun)
+    var sunW = "<g" + g.plane(0) + ">" + P("sh-shaftw", poly([[0, 0], [sB + sOff, 0], [sB + sOff - 34, -150], [0, -150]])) + "</g>";
+    // the door's underside catching the driveway's light, brightest at the opening
+    var day = P("sh-doorday", g.quad([[2, yD, dF], [WD - 2, yD, dF], [WD - 2, yD, dE], [2, yD, dE]]), ' fill="url(#sh-doorlight)"') +
+      R("sh-walllow", g.bl, g.bb - 150 * g.sc, WD * g.sc, 150 * g.sc, ' fill="url(#sh-walllow)"') +
       P("sh-floorlit", g.quad([[0, 0, 0], [WD, 0, 0], [WD, 0, 1], [0, 0, 1]]), ' fill="url(#sh-floorday)"') +
-      '<g class="sh-shaft" filter="url(#sh-b1)">' + P("sh-shaftf", sunF) + sunW + "</g>";
+      '<g class="sh-shaft" filter="url(#sh-b3)">' + P("sh-shaftf", sunF) + sunW + "</g>";
     s += '<g class="sh-day">' + day + "</g>";
     // the strips under the kayaks: soft by day, strong after dark
-    var hullsAll = [[kx - 106, kx + 102, yG, 31, true, 0.4], [kx - 98, kx + 96, yW, 28, false, 0.46]], hulls = hullsAll.slice(0, clamp(nK, 0, 2)), kds = [];
+    var hullsAll = [[kc - kh, kc + kh - 4, yG, 31, true, 0.4], [kc - kh + 10, kc + kh - 14, yW, 28, false, 0.46]], hulls = hullsAll.slice(0, clamp(nK, 0, 2)), kds = [];
     var sg = "";
     hulls.forEach(function (k) {
       var kd = kayak(k[0], k[1], k[2], k[3], k[4], k[5]), sy2 = kd.keel(0.5) + 5, a = pt(k[0] + 8, sy2, 0), b = pt(k[1] - 8, sy2, 0);
       kds.push({ k: k, kd: kd, sy: sy2 });
-      sg += E("sh-underlit", (a[0] + b[0]) / 2, a[1] + 26 * g.sc, (b[0] - a[0]) / 2 + 14 * g.sc, 36 * g.sc, ' fill="url(#sh-under)"') +
-        E("sh-underhot", (a[0] + b[0]) / 2, a[1] + 9 * g.sc, (b[0] - a[0]) / 2, 12 * g.sc, ' fill="url(#sh-under)"');
+      // the wash starts at the strip and falls down the wall, brightest just under it
+      sg += E("sh-underlit", (a[0] + b[0]) / 2, a[1] + 36 * g.sc, (b[0] - a[0]) / 2 + 16 * g.sc, 38 * g.sc, ' fill="url(#sh-under)"') +
+        E("sh-underhot", (a[0] + b[0]) / 2, a[1] + 12 * g.sc, (b[0] - a[0]) / 2, 13 * g.sc, ' fill="url(#sh-under)"');
     });
     s += '<g class="sh-stripglow">' + sg + "</g>";
 
     // ---- after dark: the lamps' light on the walls and the floor (.sh-lights follows --lamps) ----
-    var lampL = pt(44, -262, 0), lampR = pt(WD, -238, dm), kR = g.s(dm) * g.sc;
+    var lampL = pt(44, -262, 0), lampR = pt(WD, -226, dm), kR = g.s(dm) * g.sc;
     var L1 = E("sh-wash", lampL[0] + 6 * g.sc, lampL[1] + 120 * g.sc, 74 * g.sc, 130 * g.sc, ' fill="url(#sh-cone)"') +
       E("sh-wash", lampR[0], lampR[1] + 110 * kR, 40 * kR, 120 * kR, ' fill="url(#sh-cone)"');
-    var fp1 = pt(46, 0, 0.12), fp2 = pt(kx, 0, 0.1), fp3 = pt(WD - 20, 0, dm);
+    var fp1 = pt(46, 0, 0.12), fp2 = pt(kc, 0, 0.1), fp3 = pt(WD - 20, 0, dm);
     // and on the sealed concrete, each lamp's own soft reflection under it
     [[44, 0.16], [WD - 8, dm + 0.12]].forEach(function (q) { var rp = pt(q[0], 0, q[1]), rk2 = g.s(q[1]) * g.sc; L1 += E("sh-refl", rp[0], rp[1] + 4 * rk2, 7 * rk2, 30 * rk2, ' fill="url(#sh-pool)" filter="url(#sh-b3)"'); });
     L1 += E("sh-pool", fp1[0], fp1[1], 60 * g.sc, 12 * g.sc, ' fill="url(#sh-pool)"') + E("sh-pool", fp2[0], fp2[1], 150 * g.sc, 20 * g.sc, ' fill="url(#sh-pool)"') + E("sh-pool", fp3[0], fp3[1], 34 * kR, 22 * kR, ' fill="url(#sh-pool)"');
     L1 += P("sh-ceilwash", g.quad([[0, -280, 0], [WD, -280, 0], [WD, -280, dE], [0, -280, dE]])) + P("sh-doorwash", g.quad([[2, yD, dE], [WD - 2, yD, dE], [WD - 2, yD, dF], [2, yD, dF]]));
     s += '<g class="sh-lights" data-shop-light>' + L1 + "</g>";
 
-    // ---- the mat on the floor before the chest: a border, a weave, no mark on it ----
-    var mx = chX + 4, m0 = 0.12, m1 = 0.84, mat = [[mx - 84, 0, m0], [mx + 82, 0, m0], [mx + 92, 0, m1], [mx - 96, 0, m1]];
+    // ---- the mat on the floor before the chest: a border, a few contour
+    // lines like a lake chart's (no mark, no logo) ----
+    var mx = chX + 4, m0 = 0.12, m1 = 0.72, mat = [[mx - 84, 0, m0], [mx + 82, 0, m0], [mx + 92, 0, m1], [mx - 96, 0, m1]];
     s += P("sh-touch", g.quad([[mx - 85, 0, m0 - 0.005], [mx + 83, 0, m0 - 0.005], [mx + 94, 0, m1 + 0.01], [mx - 98, 0, m1 + 0.01]]), ' filter="url(#sh-b1)"');
     s += P("sh-mat", g.quad(mat)) + P("sh-matb", g.quad([[mx - 75, 0, m0 + 0.04], [mx + 73, 0, m0 + 0.04], [mx + 82, 0, m1 - 0.05], [mx - 86, 0, m1 - 0.05]]));
-    var weave = "";
-    for (i = 1; i < 12; i++) { var wd2 = m0 + 0.04 + ((m1 - m0 - 0.09) * i) / 12, sp2 = (wd2 - m0) / (m1 - m0); weave += P("sh-matw", g.quad([[mx - 75 - 11 * sp2, 0, wd2], [mx + 73 + 9 * sp2, 0, wd2], [mx + 73 + 9 * sp2, 0, wd2 + 0.004], [mx - 75 - 11 * sp2, 0, wd2 + 0.004]])); }
+    var weave = "", mr = rnd(57);
+    for (i = 1; i < 7; i++) {
+      var wd2 = m0 + 0.05 + ((m1 - m0 - 0.11) * i) / 7, ph = mr() * 6, am = 0.012 + mr() * 0.014, fw = [], bw = [];
+      for (var t2 = 0; t2 <= 16; t2++) {
+        var sp2 = (wd2 - m0) / (m1 - m0), xl = mx - 75 - 11 * sp2, xr = mx + 73 + 9 * sp2, x2 = xl + ((xr - xl) * t2) / 16, dd = wd2 + am * Math.sin(t2 * 0.55 + ph) + am * 0.5 * Math.sin(t2 * 1.3 + ph * 2);
+        fw.push(pt(x2, 0, dd)); bw.unshift(pt(x2, 0, dd + 0.0045));
+      }
+      weave += P("sh-matw", smooth(fw.concat(bw)));
+    }
     s += weave + P("sh-propl", g.quad([[mx - 96, 0, m1 - 0.006], [mx + 92, 0, m1 - 0.006], [mx + 92, 0, m1], [mx - 96, 0, m1]]));
 
     // ---- his things, each a way in, each with its label beside it ----
@@ -686,55 +719,58 @@
       x0 = clamp(Math.max(x0, minX || 0), 4 * u, 390 - 4 * u - ww);
       lab[id] = { x: x0 + ww / 2, y: y0, box: [x0, y0, x0 + ww, y0 + h] };
     }
-    var room = "";
-    // the calendar and the corkboard on the back wall
-    var calB = box([pt(calX - 27, yb2 - 74, 0), pt(calX + 27, yb2, 0)]);
-    lb("calendar", pt(calX, yb2 + 4, 0), "b", lwOf("Seasons"), pt(94, 0, 0)[0]);
-    room += spotHtml({ id: "calendar", href: sp.calendar.href }, "<g" + g.plane(0) + ">" + calendar(today, calX, yb2) + "</g>", join(calB, lab.calendar.box, 3), o.glow,
-      ' data-month="' + today.y + "-" + pad(today.m) + '"');
-    var boardB = box([pt(boardX - 43, yb2 - 58, 0), pt(boardX + 43, yb2, 0)]);
-    lb("board", pt(boardX, yb2 + 4, 0), "b", lwOf("Crew"));
-    room += spotHtml(sp.board, "<g" + g.plane(0) + ">" + board(o.pin || null, boardX, yb2) + "</g>", join(boardB, lab.board.box, 3), o.glow);
+    // Each thing's tap ground is its own box and its plate's, drawn in this
+    // order: the tall things first (the rods, the kayaks), then what hangs
+    // under and beside them, so where a box reaches a neighbour the
+    // neighbour's own painting and ground lie over it.
+    var room = "", own = {};
+    // the rods in their floor rack against the wall
+    var rods = KIT.rods.slice(0, clamp(nR, 0, RACK)), tallest = 0;
+    rods.forEach(function (x) { tallest = Math.max(tallest, x.ft * 22); });
+    own.rods = box([pt(12, -tallest - 2, 0.03), pt(90, 0, 0.06)]);
+    lb("rods", pt(51, 0, 0.1), "b", lwOf("Learn"));
+    room += spotHtml(sp.rods, rack(g, rods), [own.rods, lab.rods.box], o.glow, ' data-rack data-holds="' + RACK + '"');
     // his two kayaks on their wall racks, the grey one over the white one,
     // each with its warm strip on the wall under it
-    var racks = "", ky = "", strips = "", kB = null;
+    var racks = "", ky = "", strips = "";
     kds.forEach(function (e) {
       var k = e.k;
       [0.25, 0.72].forEach(function (t) { var bx = k[0] + (k[1] - k[0]) * t, by = e.kd.keel(t); racks += bracket(bx, by, by + 13); });
       strips += R("sh-strip", k[0] + 22, e.sy, k[1] - k[0] - 44, 1.7, ' rx=".8"');
       ky += e.kd.html;
-      var b = box([pt(k[0] - 4, k[2] - k[3] * 0.7, 0.03), pt(k[1] + 10, e.kd.keel(0.5) + 16, 0.03)]);
-      kB = kB ? join(kB, b, 0) : b;
+      var b = box([pt(k[0] - 3, k[2] - k[3] * 0.66, 0.03), pt(k[1] + k[3] * 0.3, e.sy + 3, 0.03)]);
+      own.kayaks = own.kayaks ? join(own.kayaks, b, 0) : b;
     });
     if (kds.length) {
       var wl = kds[kds.length - 1];
-      lb("kayaks", pt(calX + 27 + 8 + tripsW / 2, wl.sy + 4, 0), "b", tripsW);
-      room += spotHtml(sp.kayaks, "<g" + g.plane(0.03) + ">" + racks + strips + ky + "</g>", join(kB, lab.kayaks.box, 3), o.glow);
+      lb("kayaks", pt(calX + 29 + 8 + tripsW / 2, wl.sy + 4, 0), "b", tripsW);
+      room += spotHtml(sp.kayaks, "<g" + g.plane(0.03) + ">" + racks + strips + ky + "</g>", [own.kayaks, lab.kayaks.box], o.glow);
     }
-    // the lamps: one on the back wall over the rods, one on the right wall over the pegboard
-    var lamps = "<g" + g.plane(0) + ' data-lamp="' + n1(lampL[0]) + "," + n1(lampL[1] + 13 * g.sc) + '">' + sconce(44, -262, 1, 1) + "</g>" +
-      '<g data-lamp="' + n1(lampR[0] - 6 * kR) + "," + n1(lampR[1] + 13 * kR) + '">' + sconce(lampR[0], lampR[1], kR, -1) + "</g>";
+    // the calendar and the corkboard on the back wall
+    own.calendar = box([pt(calX - 30, yb2 - 76, 0), pt(calX + 30, yb2 + 1, 0)]);
+    lb("calendar", pt(calX, yb2 + 4, 0), "b", lwOf("Seasons"), own.rods[2] + 3 * u);
+    room += spotHtml({ id: "calendar", href: sp.calendar.href }, "<g" + g.plane(0) + ">" + calendar(today, calX, yb2) + "</g>", [own.calendar, lab.calendar.box], o.glow,
+      ' data-month="' + today.y + "-" + pad(today.m) + '"');
+    own.board = box([pt(boardX - 45, yb2 - 63, 0), pt(boardX + 45, yb2 + 1, 0)]);
+    lb("board", pt(boardX, yb2 + 4, 0), "b", lwOf("Crew"));
+    room += spotHtml(sp.board, "<g" + g.plane(0) + ">" + board(o.pin || null, boardX, yb2) + "</g>", [own.board, lab.board.box], o.glow);
     // the right wall: the pegboard, and bare shelves toward the door
     var dS = Math.min(1.02, d1 + 0.1);
     if (g.dAt(394) > dS + 0.04) room += shelves(g, dS, Math.min(1.06, g.dAt(394) + 0.1));
-    var peg = pegboard(g, d0, d1), pegB = box([pt(WD, -200, d0 - 0.02), pt(WD, -88, d1 + 0.02), pt(WD, -200, d1 + 0.02)]);
+    var peg = pegboard(g, d0, d1);
+    own.pegboard = box([pt(WD, -201, d0 - 0.02), pt(WD, -87, d1 + 0.02), pt(WD, -201, d1 + 0.02), pt(WD - 10, -190, d1)]);
     var gp = pt(WD, -84, dm), gf = pt(WD, -86, d1 + 0.02);
     lb("pegboard", [gp[0], gf[1] + 4], "b", lwOf("Gear"));
-    room += spotHtml(sp.pegboard, peg.html, join(pegB, lab.pegboard.box, 3), o.glow, ' data-on-wall="right"');
-    // the rods in their floor rack against the wall
-    var rods = KIT.rods.slice(0, clamp(nR, 0, RACK)), tallest = 0;
-    rods.forEach(function (x) { tallest = Math.max(tallest, x.ft * 22); });
-    var rodsB = box([pt(10, -tallest - 4, 0.03), pt(92, 0, 0.06)]);
-    lb("rods", pt(51, 0, 0.1), "b", lwOf("Learn"));
-    room += spotHtml(sp.rods, rack(g, rods), join(rodsB, lab.rods.box, 3), o.glow, ' data-rack data-holds="' + RACK + '"');
+    room += spotHtml(sp.pegboard, peg.html, [own.pegboard, lab.pegboard.box], o.glow, ' data-on-wall="right"');
     // the old chest
-    var dc = 0.072, chB = box([pt(chX - chW / 2, -chH, 0), pt(chX + chW / 2, 0, dc), pt(chX - chW / 2, 0, dc)]);
+    var dc = 0.072;
+    own.chest = box([pt(chX - chW / 2, -chH, 0), pt(chX + chW / 2, 0, dc), pt(chX - chW / 2, 0, dc)]);
     lb("chest", pt(chX, 0, dc + 0.03), "b", lwOf("Catches"));
-    room += spotHtml(sp.chest, chest(g, chX - chW / 2, chX + chW / 2, chH, dc), join(chB, lab.chest.box, 3), o.glow);
+    room += spotHtml(sp.chest, chest(g, chX - chW / 2, chX + chW / 2, chH, dc), [own.chest, lab.chest.box], o.glow);
     s += room;
 
     // ---- the sun on the things standing in its patch ----
-    s += '<g class="sh-day"><g class="sh-shaft sh-onprops" filter="url(#sh-b1)">' + P("sh-shaftf", sunF) + sunW + "</g></g>";
+    s += '<g class="sh-day"><g class="sh-shaft sh-onprops" filter="url(#sh-b3)">' + P("sh-shaftf", sunF) + sunW + "</g></g>";
     // ---- a grey day is a dimmer room (--dim, the sky's own say); and the
     // day's air between you and the back of the room, so the far is paler
     // than the door's frame in front of it ----
@@ -744,16 +780,21 @@
       E("sh-cone sh-coner", lampR[0] - 4 * kR, lampR[1] + 84 * kR, 32 * kR, 90 * kR, ' fill="url(#sh-cone)"') +
       E("sh-halo", lampL[0], lampL[1] + 13 * g.sc, 16 * g.sc, 10 * g.sc, ' fill="url(#sh-lamp)"') + E("sh-halo", lampR[0] - 6 * kR, lampR[1] + 13 * kR, 14 * kR, 9 * kR, ' fill="url(#sh-lamp)"');
     s += '<g class="sh-lights sh-air" data-shop-light>' + L2 + "</g>";
-    // the lamps themselves, in front of their own glow
-    s += lamps;
+    // the lamps themselves, in front of their own glow: one on the back wall
+    // over the rods, one on the right wall over the pegboard
+    s += "<g" + g.plane(0) + ' data-lamp="' + n1(lampL[0]) + "," + n1(lampL[1] + 13 * g.sc) + '">' + sconce(44, -262, 1, 1) + "</g>" +
+      '<g data-lamp="' + n1(lampR[0] - 6 * kR) + "," + n1(lampR[1] + 13 * kR) + '">' + sconce(lampR[0], lampR[1], kR, -1) + "</g>";
 
     // ---- nearest of all: the door's frame and the driveway ----
-    var nearH = '<g class="sh-near">' + R("sh-trim", -2, OT - 7, 394, 7) + R("sh-trimlit", -2, OT - 1.2, 394, 1.2) +
-      R("sh-trim", -2, OT, OL + 2, H - OT) + R("sh-jamb", OL - 3.4, OT, 3.4, OB - OT) +
-      // the door's own track coming down the left side
-      R("sh-track", OL + 0.6, OT + 4, 3.2, OB - OT - 4) + R("sh-tracklit", OL + 0.6, OT + 4, 0.9, OB - OT - 4);
-    if (OR < 392) nearH += R("sh-trim", OR, OT, 394 - OR, H - OT) + R("sh-jamb", OR, OT, 3.4, OB - OT);
-    // the threshold: the door's seal on the slab, then the driveway apron outside, lit by the sky
+    // The header over the door: the house's front in the eave's shade, one
+    // dark band (the darkest thing in the day picture, as the near pilings
+    // are on the water); the frame down the left side the same; the door's
+    // own track down the jamb; then the threshold and the driveway, lit by the sky.
+    // (its underside, in its own shade, reaches back to the door's leading edge)
+    var nearH = '<g class="sh-near">' + R("sh-header", -2, skyB, 394, Math.max(OT, pt(0, yD, dF)[1]) - skyB + 0.5) +
+      R("sh-frame2", -2, OT, OL + 2, OB - OT) + R("sh-jamblit", OL - 1.2, OT, 1.2, OB - OT) +
+      R("sh-jtrack", OL + 0.6, OT + 2, 3, OB - OT - 2) + R("sh-tracklit", OL + 0.6, OT + 2, 0.9, OB - OT - 2);
+    if (OR < 392) nearH += R("sh-frame2", OR, OT, 394 - OR, OB - OT) + R("sh-jamblit", OR, OT, 1.2, OB - OT);
     nearH += R("sh-apron", -2, OB, 394, H - OB + 2) + R("sh-apronlit", -2, OB + 2.5, 394, H - OB) + R("sh-lip", -2, OB - 0.6, 394, 3.2) + "</g>";
     s += nearH;
     s += '<g class="sh-lights" data-shop-light>' + R("sh-spill", -2, OB, 394, H - OB + 2, ' fill="url(#sh-spill)"') + "</g>";
@@ -765,9 +806,30 @@
       var A = lab[a.id], B = lab[b.id];
       return Math.abs(A.y - B.y) < 22 * u ? A.x - B.x : A.y - B.y;
     });
+    // each plate's ring makes its tap a thumb's size (11 px over and under,
+    // 6 at the sides), cut back where it would reach a neighbour's thing (to
+    // its edge) or a neighbour's plate (halfway), so it never takes their taps
+    function ring(id) {
+      var a = lab[id].box, rt = 11, rb = 11, rl = 6, rr = 6;
+      SPOTS.forEach(function (x) {
+        [[own[x.id], 1], [lab[x.id] && lab[x.id].box, 0.5]].forEach(function (q) {
+          var b = q[0], f = q[1];
+          if (!b || x.id === id) return;
+          if (b[0] < a[2] + rr * u && b[2] > a[0] - rl * u) {
+            if (b[3] <= a[1]) rt = Math.min(rt, ((a[1] - b[3]) * f) / u - 1);
+            else if (b[1] >= a[3]) rb = Math.min(rb, ((b[1] - a[3]) * f) / u - 1);
+          }
+          if (b[1] < a[3] + rb * u && b[3] > a[1] - rt * u) {
+            if (b[2] <= a[0]) rl = Math.min(rl, ((a[0] - b[2]) * f) / u - 1);
+            else if (b[0] >= a[2]) rr = Math.min(rr, ((b[0] - a[2]) * f) / u - 1);
+          }
+        });
+      });
+      return [rt, rr, rb, rl].map(function (v, k) { return ["--rt:", "--rr:", "--rb:", "--rl:"][k] + Math.max(0, Math.floor(v)) + "px"; }).join(";");
+    }
     var tags = order.map(function (x) {
       var p = lab[x.id];
-      return '<a class="shop-tag" href="' + x.href + '" data-spot-label="' + x.id + '" style="left:' + Math.round((p.x / 390) * 10000) / 100 + "%;top:" + Math.round((p.y / H) * 10000) / 100 + '%">' + esc(x.label) + "</a>";
+      return '<a class="shop-tag" href="' + x.href + '" data-spot-label="' + x.id + '" style="left:' + Math.round((p.x / 390) * 10000) / 100 + "%;top:" + Math.round((p.y / H) * 10000) / 100 + "%;" + ring(x.id) + '">' + esc(x.label) + "</a>";
     }).join("");
     var going = o.going > 0 ? '<a class="chip shop-going" href="#/trips" data-shop-going style="top:' + Math.round(((top + skyB) / 2 / H) * 10000) / 100 + '%"><i></i><span>' +
       o.going + (o.going === 1 ? " card" : " cards") + " in this trip</span></a>" : "";

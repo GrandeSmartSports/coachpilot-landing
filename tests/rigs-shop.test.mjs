@@ -306,6 +306,17 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(!dead.length && !/\[data-on\]/.test(shopCss), "every shop rule in scene.css paints something shop.js draws (no dead rules, no [data-on])", dead);
 }
 
+// ---- review round 2: the file says what is in it ----
+{
+  // shop.js holds the three lines and the painter. Its opening comment must
+  // say so, and say when the library it reads is there (index.html loads
+  // library.js as soon as the shop opens, not after it).
+  const src = readFileSync(resolve(ROOT, "rigs", "shop.js"), "utf8"), head = (/^(\/\/[^\n]*\n)+/.exec(src) || [""])[0];
+  ok(head && !/no drawing/i.test(head) && /paint/i.test(head) && !/loaded after the first screen/i.test(head), "shop.js's opening comment says it holds the painter as well as the lines, and when the library loads", head);
+  const html = readFileSync(resolve(ROOT, "rigs", "index.html"), "utf8");
+  ok(/loadLib\([^)]*!r0/.test(html) && /library\.js[^\n]*(the shop opens|opening the shop|with the shop)/i.test(head), "and that matches index.html, which loads the library as the shop opens", head);
+}
+
 // ---- review round 1 (behaviour): the crew's next trip is worked out once ----
 {
   // The corkboard and the Trips tab's crew group both need "the soonest trip

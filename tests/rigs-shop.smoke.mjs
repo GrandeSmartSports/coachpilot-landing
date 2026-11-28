@@ -15,8 +15,13 @@
 // lines; the sky follows the forecast when it lands; Today's eyebrow says
 // This week over another day's pick; one forecast load is shared; the sky
 // button is named on every screen; every way in is tapped for real; opening
-// a knot or cast moves Learn on. Nothing here reaches a real server (the
-// weather is faked, the crew is stubbed).
+// a knot or cast moves Learn on. Round 2: wherever a thing is painted, a tap
+// there opens its own place (no neighbour's tap ground or plate lies over
+// it) at five sizes; the dock keeps 44 px tabs at 320; and the room has a
+// dark anchor near you, one dark header, a door overhead that narrows back
+// on diagonal tracks, real depth and a warm wash under each kayak by day.
+// Nothing here reaches a real server (the weather is faked, the crew is
+// stubbed).
 import { chromium } from "@playwright/test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -337,7 +342,7 @@ try {
     ok(b.labels.every((l) => { const s = b.spots.find((x) => x.id === l.id); const cx = l.box.x + l.box.w / 2, cy = l.box.y + l.box.h / 2; return s && cx >= s.box.x - 12 && cx <= s.box.r + 12 && cy >= s.box.y - 12 && cy <= s.box.b + 12; }), tag + ": each label sits on its own thing");
     ok(b.lines.b <= b.vh, tag + ": the three lines are inside the first screen", [b.lines, b.vh]);
     // the open door shows the real sky: a band of it under the dock, whatever the height
-    const skyV = await page.evaluate(() => { const g = document.querySelector('[data-view="shop"] .sh-gutter').getBoundingClientRect(), d = document.querySelector(".dock").getBoundingClientRect(); return { dock: Math.round(d.bottom), roof: Math.round(g.top), under: Math.round(g.top - d.bottom) }; });
+    const skyV = await page.evaluate(() => { const e = document.querySelector('[data-view="shop"] .sh-header'), d = document.querySelector(".dock").getBoundingClientRect(); if (!e) return { under: -1, header: null }; const g = e.getBoundingClientRect(); return { dock: Math.round(d.bottom), roof: Math.round(g.top), under: Math.round(g.top - d.bottom) }; });
     ok(skyV.under >= 48, tag + ": the sky shows under the dock, over the roof (" + skyV.under + " px)", skyV);
     // the warm strips under the kayaks are part of the kayaks' tap: no dead line
     const strips = await page.evaluate(() => [...document.querySelectorAll('[data-view="shop"] .sh-strip')].map((e) => {
@@ -373,9 +378,163 @@ try {
     ok(b.sw <= b.vw, tag + ": nothing runs off the side", b.sw);
     // the dock still holds the four tabs and the sky button, none cut
     const dock = await page.evaluate(() => [...document.querySelectorAll(".dock [data-tab], .dock [data-skymode], .dock [data-home]")].map((e) => ({ t: e.textContent.trim(), cut: e.scrollWidth > e.clientWidth + 1, w: e.getBoundingClientRect().width })));
-    // (320 wide is checked for the painting only: the dock's own fit there is not the shop's)
-    if (vp.width > 320) ok(dock.length === 6 && dock.every((d) => !d.cut && d.w >= 40), tag + ": the dock fits: home, four tabs, the sky, none cut", dock);
+    // the home button is the shop's: at every width, 320 too, each of the
+    // six keeps a thumb's 44 px and no word runs out of its tab
+    ok(dock.length === 6 && dock.every((d) => !d.cut && d.w >= 44), tag + ": the dock fits: home, four tabs, the sky, none cut, each at least 44 wide (" + dock.map((d) => (d.t || "home") + " " + d.w.toFixed(1)).join(", ") + ")", dock);
     ok(!errors.length, tag + ": no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- round 2: each thing's own paint opens its own place, at every size ----
+  // Sampled every 2 px over what is painted of each thing (its tap ground and
+  // its shadows left out): what takes a tap there must be its own link or its
+  // own plate, never a neighbour's tap ground or a neighbour's plate. Then
+  // real clicks on the small parts a thumb aims at: the calendar's month and
+  // its left edge, the corkboard's pin, the pinned card's day and date, the
+  // chest's lid, each kayak's hull.
+  const paintOwners = (page) => page.evaluate(() => {
+    const v = document.querySelector('[data-view="shop"]');
+    const ghost = (e) => /\bsh-(hit|cast|touch)\b/.test((e.className && e.className.baseVal) || "");
+    const owner = (e) => {
+      if (!e) return "none";
+      const l = e.closest("[data-spot-label]"); if (l) return "label:" + l.getAttribute("data-spot-label");
+      const g = e.closest("svg a") && e.closest("svg a").querySelector("[data-spot]"); if (g) return g.getAttribute("data-spot");
+      if (e.closest("[data-shop-going]")) return "trip chip";
+      if (e.closest(".dock")) return "dock";
+      if (e.closest("[data-shop-lines]")) return "lines";
+      return "nothing";
+    };
+    // what is painted at a point: the first thing in the stack that is not a
+    // tap ground or a shadow (a plate counts only inside its own box)
+    const seen = (x, y, stack) => {
+      for (const e of stack) {
+        if (e.matches("[data-spot-label]")) { const b = e.getBoundingClientRect(); if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return "label"; continue; }
+        if (e.tagName === "svg" || e.matches("html,body,div,main,header,nav")) return "ground";
+        if (ghost(e)) continue;
+        const g = e.closest && e.closest("g[data-spot]");
+        return g ? g.getAttribute("data-spot") : "ground";
+      }
+      return "ground";
+    };
+    const out = {};
+    v.querySelectorAll("svg g[data-spot]").forEach((g) => {
+      const id = g.getAttribute("data-spot");
+      let u = null;
+      g.querySelectorAll("*:not(.sh-hit)").forEach((e) => { if (e.tagName === "g" || ghost(e)) return; const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : { x: b.left, y: b.top, r: b.right, b: b.bottom }; });
+      const r = { n: 0, lost: {} };
+      if (u) for (let y = Math.max(0, Math.ceil(u.y)); y < Math.min(innerHeight, u.b); y += 2) for (let x = Math.max(0, Math.ceil(u.x)); x < Math.min(innerWidth, u.r); x += 2) {
+        const stack = document.elementsFromPoint(x, y);
+        if (seen(x, y, stack) !== id) continue;
+        r.n++;
+        const t = owner(stack[0]);
+        if (t !== id && t !== "label:" + id) r.lost[t] = (r.lost[t] || 0) + 1;
+      }
+      out[id] = r;
+    });
+    return out;
+  });
+  const AIMS = [["the calendar's month", "calendar", '[data-spot="calendar"] .sh-caltext', 0.5, 0.5], ["the calendar's left edge", "calendar", '[data-spot="calendar"] .sh-paper', 0.08, 0.5],
+    ["the calendar's top", "calendar", '[data-spot="calendar"] .sh-paper', 0.5, 0.06], ["the corkboard's pin", "board", '[data-spot="board"] [data-pin]', 0.5, 0.5],
+    ["the pinned card's day", "board", '[data-spot="board"] .sh-pindow', 0.5, 0.5], ["the pinned card's date", "board", '[data-spot="board"] .sh-pinday', 0.5, 0.5],
+    ["the chest's lid", "chest", '[data-spot="chest"] .sh-chlid', 0.5, 0.15], ["the grey kayak", "kayaks", '[data-kayak="grey"] .sh-k1', 0.5, 0.35], ["the white kayak", "kayaks", '[data-kayak="white"] .sh-k2', 0.5, 0.35]];
+  for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await pinTrip(page);
+    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
+    await page.waitForTimeout(150);
+    const tag = vp.width + "x" + vp.height, o = await paintOwners(page);
+    const bad = SPOTS.filter((id) => { const r = o[id], lost = r ? Object.values(r.lost).reduce((a, b) => a + b, 0) : 0; return !r || r.n < 40 || lost / r.n > 0.02; });
+    ok(!bad.length, tag + ": every painted thing opens its own place wherever it shows (" + SPOTS.map((id) => { const r = o[id] || { n: 0, lost: {} }, lost = Object.values(r.lost).reduce((a, b) => a + b, 0); return id + " " + (r.n ? (100 * lost / r.n).toFixed(1) : "-") + "% lost" + (lost ? " to " + Object.keys(r.lost).join("/") : ""); }).join(", ") + ")", bad.map((id) => [id, o[id]]));
+    const wrong = [];
+    for (const [what, id, sel, fx, fy] of AIMS) {
+      const at = await page.evaluate(([sel, fx, fy]) => { const e = document.querySelector('[data-view="shop"] ' + sel); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width * fx, y: b.top + b.height * fy }; }, [sel, fx, fy]);
+      if (!at) { wrong.push(what + ": not drawn"); continue; }
+      await page.mouse.click(at.x, at.y);
+      await page.waitForFunction((h) => location.hash === h, WANT[id][1], { timeout: 1500 }).catch(() => {});
+      const h = await page.evaluate(() => location.hash);
+      if (h !== WANT[id][1]) wrong.push(what + " at " + Math.round(at.x) + "," + Math.round(at.y) + " opened " + (h || "nothing"));
+      await page.evaluate(() => { location.hash = "#/"; });
+      await page.waitForSelector('[data-view="shop"] [data-pin-card]');
+      await page.waitForTimeout(40);
+    }
+    ok(!wrong.length, tag + ": a real tap on the calendar's month, its edges, the corkboard's pin, the pinned day and date, the chest's lid and each kayak opens that thing's own place", wrong);
+    ok(!errors.length, tag + ": no page errors tapping the things", errors);
+    await ctx.close();
+  }
+  // the dock on Hot Trips at 320: the home button costs the tabs nothing
+  {
+    const { ctx, page, errors } = await open({ viewport: { width: 320, height: 568 } });
+    await page.goto(base + "#/trips", { waitUntil: "load" });
+    await page.waitForSelector(".dock [data-home]");
+    const d = await page.evaluate(() => [...document.querySelectorAll(".dock [data-tab], .dock [data-skymode], .dock [data-home]")].map((e) => ({ t: e.textContent.trim() || "home", cut: e.scrollWidth > e.clientWidth + 1, w: +e.getBoundingClientRect().width.toFixed(1) })));
+    ok(d.length === 6 && d.every((x) => !x.cut && x.w >= 44), "320x568 on Hot Trips: home, the four tabs and the sky each at least 44 wide, no word cut (" + d.map((x) => x.t + " " + x.w).join(", ") + ")", d);
+    ok(!errors.length, "no page errors on Hot Trips at 320", errors);
+    await ctx.close();
+  }
+
+  // ---- round 2: the room has value, depth and a light by day ----------------
+  // At 390 by 844, measured off the screen with the plates hidden: a dark
+  // anchor near you (the header over the door and the left jamb) against a
+  // paler back wall, the near floor brightest, the whole picture's values as
+  // wide as the reference pictures'; one dark header between the sky and the
+  // door, never a stack of light stripes; the door's panels overhead narrowing
+  // toward the back and both its tracks running back on the diagonal; a room
+  // deep enough that the back wall is under half the opening; and the warm
+  // strips under the kayaks throwing a wash on the wall a person can see by
+  // day. After dark the door side is the dark one.
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const Y = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const room = async (id) => {
+      await sky(page, id);
+      const geo = await page.evaluate(() => {
+        const v = document.querySelector('[data-view="shop"]'), B = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+        const q = (s) => [...v.querySelectorAll(s)].map(B);
+        return { dock: B(document.querySelector(".dock")), lines: B(v.querySelector("[data-shop-lines]")), wall: B(v.querySelector("[data-shop-wall]")), firs: B(v.querySelector(".w-l2")),
+          apron: B(v.querySelector(".sh-apron")), doors: q(".sh-door").sort((a, b) => a.y - b.y), tracks: q(".sh-track"), strips: q(".sh-strip") };
+      });
+      const hide = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-going]{visibility:hidden!important}' });
+      const on = decodePng(await page.screenshot());
+      const sg = await page.addStyleTag({ content: '[data-view="shop"] .sh-stripglow{display:none!important}' });
+      const off = decodePng(await page.screenshot());
+      await sg.evaluate((n) => n.remove());
+      await hide.evaluate((n) => n.remove());
+      const area = (img, x0, y0, x1, y1) => { const o = []; for (let y = Math.max(0, Math.round(y0)); y < Math.min(img.h, Math.round(y1)); y++) for (let x = Math.max(0, Math.round(x0)); x < Math.min(img.w, Math.round(x1)); x++) { const i = (y * img.w + x) * img.bpp; o.push([img.px[i], img.px[i + 1], img.px[i + 2]]); } return o; };
+      const st = (a) => { const l = a.map((c) => Y(...c)).sort((p, q) => p - q), n = l.length || 1, m = l.reduce((p, q) => p + q, 0) / n; return { mean: Math.round(m), p5: Math.round(l[Math.floor(n * 0.05)] || 0), std: Math.round(Math.sqrt(l.reduce((p, q) => p + (q - m) ** 2, 0) / n)), warm: a.reduce((p, c) => p + c[0] - c[2], 0) / n }; };
+      const d0 = geo.doors[0] || { y: geo.wall.y, h: 0 }, rows = [];
+      for (let y = Math.round(geo.firs.b); y < d0.y - 1; y++) rows.push(st(area(on, 40, y, 350, y + 1)).mean);
+      const hs = geo.doors.map((d) => d.h);
+      return {
+        pic: st(area(on, 0, geo.dock.b, 390, geo.lines.y)), header: rows.length ? Math.max(...rows) : -1, jamb: st(area(on, 2, geo.wall.y, 12, geo.wall.b)).mean,
+        wall: st(area(on, geo.wall.x, geo.wall.y, geo.wall.r, geo.wall.b)).mean, near: st(area(on, 40, geo.apron.y - 30, 350, geo.apron.y - 8)).mean,
+        panels: hs.length >= 4 ? +(hs[0] / hs[hs.length - 1]).toFixed(2) : 0, tracks: geo.tracks.map((t) => [Math.round(t.x + t.w / 2), Math.round(t.w), Math.round(t.h)]),
+        depth: +(geo.wall.h / (geo.apron.y - d0.y)).toFixed(2),
+        wash: geo.strips.map((s) => { const a = st(area(on, s.x + s.w * 0.15, s.b + 2, s.r - s.w * 0.15, s.b + 12)), b = st(area(off, s.x + s.w * 0.15, s.b + 2, s.r - s.w * 0.15, s.b + 12)); return { lift: a.mean - b.mean, warm: Math.round(a.warm - b.warm) }; })
+      };
+    };
+    const R = {};
+    for (const id of ["bright", "golden", "overcast", "rain", "night"]) R[id] = await room(id);
+    for (const id of ["bright", "golden", "overcast", "rain"]) {
+      const r = R[id];
+      // (the references' scenes spread 56 to 63 with their words on them; the
+      // painting alone, plates hidden, is held to 50. Rain's own sky spans
+      // only #8E9BA6 to #B6C2CB, so its brightest is lower: 42)
+      ok(r.pic.p5 <= 50 && r.pic.std >= (id === "rain" ? 42 : 50), id + ": the picture has a dark anchor and a full range of values, like the references (darkest 5% at " + r.pic.p5 + ", spread " + r.pic.std + ")", r.pic);
+      ok(r.jamb <= 70 && r.jamb <= r.wall - 40, id + ": near is dark and far is pale: the door's frame (" + r.jamb + ") against the back wall (" + r.wall + ")", r);
+      ok(r.header >= 0 && r.header <= 100, id + ": one dark header between the sky and the door, no light stripes in it (its brightest row " + r.header + ")", r.header);
+    }
+    for (const id of ["bright", "golden", "overcast"]) ok(R[id].near >= R[id].wall + 25, id + ": the day's light comes in the door: the near floor (" + R[id].near + ") is brightest, the back wall (" + R[id].wall + ") in its shade", R[id]);
+    const o = R.overcast;
+    ok(o.panels >= 1.8, "the door's panels overhead narrow toward the back (the nearest " + o.panels + " times the deepest)", o.panels);
+    ok(o.tracks.length >= 2 && o.tracks.some((t) => t[0] < 195) && o.tracks.some((t) => t[0] > 195) && o.tracks.every((t) => t[1] >= 16 && t[2] >= 16), "both of the door's tracks run back on the diagonal, one each side (" + JSON.stringify(o.tracks) + ")", o.tracks);
+    ok(o.depth > 0 && o.depth <= 0.5, "the room is deep: the back wall is under half the opening's height (" + o.depth + ")", o.depth);
+    for (const id of ["bright", "golden", "overcast"]) ok(R[id].wash.length === 2 && R[id].wash.every((w) => w.lift >= 24 && w.warm >= 15), id + ": by day each kayak's strip throws a warm wash a person can see on the wall under it (" + R[id].wash.map((w) => "+" + w.lift + " warmer " + w.warm).join(", ") + ")", R[id].wash);
+    ok(R.night.near < R.night.wall && R.night.jamb < R.night.wall, "after dark the door side is the dark one: the near floor (" + R.night.near + ") and the frame (" + R.night.jamb + ") under the lit back wall (" + R.night.wall + ")", R.night);
+    ok(!errors.length, "no page errors measuring the room", errors);
     await ctx.close();
   }
 
@@ -698,7 +857,7 @@ try {
       const R = (x) => { const b = x.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; }, b = R(e);
       const hit = document.elementFromPoint((b.x + b.r) / 2, (b.y + b.b) / 2);
       const others = [...v.querySelectorAll("[data-spot-label], [data-shop-lines], svg [data-kayak], svg [data-rod], svg [data-prop], svg [data-hook], svg [data-pin]")].map(R);
-      const eave = v.querySelector(".sh-gutter"), dock = document.querySelector(".dock");
+      const eave = v.querySelector(".sh-header"), dock = document.querySelector(".dock");
       return { text: e.textContent.replace(/\s+/g, " ").trim(), href: e.getAttribute("href"), box: b, own: !!(hit && e.contains(hit)), vw: innerWidth, vh: innerHeight,
         clash: others.filter((o) => b.x < o.r - 0.5 && o.x < b.r - 0.5 && b.y < o.b - 0.5 && o.y < b.b - 0.5).length,
         dock: Math.round(dock.getBoundingClientRect().bottom), eave: eave ? Math.round(eave.getBoundingClientRect().top) : null };
