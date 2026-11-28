@@ -132,7 +132,7 @@ try {
     const calls = await stub(ctx);
     const p = await ctx.newPage();
     const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
     await p.waitForSelector("[data-week]");
     ok(await p.locator("[data-week]").count() === 1, "signed out, the week is still the first thing");
     ok(await p.locator("[data-crew-gate]").count() === 0, "signed out, nothing demands a sign-in");
@@ -171,7 +171,7 @@ try {
     });
     const p = await ctx.newPage();
     await p.clock.setFixedTime(new Date("2026-11-23T12:00:00-08:00"));
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
     await p.waitForSelector('[data-view="trips"] [data-day]');
     const ASK = /\bsign(ed|ing)?[ -]?(in|out|up)\b|\blog ?in\b|\bcrew\b|\bjoin\b|\bcode\b/i;
     const rest = () => p.evaluate(() => {
@@ -946,7 +946,8 @@ try {
     await p.waitForSelector("[data-phone]");
     ok(true, "a session the sign-in server says is gone lands back at sign in");
     ok(await p.evaluate(() => localStorage.getItem("rig.session.v1")) === null, "and the dead session is thrown away");
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
+    await p.reload({ waitUntil: "load" }); // a full load, as the bare address was (the same page with a new #/ is only a jump within it)
     await p.waitForSelector("[data-week]");
     ok(await p.locator("[data-week]").count() === 1, "the week still works after that");
     ok(errs.length === 0, "no page errors", errs.join(" | "));

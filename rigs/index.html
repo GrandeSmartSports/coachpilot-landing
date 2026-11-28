@@ -1701,9 +1701,13 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     return "";
   }
 
-  // The dock, pinned: four ways in and the sky button, and under them one
-  // tap filters for whichever way is open. It also sets the scene the screen
-  // stands under.
+  // The dock, pinned: home, four ways in and the sky button, and under them
+  // one tap filters for whichever way is open. It also sets the scene the
+  // screen stands under. tab "home" is the shop (home lit, no tab).
+  // Home is a garage door drawn in fills: the house's front, the door's panels.
+  var HOME_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="hb-wall" d="M1.6 10.2 12 2.6l10.4 7.6V21.4H1.6Z"/>' +
+    '<rect class="hb-door" x="5.2" y="10.4" width="13.6" height="2.4" rx=".5"/><rect class="hb-door" x="5.2" y="13.5" width="13.6" height="2.4" rx=".5"/>' +
+    '<rect class="hb-door" x="5.2" y="16.6" width="13.6" height="2.4" rx=".5"/><rect class="hb-door" x="5.2" y="19.7" width="13.6" height="1.7"/></svg>';
   function topHtml(tab, active, scene, paint) {
     var sub = chipsFor(tab, active);
     setScene(scene, { lift: !!sub, paint: paint });
@@ -1714,7 +1718,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     }).join("");
     // The sky button needs the sky engine. Without it the button could not
     // change the screen, so it is not there.
-    return '<header class="top dock"><nav class="tabs seg" role="tablist">' + tabs + "</nav>" +
+    return '<header class="top dock"><a class="homebtn" href="#/" data-home aria-label="Home"' + (tab === "home" ? ' aria-current="page"' : "") + ">" + HOME_ICON + "</a>" +
+      '<nav class="tabs seg" role="tablist">' + tabs + "</nav>" +
       (RIG.sky ? '<button class="skymode skybtn" type="button" data-skymode data-held="' + (m === "auto" ? "no" : "yes") +
       '" title="Screen: follows the sky, or held light or dark"><i class="skytok"></i>' +
       "<span data-skylabel>" + (m === "auto" ? "Sky" : m === "light" ? "Light" : "Dark") + "</span></button>" : "") +
@@ -2597,6 +2602,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       s.src = src;
       s.onload = function () {
         if (--left) return;
+        // the shop's Learn line reads the library: only the lines are drawn again
+        if (mode() !== "field" && onShop()) { shopLinesFill(); return; }
         var here = mode() === "field" ? state.cards.some(isLibId)
           : !!app.querySelector('[data-view="learn"],[data-view="species"],[data-view="card"],[data-lib-wait]');
         if (!here) return;
@@ -2714,8 +2721,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var L = lib(), G = gd();
     var scene = sec === "casting" ? (a && L && castById(a) && castById(a).group === "fly" ? "river" : "pier") : sec === "guides" ? "river" : "lake";
     if (sec === "knots" || sec === "casting" ? !L : !G) { libWaitHtml(sec, scene); return; }
-    if (sec === "knots") { var k = a && knotById(a); if (k) renderKnot(k); else renderKnots(); return; }
-    if (sec === "casting") { var c = a && castById(a); if (c) renderCast(c); else renderCasts(); return; }
+    if (sec === "knots") { var k = a && knotById(a); if (k) { markLearnSeen(k.id); renderKnot(k); } else renderKnots(); return; }
+    if (sec === "casting") { var c = a && castById(a); if (c) { markLearnSeen(c.id); renderCast(c); } else renderCasts(); return; }
     // A guide with its own home (Gear) lives there, not under Guides.
     var g = sec === "gear" ? G.guide("gear") : a && G.guide(a);
     if (g && g.home && sec === "guides") { location.replace(g.home + (b ? "/" + b : "")); return; }
@@ -3013,6 +3020,125 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   function checkRules() {
     if (!rulesReady()) return;
     RIG.rules.load().then(fillRules, fillRules);
+  }
+
+  // ---- the shop: the first screen ------------------------------------------
+  // The app opens in Coach's shop (rigs/shop.js paints it): six things in it
+  // open the app's places, and three lines under it answer the day. Today is
+  // the trip of the day from the same forecast Hot Trips reads (live when it
+  // has come, else the copy saved on the phone); Learn is one thing a day
+  // from Learn these first; Get ready is the next season that needs gear.
+  // Each line is worked out under its own guard, so one that throws hides
+  // only itself, and the shop stands with no forecast at all. Without
+  // shop.js the six ways in still stand, as plain labels.
+  var SHOP_WAYS = [["kayaks", "Trips", "#/trips"], ["rods", "Learn", "#/learn"], ["board", "Crew", "#/crew"],
+    ["pegboard", "Gear", "#/gear"], ["chest", "Catches", "#/catches"], ["calendar", "Seasons", "#/learn/guides/year"]];
+  var SHOP_HEAD = { today: "Today", learn: "Learn", ready: "Get ready" };
+  var shopLive = null, shopFailed = false;
+  // The knots and casts this phone has opened, so Learn moves on to the next.
+  var SEEN_KEY = "rig.learnseen.v1";
+  function learnSeen() {
+    try { var a = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; } catch (e) { return []; }
+  }
+  function markLearnSeen(id) {
+    var a = learnSeen();
+    if (!id || a.indexOf(id) !== -1) return;
+    a.push(id);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(a.slice(-60))); } catch (e) { /* private mode: this visit only */ }
+  }
+  function onShop() { return !!app.querySelector('[data-view="shop"]'); }
+  function shopWarn(what, e) { try { console.warn("shop: " + what + ": " + (e && e.message ? e.message : e)); } catch (x) { /* nowhere to say it */ } }
+  // The crew's next trip that this phone has saved, for the corkboard.
+  function shopPin() {
+    var st = null;
+    try { st = crewIn(); } catch (e) { st = null; }
+    if (!st) return null;
+    var today = todayIso(), next = (st.trips || []).filter(function (t) { return t && t.status !== "done" && t.date >= today; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.from == null ? 99 : a.from) - (b.from == null ? 99 : b.from); })[0];
+    if (!next) return null;
+    var d = isoDay(next.date);
+    return isNaN(d) ? null : { id: next.id, dow: DAY3[d.getDay()], day: d.getDate() };
+  }
+  function shopPaint() {
+    var el = app.querySelector("[data-shop]");
+    if (!el) return;
+    if (RIG.shop && RIG.shop.paint) {
+      try {
+        var p = RIG.sky ? RIG.sky.paletteFor(skyId()) : null, kit = RIG.shop.kit || {};
+        RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, night: !!(p && p.dark), glow: null, today: todayIso(), pin: shopPin() });
+        el.classList.remove("bare");
+        return;
+      } catch (e) { shopWarn("the painting", e); }
+    }
+    el.classList.add("bare");
+    el.setAttribute("data-painted", "bare");
+    el.innerHTML = SHOP_WAYS.map(function (w) { return '<a class="shop-tag" href="' + w[2] + '" data-spot-label="' + w[0] + '">' + w[1] + "</a>"; }).join("");
+  }
+  function shopLineOf(k, o) {
+    try {
+      if (RIG.shop && RIG.shop.line) return RIG.shop.line(k, o);
+      // no shop.js: Today still points at the week, Learn at Learn
+      if (k === "today") return { head: "Today", line: "This week's trips", href: "#/trips" };
+      if (k === "learn") return { head: "Learn", line: "Knots and casts", href: "#/learn" };
+      return null;
+    } catch (e) { shopWarn("the " + SHOP_HEAD[k] + " line", e); return null; }
+  }
+  function shopLineHtml(k, v) {
+    if (!v || !v.line) return "";
+    var href = esc(v.href || "#/trips");
+    if (k === "today") {
+      var named = v.head && v.head !== "Today";
+      return '<a class="sl sl-today" href="' + href + '" data-shop-line="today"><span class="tx">' +
+        (named ? '<em class="eyebrow">Today</em><b data-line-head>' + esc(v.head) + "</b><span data-line-text>" + esc(v.line) + "</span>"
+          : '<em class="eyebrow" data-line-head>' + esc(v.head || "Today") + "</em><b data-line-text>" + esc(v.line) + "</b>") +
+        "</span>" + IC.chev + "</a>";
+    }
+    var text = esc(v.line);
+    if (k === "ready") text = text.replace(/(\d+ things?)$/, '<span class="need">$1</span>');
+    return '<a class="sl sl-one" href="' + href + '" data-shop-line="' + k + '"><em class="eyebrow" data-line-head>' + esc(v.head || SHOP_HEAD[k]) + "</em>" +
+      '<span class="tx"><b data-line-text>' + text + "</b></span>" + IC.chev + "</a>";
+  }
+  function shopLinesFill() {
+    var host = app.querySelector("[data-shop-lines]");
+    if (!host) return;
+    var n = new Date(), saved = null;
+    try { saved = plannerReady() && RIG.trips.cached ? RIG.trips.cached() : null; } catch (e) { saved = null; }
+    var o = { today: todayIso(), nowHour: n.getHours() + n.getMinutes() / 60, saved: saved, seen: learnSeen() };
+    if (shopLive && shopLive.today === o.today) { o.wx = shopLive.wx; o.tides = shopLive.tides; o.flow = shopLive.flow; o.waters = shopLive.waters; }
+    var today = shopLineOf("today", o);
+    // Nothing saved and nothing coming: say so, never "checking" forever.
+    if (today && today.head === "Today" && /^Checking/.test(today.line) && (shopFailed || !plannerReady())) today = { head: "Today", line: "The forecast did not load", href: "#/trips" };
+    host.innerHTML = shopLineHtml("today", today) + shopLineHtml("learn", shopLineOf("learn", o)) + shopLineHtml("ready", shopLineOf("ready", o));
+    host.hidden = !host.innerHTML;
+    shopFit();
+  }
+  // The picture is painted to its own box. When the box changes (the lines
+  // took another line, the phone turned, the window moved), it is painted again.
+  function shopFit() {
+    var el = app.querySelector("[data-shop]");
+    if (el && el.getAttribute("data-painted") !== "bare" && el.getAttribute("data-painted") !== el.clientWidth + "x" + el.clientHeight) shopPaint();
+  }
+  var shopFitWait = 0;
+  window.addEventListener("resize", function () {
+    if (shopFitWait) return;
+    shopFitWait = 1;
+    (window.requestAnimationFrame || setTimeout)(function () { shopFitWait = 0; if (onShop()) shopFit(); });
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (onShop()) shopFit(); });
+  function renderShop() {
+    app.innerHTML = topHtml("home", "", "sound") +
+      '<div data-view="shop"><div class="shop" data-shop></div><div class="float shop-lines" data-shop-lines></div></div>' + tripBarHtml();
+    shopFailed = false;
+    // the lines first, so the picture is painted to the box they leave it
+    shopLinesFill();
+    if (!plannerReady()) return;
+    RIG.trips.load().then(function (data) {
+      shopLive = data; shopFailed = false;
+      if (onShop()) shopLinesFill();
+    }, function () {
+      shopFailed = true;
+      if (onShop()) shopLinesFill();
+    });
   }
 
   // ---- Hot Trips ----------------------------------------------------------
@@ -4538,7 +4664,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var c = RIG.trips.cached();
     if (c && !force) { lastPlan = planFrom(c); drawTrips(lastPlan); }
     RIG.trips.load(force).then(function (data) {
-      if (!/^(#\/?)?(trips\/?)?$/.test(location.hash)) return;
+      if (!/^#\/?trips\/?$/.test(location.hash)) return;
       lastPlan = planFrom(data); drawTrips(lastPlan); applySky();
     }).catch(function () {
       var host = app.querySelector("[data-week]");
@@ -6814,6 +6940,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       // saying it is waiting.
       if (/^#\/?crew\/?$/.test(h) && (w.kind === "state" || (w.kind === "queue" && "dropped" in w))) { nameLanded(); return; }
       if (/^#\/?crew\/trip\//.test(h)) { tripRedraw(); return; }
+      // the shop: the corkboard pins the crew's next trip as this phone now has it
+      if (onShop()) { shopPaint(); return; }
       if (/^(#\/?)?(trips\/?)?$/.test(h)) crewTripsDraw();
     });
   }
@@ -7077,7 +7205,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var r0 = (location.hash || "").replace(/^#\/?/, "").split("/")[0];
     loadFish(r0 === "fish" || r0 === "learn" || r0 === "spot" || r0 === "lake" || r0 === "lakes" || !!findSpecies(r0));
     loadLakes(r0 === "fish" || r0 === "spot" || r0 === "lake" || r0 === "lakes" || r0 === "water");
-    loadLib(r0 === "learn" || !!findSpecies(r0) || (mode() === "field" && state.cards.some(isLibId)));
+    loadLib(r0 === "learn" || !r0 || !!findSpecies(r0) || (mode() === "field" && state.cards.some(isLibId)));
     renderView();
     applySky();
     fillRules();
@@ -7118,8 +7246,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       } else renderLearn(parts[1]);
       return;
     }
-    // The bare url opens on Hot Trips: the week first, the library a tap away.
-    if (!parts.length) { renderTrips(); return; }
+    // The bare url opens in the shop. Hot Trips is one tap in, at #/trips.
+    if (!parts.length) { renderShop(); return; }
     if (parts[0] === "trips" && parts[1] === "map") { renderMap(); return; }
     if (parts[0] === "join") { renderJoin(parts[1] || ""); return; }
     if (parts[0] === "crew" && parts[1] === "new") { renderCrewNew(); return; }

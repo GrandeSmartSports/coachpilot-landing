@@ -133,8 +133,9 @@ try {
   });
   ok(stacked && stacked.nm === "block" && stacked.sub === "block", "pick card name and hint stack", JSON.stringify(stacked));
 
-  await page.goto(base, { waitUntil: "load" });
-  ok(await page.locator("[data-view=trips]").isVisible(), "the bare url lands on Hot Trips");
+  await page.goto("about:blank"); // a full load, as the bare address was (the same page with a new #/ is only a jump within it)
+  await page.goto(base + "#/trips", { waitUntil: "load" });
+  ok(await page.locator("[data-view=trips]").isVisible(), "#/trips lands on Hot Trips (the bare url is the shop: tests/rigs-shop.smoke.mjs)");
 } catch (e) {
   fail++;
   console.log("FAIL threw:", e.message.split("\n")[0]);

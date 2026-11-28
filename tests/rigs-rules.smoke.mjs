@@ -70,7 +70,7 @@ try {
   await page.clock.setFixedTime(new Date("2026-11-23T12:00:00-08:00"));
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.goto(base, { waitUntil: "load" });
+  await page.goto(base + "#/trips", { waitUntil: "load" });
   await page.waitForSelector('[data-day="2026-11-24"] [data-hot="squid-redondo"]');
   await page.waitForSelector('[data-hot="squid-redondo"] [data-rule-badge]:not([hidden])');
   ok(true, "the squid trip shows New rule after the background check");

@@ -268,7 +268,7 @@ try {
     await fake(c4);
     const pg = await c4.newPage();
     await pg.clock.install({ time: new Date("2026-11-24T11:00:00-08:00") });
-    await pg.goto(base, { waitUntil: "load" });
+    await pg.goto(base + "#/trips", { waitUntil: "load" });
     await pg.waitForSelector("[data-day]");
     const bg = () => pg.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
     const lum = (c) => { const [r, g, b] = c.match(/\d+/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

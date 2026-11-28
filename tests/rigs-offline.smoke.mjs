@@ -63,7 +63,7 @@ function vercelLike(port, upstream) {
 // Opens a fresh context, lets the worker install and take control.
 async function warmed(ctx) {
   const page = await ctx.newPage();
-  await page.goto(BASE, { waitUntil: "load" });
+  await page.goto(BASE + "#/trips", { waitUntil: "load" });
   await page.evaluate(async () => {
     const timeout = new Promise((r) => setTimeout(() => r(null), 8000));
     await Promise.race([navigator.serviceWorker.ready, timeout]);
@@ -118,7 +118,7 @@ try {
     const page = await warmed(ctx);
     await page.goto(`http://127.0.0.1:${PORT}/rigs/nope-typo`, { waitUntil: "load" }).catch(() => {});
     await ctx.setOffline(true);
-    await page.goto(BASE, { waitUntil: "load" }).catch(() => {});
+    await page.goto(BASE + "#/trips", { waitUntil: "load" }).catch(() => {});
     const body = await page.evaluate(() => document.body.innerText).catch(() => "");
     ok(!/404/.test(body), "a 404 navigation does not poison the cached shell", body.slice(0, 120));
     ok(/Hot Trips/.test(body), "the shell still renders after a 404 was visited", body.slice(0, 120));
@@ -137,10 +137,12 @@ try {
     const page = await warmed(ctx);
     server.close();
     const slow = await startServer(ROOT, PORT, { delayMs: SLOW_MS });
+    // warmed() left the page at #/trips: the same address again would be a jump within the page, not a load
+    await page.goto("about:blank");
     const t0 = Date.now();
     let rendered = false;
     try {
-      await page.goto(BASE, { waitUntil: "domcontentloaded", timeout: 15000 });
+      await page.goto(BASE + "#/trips", { waitUntil: "domcontentloaded", timeout: 15000 });
       rendered = (await page.locator("h1").innerText()).trim() === "Hot Trips";
     } catch (_e) { rendered = false; }
     const took = Date.now() - t0;
@@ -177,7 +179,7 @@ try {
     ok(both === "/rigs /rigs/", "the app and the bare address each have a worker", both);
 
     await ctx.setOffline(true);
-    await page.goto(origin + "/rigs", { waitUntil: "load" }).catch(() => {});
+    await page.goto(origin + "/rigs#/trips", { waitUntil: "load" }).catch(() => {});
     const h1 = await page.locator("h1").innerText().catch(() => "");
     ok(h1.trim() === "Hot Trips" && new URL(page.url()).pathname === "/rigs/", "/rigs with no slash opens with the network cut", h1 + " " + page.url());
     await page.goto(origin + "/rigs#/learn", { waitUntil: "load" }).catch(() => {});
@@ -221,9 +223,11 @@ try {
       for (const k of await caches.keys()) await caches.delete(k);
     });
     await ctx.setOffline(true);
+    // warmed() left the page at #/trips: the same address again would be a jump within the page, not a load
+    await page.goto("about:blank");
     let renderedWithout = false;
     try {
-      await page.goto(BASE, { waitUntil: "load", timeout: 8000 });
+      await page.goto(BASE + "#/trips", { waitUntil: "load", timeout: 8000 });
       renderedWithout = (await page.locator("h1").count()) > 0;
     } catch (_e) { renderedWithout = false; }
     ok(!renderedWithout,

@@ -209,5 +209,40 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(mid.today !== undefined && mid.learn && mid.learn.line, "the other two lines still stand", mid);
 }
 
+// ---- the painter's data: the six spots, what he owns, one line at a time ----
+{
+  const want = [["kayaks", "Trips", "#/trips"], ["rods", "Learn", "#/learn"], ["board", "Crew", "#/crew"], ["pegboard", "Gear", "#/gear"], ["chest", "Catches", "#/catches"], ["calendar", "Seasons", "#/learn/guides/year"]];
+  ok(Array.isArray(S.spots) && S.spots.length === 6 && want.every(([id, l, h], i) => S.spots[i].id === id && S.spots[i].label === l && S.spots[i].href === h), "RIG.shop.spots: the six, each with its label and place", S.spots);
+  const K = S.kit;
+  ok(K && K.kayaks === 2, "two kayaks owned", K && K.kayaks);
+  const ids = (K.rods || []).map((r) => r.id);
+  ok(ids.length === 9 && new Set(ids).size === ids.length, "nine rods, each once (the same rod named two ways counted once)", ids);
+  ok((K.rods || []).every((r) => r.ft > 0 && ["spin", "cast", "fly", "surf"].indexOf(r.kind) !== -1), "every rod has a kind and a length", K.rods);
+  ok(K.rods.length <= S.rack, "the rack holds them all", [K.rods.length, S.rack]);
+  // the source comment on every rod line in shop.js
+  const src = readFileSync(resolve(ROOT, "rigs", "shop.js"), "utf8").split("\n").filter((l) => /\{ id: "[a-z0-9-]+", kind: /.test(l));
+  ok(src.length === 9 && src.every((l) => /\/\/ .*(FISHING-INVENTORY\.md|runs\.js)/.test(l)), "each rod entry names its source", src.length);
+  for (const k of ["today", "learn", "ready"]) ok(JSON.stringify(S.line(k, { ...base })) === JSON.stringify(S.lines({ ...base })[k]), "line('" + k + "') is the same as lines()." + k);
+  ok(S.line("nope", base) === null, "an unknown line is null");
+
+  // painted into a stand-in element (no layout: the default shape)
+  const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  S.paint(el, { owned: { kayaks: 2, rods: 9 }, night: false, glow: null, today: "2026-11-27", pin: null });
+  const h = el.innerHTML, count = (re) => (h.match(re) || []).length;
+  ok(count(/<svg /g) === 1 && count(/data-spot="/g) === 6 && count(/data-spot-label="/g) === 6, "one SVG, six spots, six labels", [count(/<svg /g), count(/data-spot="/g), count(/data-spot-label="/g)]);
+  ok(count(/data-rod="/g) === 9 && count(/data-kayak="/g) === 2 && count(/data-lure/g) === 0 && count(/data-hook/g) === 12, "nine rods, two kayaks, the pegboard's twelve hooks and no lures", [count(/data-rod="/g), count(/data-kayak="/g), count(/data-lure/g), count(/data-hook/g)]);
+  ok(/data-month="2026-11"/.test(h) && />NOV</.test(h), "the calendar is November 2026");
+  ok(/data-pin="empty"/.test(h) && !/data-pin-card/.test(h), "no crew trip: an empty pin");
+  const words = (h.match(/<text[^>]*>([^<]*)<\/text>/g) || []).map((x) => x.replace(/<[^>]+>/g, ""));
+  ok(words.length === 1 && words[0] === "NOV", "the only words drawn are the month", words);
+  ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|jersey/i.test(h), "no brand, model or jersey in the drawing");
+  S.paint(el, { owned: { kayaks: 1, rods: 3 }, today: "2027-01-15", pin: { id: "t1", dow: "Sat", day: 28 } });
+  const h2 = el.innerHTML;
+  ok((h2.match(/data-rod="/g) || []).length === 3 && (h2.match(/data-kayak="/g) || []).length === 1, "fewer owned, fewer drawn", h2.length);
+  ok(/data-pin-card="t1"/.test(h2) && />SAT</.test(h2) && />28</.test(h2) && /data-month="2027-01"/.test(h2) && />JAN</.test(h2), "a pinned trip shows its day; January is January");
+  S.paint(el, { glow: "rods", today: "2026-11-27" });
+  ok(/<a [^>]*data-glow[^>]*><g data-spot="rods"/.test(el.innerHTML), "glow marks its spot (room for the Get ready glow)");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

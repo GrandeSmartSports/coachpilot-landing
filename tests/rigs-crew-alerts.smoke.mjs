@@ -179,7 +179,8 @@ try {
     await p.goto(base + "#/crew", { waitUntil: "load" });
     await p.waitForSelector("[data-signin]");
     ok(await p.locator("[data-al]").count() === 0 && !/alert/i.test(await screenText(p)), "signed out, the crew screen says nothing about alerts");
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
+    await p.reload({ waitUntil: "load" }); // a full load, as the bare address was (the same page with a new #/ is only a jump within it)
     await p.waitForSelector("[data-week]");
     ok(!/alert|text me/i.test(await screenText(p)), "and neither does the week");
     ok(!calls.fn.some((b) => /prefs|push|test_alert/.test(b.action)), "and nothing about alerts is asked of the server", calls.fn.map((b) => b.action));

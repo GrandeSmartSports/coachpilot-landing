@@ -65,7 +65,7 @@ try {
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const base = `http://127.0.0.1:${PORT}/rigs/`;
 
-  await page.goto(base, { waitUntil: "load" });
+  await page.goto(base + "#/trips", { waitUntil: "load" });
   await page.waitForSelector("[data-day]");
   const modes = await page.locator('[data-view="trips"] .hero [data-tmode]').evaluateAll((els) => els.map((e) => e.dataset.tmode + ":" + e.getAttribute("aria-current")));
   ok(modes.join(",") === "list:true,map:false", "Trips has List and Map, List lit", modes.join(","));
