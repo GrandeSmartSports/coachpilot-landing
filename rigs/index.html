@@ -3482,25 +3482,10 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (j) { j.textContent = now; j.style.fontSize = jerseyFont(now) + "px"; fitJersey(j); }
     if (m && crewUi.pickMsg && crewUi.pickMsg.no) { crewUi.pickMsg = null; m.textContent = ""; m.className = "cw-msg"; }
   }
-  // Someone who said Later is not met by the whole picker on every visit to
-  // the crew screen: they get one line and open it when they like. Kept on
-  // this phone for this person on this crew.
-  var LATER_KEY = "rig.crewname.later.v1";
-  function nameLater() {
-    var s = RIG.crew && RIG.crew.session(), st = crewSt(), c = st && st.crew;
-    if (!s || !s.userId) return;
-    try { localStorage.setItem(LATER_KEY, JSON.stringify({ u: s.userId, c: c ? c.id : null })); } catch (e) { /* a full store: the picker shows in full */ }
-  }
-  function saidLater(crewId) {
-    var s = RIG.crew && RIG.crew.session(), l = null;
-    try { l = JSON.parse(localStorage.getItem(LATER_KEY) || "null"); } catch (e) { /* nothing saved */ }
-    return !!(l && s && l.u === s.userId && (!l.c || l.c === crewId));
-  }
   // Off the naming step without a name: Later, the Hot Trips chip, the dock.
-  // All the same: remembered as Later, and landing on the week says so.
+  // All the same: nothing named, and landing on the week says so.
   function nameStepLeft(who, toWeek) {
     nameUi = null; crewUi.pickMsg = null; crewUi.vals.crewPick = "";
-    nameLater();
     if (who && toWeek) joinedWord(who, "");
   }
   // The word on landing after naming the crew, or after Later.

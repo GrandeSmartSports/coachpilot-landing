@@ -375,7 +375,21 @@ try {
     await joinToStep(p);
     await p.locator('[data-view="crewname"] [data-up]').click();
     await p.waitForSelector('[data-view="trips"]');
-    ok(renames(calls).length === 0 && await p.locator("[data-namepick-card]").count() === 0, "the Hot Trips chip leaves the step and names nothing");
+    await p.waitForSelector("[data-welcome]");
+    ok(renames(calls).length === 0 && await p.locator("[data-namepick-card]").count() === 0 && (await text(p, "[data-welcome]")).trim() === "You are in, Russell. Here is the crew's week.", "the Hot Trips chip leaves the step: the welcome, and nothing named", await text(p, "[data-welcome]"));
+    await p.evaluate(() => { location.hash = "#/crew"; });
+    await p.waitForSelector("[data-crew-name-later]");
+    ok(await p.locator("[data-namepick-card]").count() === 0, "and the crew screen gives the one line");
+    await ctx.close();
+  }
+  // The dock off the step, opened by hand: no welcome off the week.
+  {
+    const { ctx, p } = await phone({});
+    await joinToStep(p);
+    await p.locator('.dock [data-tab="water"]').click();
+    await p.waitForFunction(() => /^#\/water$/.test(location.hash) && !!document.querySelector('[data-view="home"]'));
+    await later(300);
+    ok(await p.locator("[data-welcome]").count() === 0, "the dock to Water leaves the step with no welcome over the water");
     await p.evaluate(() => { location.hash = "#/crew"; });
     await p.waitForSelector("[data-crew-name-later]");
     ok(await p.locator("[data-namepick-card]").count() === 0, "and the crew screen gives the one line");
