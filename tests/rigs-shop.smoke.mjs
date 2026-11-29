@@ -75,6 +75,9 @@ const NOW = new Date("2026-11-27T12:00:00-08:00");
 const DAYS = ["2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"];
 // 2027-01-15: every season already running, so nothing starts within 30 days.
 const JAN = new Date("2027-01-15T12:00:00-08:00");
+// 2026-12-01, noon: the day steelhead opens (a season that opens today is the next season).
+const DEC1 = new Date("2026-12-01T12:00:00-08:00");
+const DEC1_DAYS = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"];
 const JAN_DAYS = ["2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21"];
 // 10 PM the same day: night. 3:30 PM: the forecast's sky is overcast (90%
 // cloud), the engine's guess before it lands is golden hour.
@@ -1781,14 +1784,20 @@ try {
     const cr = { me: { id: "u", name: "Coach" }, crew: { id: "c", name: "ZZTEST crew" }, members: [], sms: true, trips: [
       { id: "t1", date: "2026-11-22", status: "done", title: "Chum on the Green", going: [], counts: { catches: 2 } },
       { id: "t2", date: "2026-11-26", status: "done", title: "Squid at Redondo", going: [], counts: { catches: 1 } },
-      { id: "t3", date: "2026-11-29", status: "idea", title: "Nothing yet", going: [], counts: { catches: 0 } }] };
+      { id: "t3", date: "2026-11-29", status: "idea", title: "Nothing yet", going: [], counts: { catches: 0 } },
+      { id: "t4", date: "2026-11-24", status: "done", title: "Pinks at Dash Point", going: [], counts: { catches: 2 } },
+      { id: "t5", date: "2026-11-20", status: "done", title: "Pier night", going: [], counts: { catches: 1 } }] };
     const by = (n) => ({ id: "x" + n, name: n + " Grande", phone: "+12535550147", email: n + "@example.com" });
     const whole = {
       t1: { trip: cr.trips[0], catches: [
         { id: "k1", species: "Chum", lengthIn: 24.5, weightLb: null, by: by("Russell"), at: "2026-11-22T17:00:00-08:00" },
         { id: "k2", species: "Coho", lengthIn: null, weightLb: null, by: by("Heidi"), at: "2026-11-22T19:30:00-08:00" }] },
       t2: { trip: cr.trips[1], catches: [{ id: "k3", species: "Squid", lengthIn: null, weightLb: 1.5, by: by("Coach"), at: "2026-11-26T21:10:00-08:00", photoUrl: "https://example.invalid/never-fetched.jpg" }] },
-      t3: { trip: cr.trips[2], catches: [] } };
+      t3: { trip: cr.trips[2], catches: [] },
+      // a trip whose catches this phone never opened: counted, not cached (no cachedTrip)
+      t4: null,
+      // incomplete catches: no 'at', and a zero size
+      t5: { trip: cr.trips[4], catches: [{ id: "k9", species: "Pink", lengthIn: 0, weightLb: 0, by: by("Heidi"), at: null }] } };
     RIG.crew.session = () => ({ token: "t", userId: "u" });
     RIG.crew.cached = () => cr;
     RIG.crew.cachedTrip = (id) => whole[id] || null;
@@ -1815,8 +1824,12 @@ try {
       const sc = document.getElementById("scene"), fl = v.querySelector(".float"), hero = v.querySelector(".hero");
       const back = v.querySelector("[data-up]");
       const runs = [...v.querySelectorAll("[data-gear-run]")].map((e) => e.getAttribute("data-gear-run"));
-      return { shop: !!document.querySelector('[data-view="shop"]'), first: first && first.getAttribute("data-gear-season"), head: first ? (first.querySelector("[data-gear-head] b") || {}).textContent : "",
-        n: first ? (first.querySelector("[data-gear-n]") || {}).textContent : "", own, runs, again: v.querySelectorAll("[data-gear-again]").length,
+      return { shop: !!document.querySelector('[data-view="shop"]'), first: first && first.getAttribute("data-gear-season"), head: first ? (first.querySelector("[data-gear-head] .names") || {}).textContent : "",
+        n: first ? (first.querySelector("[data-gear-n]") || {}).textContent : "",
+        hero: first ? { plate: !!first.querySelector("[data-plate]"), big: !!first.querySelector(".bignum"), pips: first.querySelectorAll(".pips i").length, wash: /\bwash-/.test((first.querySelector("[data-gear-head]") || {}).className || "") } : null,
+        sections: v.querySelectorAll("section.grp").length, again: v.querySelectorAll("[data-gear-again]").length, sameList: /Same list as/.test(v.innerText),
+        tripHeads: [...v.querySelectorAll("[data-gear-trip] h2")].map((h) => h.textContent.replace(/\s+/g, " ").trim()), planKeys: [...v.querySelectorAll("[data-gear-trip]")].map((e) => e.getAttribute("data-gear-plan")),
+        h: document.documentElement.scrollHeight, own, runs, again: v.querySelectorAll("[data-gear-again]").length,
         allHrefs: [...v.querySelectorAll("[data-gear-row]")].map((e) => e.getAttribute("href")), back: back ? { href: back.getAttribute("href"), text: back.textContent.trim() } : null,
         crosses: !!(fl && sc && fl.getBoundingClientRect().top < sc.getBoundingClientRect().bottom - 24 && fl.getBoundingClientRect().bottom > sc.getBoundingClientRect().bottom),
         heroFirst: !!hero && hero === v.firstElementChild, text: v.innerText, sw: document.documentElement.scrollWidth, trips: v.querySelectorAll("[data-gear-trip]").length };
@@ -1829,6 +1842,9 @@ try {
       label + ": need first, then check, then owned", order);
     ok(g.own.every((r) => /^#\/trips\/(\d{4}-\d\d-\d\d)?~[a-z0-9-]+\/gear$/.test(r.href)) && g.allHrefs.every((h) => /^#\/trips\/(\d{4}-\d\d-\d\d)?~[a-z0-9-]+\/gear$/.test(h)), label + ": every row links to its run card's gear", g.allHrefs);
     ok(g.runs.length === new Set(g.runs).size, label + ": a run card shown once is not shown again", g.runs);
+    ok(g.hero && g.hero.plate && g.hero.big && g.hero.pips === want.need + want.check + want.have && g.hero.wash, label + ": the season card is a hero: the fish's plate, the big count and one pip a thing", g.hero);
+    ok(!g.sameList && g.again === 0 && g.planKeys.length === new Set(g.planKeys).size, label + ": each plan is one section, no 'Same list as' repeat cards", { again: g.again, keys: g.planKeys });
+    ok(g.sections === g.planKeys.length + 1 && g.h <= 4300, label + ": the screen is one section a plan plus the season (" + g.sections + " sections, " + g.h + "px, was 5100)", g);
     ok(g.back && g.back.href === "#/" && g.back.text.length < 12, label + ": back goes to the shop with a short word", g.back);
     ok(g.crosses && g.heroFirst, label + ": scene on top, the first card across the waterline");
     ok(!/—|–/.test(g.text) && !/\+1\d{10}|@example/.test(g.text), label + ": no em dash, no phone or email", g.text.slice(0, 200));
@@ -1838,6 +1854,7 @@ try {
       const m = ready && /: (\d+) things?$/.exec(ready.line);
       ok(m && +m[1] === want.need + want.check, "Nov 27: the shop's Get ready count equals the Gear screen's (" + (m && m[1]) + ")", ready);
       ok(g.trips >= 1, "Nov 27: the week's trips follow, each with its own list", g.trips);
+      ok(g.tripHeads.some((t) => /, /.test(t)), "Nov 27: a plan on several days is one section, its days in the heading", g.tripHeads);
       const row = await page.$('[data-view="gear"] [data-gear-season] [data-gear-row]');
       await row.click();
       await page.waitForSelector("[data-gear-sum]");
@@ -1848,6 +1865,25 @@ try {
       ok(await page.evaluate(() => location.hash) === "#/", "the dock's home button goes back to the shop");
     }
     ok(dockHome && !errors.length, label + ": no page errors", errors);
+    await ctx.close();
+  }
+
+  // a season that opens today is the next season (Gear and Get ready agree)
+  {
+    const { ctx, page, errors } = await open({ now: DEC1, days: DEC1_DAYS });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"], [data-view="shop"] [data-shop-lines]');
+    await page.waitForTimeout(400);
+    const ready = (await rows(page)).filter((r) => r.k === "ready")[0] || null;
+    const pick = await page.evaluate(() => { const b = RIG.shop.nextSeason({ today: "2026-12-01" }, 30); return b && { id: b.plan.id, i: b.i, n: b.n }; });
+    ok(pick && pick.id === "steelhead-tokul" && pick.i === 0, "Dec 1: the season that opens today is the next season (steelhead)", pick);
+    await goHash(page, "#/gear");
+    await page.waitForSelector('[data-view="gear"] [data-gear-season]');
+    const g1 = await page.evaluate(() => { const f = document.querySelector("[data-gear-season]"); return { id: f.getAttribute("data-gear-season"), n: (f.querySelector("[data-gear-n]") || {}).textContent, head: (f.querySelector("[data-gear-head] .names") || {}).textContent }; });
+    const m1 = ready && /: (\d+) things?$/.exec(ready.line);
+    ok(g1.id === "steelhead-tokul" && /Dec 1/.test(g1.head), "Dec 1: Gear's first section is steelhead, Dec 1", g1);
+    ok(m1 && +m1[1] === +String(g1.n).replace(/\D/g, "") && +m1[1] > 0, "Dec 1: the shop's Get ready count equals Gear's first section (" + (m1 && m1[1]) + ")", { ready: ready && ready.line, g1 });
+    ok(!errors.length, "Dec 1: no page errors", errors);
     await ctx.close();
   }
 
@@ -1864,10 +1900,15 @@ try {
       const v = document.querySelector('[data-view="catches"]'), r = [...v.querySelectorAll("[data-catch]")].map((e) => ({ id: e.getAttribute("data-catch"), href: e.getAttribute("href"), text: e.textContent.replace(/\s+/g, " ").trim() }));
       const sc = document.getElementById("scene"), fl = v.querySelector(".float"), back = v.querySelector("[data-up]");
       return { rows: r, imgs: v.querySelectorAll("img").length, text: v.innerText, back: back && back.getAttribute("href"), none: !!v.querySelector("[data-catches-none]"),
+        counted: [...v.querySelectorAll("[data-catches-count]")].map((e) => ({ href: e.getAttribute("href"), text: e.textContent.replace(/\s+/g, " ").trim() })),
+        pics: v.querySelectorAll("[data-catch] .cw-thumb svg").length, faces: v.querySelectorAll("[data-catch] .av").length,
         crosses: !!(fl && sc && fl.getBoundingClientRect().top < sc.getBoundingClientRect().bottom - 24 && fl.getBoundingClientRect().bottom > sc.getBoundingClientRect().bottom) };
     });
-    ok(JSON.stringify(c.rows.map((x) => x.id)) === JSON.stringify(["k3", "k2", "k1"]), "catches: newest first by when they were caught", c.rows.map((x) => x.id));
-    ok(c.rows.length === 3 && c.rows.every((x) => /^#\/crew\/trip\/t[12]$/.test(x.href)) && c.rows[0].href === "#/crew/trip/t2" && c.rows[1].href === "#/crew/trip/t1", "each row links to its crew trip", c.rows.map((x) => x.href));
+    ok(JSON.stringify(c.rows.map((x) => x.id)) === JSON.stringify(["k3", "k2", "k1", "k9"]), "catches: newest first by when they were caught (no 'at' last)", c.rows.map((x) => x.id));
+    ok(c.rows.length === 4 && c.rows.every((x) => /^#\/crew\/trip\/t[125]$/.test(x.href)) && c.rows[0].href === "#/crew/trip/t2" && c.rows[1].href === "#/crew/trip/t1", "each row links to its crew trip", c.rows.map((x) => x.href));
+    ok(c.counted.length === 1 && c.counted[0].href === "#/crew/trip/t4" && /2 catches/.test(c.counted[0].text) && /Pinks at Dash Point/.test(c.counted[0].text) && !c.none, "a trip never opened on this phone shows its count and a way in, not an empty chest", { counted: c.counted, none: c.none });
+    ok(/Pier night/.test(c.rows[3].text) && !/\b0 (in|lb)\b/.test(c.rows[3].text) && !/Dec 31|1969|Invalid/.test(c.rows[3].text) && /Nov 20/.test(c.rows[3].text), "a catch with no 'at' and a zero size: the trip's date, no made-up day, no '0 in'", c.rows[3].text);
+    ok(c.pics === c.rows.length && c.faces === c.rows.length, "every catch row has the water's own picture and the person's face", { pics: c.pics, faces: c.faces });
     ok(/Squid/.test(c.rows[0].text) && /1\.5 lb/.test(c.rows[0].text) && /Coach/.test(c.rows[0].text) && /Squid at Redondo/.test(c.rows[0].text) && /Nov 26/.test(c.rows[0].text), "a row says the fish, its size, who, the trip and the date", c.rows[0].text);
     ok(!/\d\s*(in|lb)\b/.test(c.rows[1].text), "a catch with no size shows none", c.rows[1].text);
     ok(/24\.5 in/.test(c.rows[2].text) && /Russell/.test(c.rows[2].text) && !/Grande/.test(c.text), "a size shows when recorded; only the first name, never the last", c.rows[2].text);
@@ -1915,8 +1956,11 @@ try {
 
   // welcome on the shop: after Join the note sits in the sky above the room
   for (const [vw, vh] of [[320, 568], [360, 640], [390, 844], [430, 932]]) {
-    for (const crewName of ["ZZTEST crew", ""]) {
+    // a trip of two cards going puts the chip in the sky band; a 60 letter crew name is the longest the box takes
+    const LONG = "Bonney Lake Cougars Fishing Crew And Friends Of The Dock";
+    for (const [crewName, going] of [["ZZTEST crew", false], ["", false], [LONG, false], ["ZZTEST crew", true], [LONG, true]]) {
       const { ctx, page, errors } = await open({ viewport: { width: vw, height: vh } });
+      if (going) await tripGoing(ctx);
       const calls = await crewServer(ctx, () => []);
       await ctx.route(/functions\/v1\/castai-crew/, (r) => {
         const b = JSON.parse(r.request().postData() || "{}");
@@ -1936,15 +1980,20 @@ try {
         const t = document.querySelector("[data-welcome]"), tb = R(t);
         const hit = (a, b) => a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
         const things = [...document.querySelectorAll('[data-view="shop"] svg a')].map((e) => ["spot " + ((e.querySelector("[data-spot]") || {}).getAttribute?.("data-spot")), R(e)])
-          .concat([...document.querySelectorAll("[data-shop-going],.dock,[data-shop-lines],[data-shop-line],[data-spot-label]")].map((e) => [e.className || e.tagName, R(e)])).filter((x) => x[1].r - x[1].x > 0);
-        return { text: t.textContent.replace(/\s+/g, " ").trim(), hash: location.hash, box: tb, covers: things.filter((x) => hit(tb, x[1])).map((x) => x[0]), sy: scrollY, sh: document.documentElement.scrollHeight, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth,
+          .concat([...document.querySelectorAll("[data-shop-going],.dock,[data-shop-lines],[data-shop-line],[data-spot-label]")].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => [e.className || e.tagName, R(e)])).filter((x) => x[1].r - x[1].x > 0);
+        const band = document.querySelector("[data-rain]"), chip = document.querySelector("[data-shop-going]");
+        const chipBox = chip ? R(chip) : null, chipShown = !!chip && getComputedStyle(chip).visibility !== "hidden";
+        return { text: t.textContent.replace(/\s+/g, " ").trim(), hash: location.hash, box: tb, bandB: band ? R(band).b : null, h: tb.b - tb.y, chip: !!chip, chipShown, chipBox,
+          chipCovered: !!chip && chipShown && hit(tb, chipBox), covers: things.filter((x) => hit(tb, x[1])).map((x) => x[0]), sy: scrollY, sh: document.documentElement.scrollHeight, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth,
           inView: tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, face: !!t.querySelector(".av") };
       });
-      const tag = vw + "x" + vh + (crewName ? " named" : " unnamed") + ": ";
+      const tag = vw + "x" + vh + (crewName === LONG ? " long name" : crewName ? " named" : " unnamed") + (going ? " going" : "") + ": ";
       ok(w.hash === "#/", tag + "Join lands on the shop, not Hot Trips", w.hash);
-      ok(w.text === "You are in, Russell." + (crewName ? " Welcome to ZZTEST crew." : ""), tag + "the note says who is in" + (crewName ? " and the crew's name" : ", and no crew name is made up") , w.text);
+      ok(w.text === "You are in, Russell." + (crewName ? " Welcome to " + crewName + "." : ""), tag + "the note says who is in" + (crewName ? " and the crew's name" : ", and no crew name is made up") , w.text);
       ok(!/crew's week/.test(w.text), tag + "never the crew's week on the shop");
       ok(w.covers.length === 0 && w.inView, tag + "the note covers no plate, tap spot, trip chip, dock or line", w);
+      ok(w.bandB && w.box.b <= w.bandB + 0.5 && w.box.y >= 0, tag + "the note sits inside the sky band (bottom " + Math.round(w.box.b) + " of " + Math.round(w.bandB) + "), one line (" + Math.round(w.h) + "px)", w);
+      ok(!going || (w.chip && !w.chipCovered), tag + "a trip going: the chip is drawn and the note does not cover it", w);
       ok(w.sh <= w.vh && w.sw <= w.vw, tag + "the first screen still does not scroll", w);
       if (vw === 390 && !crewName) {
         await page.click("[data-welcome]");

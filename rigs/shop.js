@@ -102,7 +102,7 @@
     return species ? species.charAt(0).toUpperCase() + species.slice(1) : "";
   }
 
-  // The first season to open within `ahead` days of today (a day in season
+  // The first season to open today or within `ahead` days (a day in season
   // whose day before was not), for a plan that has a run card. Rules
   // confirmed, a way in. The shop's Get ready line asks for 30 days and the
   // Gear screen for a year, so the two always name the same season and the
@@ -122,8 +122,9 @@
       for (var k in p) open[k] = p[k];
       open.closedDays = null;
       var on = function (d) { return !!T.season(open, d) && T.ruleOn(p, d) === "confirmed"; };
-      prev = on(plus(today, 0));
-      for (i = 1; i <= ahead; i++) {
+      // (the day before today seeds the scan, so a season that opens today counts)
+      prev = on(plus(today, -1));
+      for (i = 0; i <= ahead; i++) {
         cur = plus(today, i);
         var now = on(cur);
         if (now && !prev) {
