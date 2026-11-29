@@ -2128,7 +2128,8 @@ try {
   };
 
   // get ready glow and tag: a Get ready line (Nov 27) lights the rods and tags them; none (Dec 2), neither
-  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 375, height: 548 }, { width: 360, height: 560 }]) {
+  // (320x528 and 320x540: too short for the floor beside the rack, the tag stands on the rack over its Learn plate)
+  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 375, height: 548 }, { width: 360, height: 560 }, { width: 320, height: 528 }, { width: 320, height: 540 }]) {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
@@ -2309,8 +2310,9 @@ try {
     ok(!errors.length, "no page errors reading the tags", errors);
     await ctx.close();
   }
-  {
-    const { ctx, page, errors } = await open({ viewport: { width: 320, height: 568 } });
+  // (and at 320x540, where the Get ready tag stands on the rack over the rods)
+  for (const [vw, vh] of [[320, 568], [320, 540]]) {
+    const { ctx, page, errors } = await open({ viewport: { width: vw, height: vh } });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
     await page.evaluate(CREW_STUB);
@@ -2318,14 +2320,14 @@ try {
     for (const id of ["night", "golden", "bright", "rain"]) {
       await sky(page, id);
       await picReady(page);
-      const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true, width: 320, height: 568 });
-      ok(["Get ready", "Squid, Nov 26", "5 things"].every((w) => u.seen.some((x) => x.t === w)) && !u.bad.length, "320x568 " + id + ": the tags read at the smallest size", u.bad);
+      const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true, width: vw, height: vh });
+      ok(["Get ready", "Squid, Nov 26", "5 things"].every((w) => u.seen.some((x) => x.t === w)) && !u.bad.length, vw + "x" + vh + " " + id + ": the tags read at the smallest size", u.bad);
     }
-    ok(!errors.length, "no page errors reading the tags at 320", errors);
+    ok(!errors.length, "no page errors reading the tags at " + vw + "x" + vh, errors);
     await ctx.close();
   }
   // 44 px taps and no overlaps, the first screen whole
-  for (const vp of [{ width: 320, height: 568 }, { width: 375, height: 548 }, { width: 360, height: 560 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {
+  for (const vp of [{ width: 320, height: 568 }, { width: 375, height: 548 }, { width: 360, height: 560 }, { width: 320, height: 540 }, { width: 360, height: 548 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
@@ -2340,8 +2342,18 @@ try {
     const onOther = b.spots.filter((s) => over(rb, s.box)).map((s) => "tap " + s.id).concat(b.labels.filter((l) => over(rb, l.box)).map((l) => "plate " + l.id));
     ok(!onOther.length, tag + "and it lies on no other tap area or plate", onOther);
     ok(pl.x >= rb.x - 0.5 && pl.r <= rb.r + 0.5 && pl.y >= rb.y - 0.5 && pl.b <= rb.b + 0.5, tag + "the tag's words sit inside its own tap", { pl, rb });
-    const learn = b.labels.find((l) => l.id === "rods").box;
-    ok(Math.abs(pl.b - learn.b) <= 2.5 && Math.max(learn.x - pl.r, pl.x - learn.r) <= 30, tag + "beside the Learn plate (" + Math.round(pl.x) + " to " + Math.round(pl.r) + "; Learn " + Math.round(learn.x) + " to " + Math.round(learn.r) + ")", { pl, learn });
+    // beside the Learn plate: on its row within 30 px, or (on the shortest phones) on the rack right over its reels,
+    // stacked over the plate within a thumb; there the rods' tap under the tag still opens Learn
+    const learn = b.labels.find((l) => l.id === "rods").box, reels = b.things.find((th) => th.id === "rods").keys[0], rods = b.spots.find((s) => s.id === "rods").box;
+    const row = Math.abs(pl.b - learn.b) <= 2.5 && Math.max(learn.x - pl.r, pl.x - learn.r) <= 30;
+    const stack = pl.x < learn.r && learn.x < pl.r && pl.b <= reels.y + 0.5 && reels.y - pl.b <= 12 && learn.y - pl.b <= 44 && Math.abs(rb.b - rods.y) <= 0.5 && Math.abs(rb.x - rods.x) <= 0.5 && Math.abs(rb.r - rods.r) <= 0.5;
+    ok(row || stack, tag + "beside the Learn plate (" + (row ? "on its row" : stack ? "on the rack over it" : "neither") + ": " + Math.round(pl.x) + " to " + Math.round(pl.r) + ", foot " + Math.round(pl.b) + "; Learn " + Math.round(learn.x) + " to " + Math.round(learn.r) + ", top " + Math.round(learn.y) + ")", { pl, learn, reels, rb, rods });
+    if (stack) {
+      await page.mouse.click((rods.x + rods.r) / 2, (rods.y + rods.b) / 2);
+      await page.waitForFunction(() => location.hash === "#/learn", null, { timeout: 4000 }).catch(() => {});
+      ok(await page.evaluate(() => location.hash) === "#/learn", tag + "on the rack: a tap on the rods under the tag still opens Learn", await page.evaluate(() => location.hash));
+      await shopAgain(page);
+    }
     ok(b.spots.every((s) => s.box.w >= 44 - 0.01 && s.box.h >= 44 - 0.01) || land, tag + "every tap area is still at least 44 by 44", b.spots.map((s) => s.id + " " + s.box.w.toFixed(1)));
     const share = [];
     for (let i = 0; i < b.spots.length; i++) for (let j = i + 1; j < b.spots.length; j++) if (over(b.spots[i].box, b.spots[j].box)) share.push(b.spots[i].id + "/" + b.spots[j].id);
@@ -2371,10 +2383,9 @@ try {
     const w = await welcomeNow(page), t = await tagsNow(page), tag = vw + "x" + vh + " the note up: ";
     const hit = (a, b) => !!a && !!b && a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
     // (where the picture is fitted smaller for the note, 320 and 341 wide, the floor between the rack and the chest
-    // is narrower than a thumb: the Get ready tag waits for the note to go, the light and the Get ready line stay)
-    const waits = vw <= 341 && w.s < w.sFull - 0.002;
-    const lit = t.glow === "rods" && !!t.light && !!t.ready, dim = !t.glow && !t.light && !t.ready;
-    ok(w.text && w.chip && t.chest && t.gear && (waits ? lit || dim : lit), tag + "the note, the chip and the second lines are up, and the rods' light with its Get ready tag" + (lit ? "" : " wait together (no room for a thumb with the picture at " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + ")"), { note: w.text, chip: w.chip, t });
+    // is narrower than a thumb: the Get ready tag stands on the rack over its Learn plate, the rods lit, never waiting)
+    const lit = t.glow === "rods" && !!t.light && !!t.ready;
+    ok(w.text && w.chip && t.chest && t.gear && lit, tag + "the note, the chip and the second lines are up, and the rods' light with its Get ready tag (the picture at " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + ")", { note: w.text, chip: w.chip, t });
     const tagBoxes = [["Get ready", t.ready && t.ready.box], ["Get ready's words", t.ready && t.ready.pill], ["Catches", t.chest && t.chest.plate], ["Gear", t.gear && t.gear.plate]];
     const hits = tagBoxes.filter(([, x]) => hit(x, w.box) || hit(x, w.chipBox)).map(([k]) => k);
     ok(!hits.length && !w.chipCovered && w.chipHit, tag + "no tag covers the note or the chip (the picture at " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + "; the Get ready tap " + (t.ready ? t.ready.box.w.toFixed(1) + "x" + t.ready.box.h.toFixed(1) : "none") + ")", { hits, note: w.box, chip: w.chipBox });

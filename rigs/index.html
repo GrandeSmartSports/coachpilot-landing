@@ -4722,11 +4722,13 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var n = welcomeEl, S = RIG.shop;
     if (!n || !n.isConnected || !S || !S.fit || !S.order) return o.top;
     var box = { w: el.clientWidth, h: el.clientHeight, top: o.top, bottom: o.bottom, wide: window.innerWidth > el.clientWidth + 1, glow: o.glow, ready: o.ready, subs: o.subs };
-    // (the highest of what it must not cover, with the picture fitted under t)
+    // (the highest of what it must not cover, with the picture fitted under t:
+    // the Get ready tag's tap too, which on the rack is the rods' tap's top)
     var first = function (t) {
       box.top = t;
       var f = S.fit(box), m = Infinity;
       S.order.forEach(function (id) { m = Math.min(m, f.taps[id][1], f.plates[id][1]); });
+      if (f.ready) m = Math.min(m, f.ready.tap[1], f.ready.pill[1]);
       return m;
     };
     // (its foot, the note shaped as it will be)

@@ -429,17 +429,35 @@
   // (its right edge 163) and the chest (307), where a thumb's tap fits
   // between the Learn plate as it draws (or the rack's tap, which may yield
   // GIVE of its edge) and the chest (which may yield CHESTGIVE of its edge
-  // to this tag), its words clear of the chest's key shape. Where it cannot
-  // (a picture this small: a short phone, phone landscape) and the box has a
-  // thumb's room past the picture's left (x, CSS px), beside the rack there,
-  // clear of its edge. Where neither holds a thumb: null (the tag waits, and
-  // its light with it). learn: the Learn plate's left edge, CSS px.
+  // to this tag), its words clear of the chest's key shape and the reels'.
+  // Where it cannot (a picture this small: a short phone, phone landscape)
+  // and the box has a thumb's room past the picture's left (x, CSS px),
+  // beside the rack there, clear of its edge. Where neither holds a thumb:
+  // null (the tag stands on the rack: rackSlot). learn: the Learn plate's
+  // left edge, CSS px.
   function readySlot(s, fs, x, learn) {
     var w = (TAGW * fs) / s, h = (TAGH * fs) / s, foot = ROOM.things.rods.plate[1], R = ROOM.things.rods.rect[2], C = ROOM.things.chest.rect[0];
-    var past = Math.max(R - GIVE / s, (learn + LEARNW * fs - x) / s), l = Math.max((R + C - w) / 2, past);
+    var past = Math.max(R - GIVE / s, (learn + LEARNW * fs - x) / s), l = Math.max((R + C - w) / 2, past, ROOM.things.rods.key[0][2]);
     if (l + w <= ROOM.things.chest.key[0][0] && (C - past) * s + CHESTGIVE >= 44.25) return { side: "right", r: [l, foot - h, l + w, foot], min: [past, -Infinity], give: CHESTGIVE / s };
     if (x >= 44.25 + GIVE) return { side: "left", r: [-6 / s - w, foot - h, -6 / s, foot] };
     return null;
+  }
+  // Where neither the floor nor the picture's left holds a thumb (the
+  // shortest phones, and the picture fitted smaller under a welcome note on
+  // 320 and 341 wide ones), the tag stands on the rack itself, over its Learn
+  // plate: the rods' tap (t, picture px, as the six fit) is cut across where
+  // the reels start (or lower, so Learn keeps a thumb's height under the
+  // cut), the Get ready tag taking the rack above the cut, its words right
+  // over the reels, Learn the reels and its plate below. The two share the
+  // rods' tap, grown out to its left (where nothing else is, as far as the
+  // room's left, left0) to a thumb's width and the words' where it is
+  // narrower: no other tap, plate or note is met that the rods' tap did not
+  // meet. Null where the rack cannot hold the two.
+  function rackSlot(s, fs, t, left0) {
+    var w = (TAGW * fs) / s, h = (TAGH * fs) / s, k = ROOM.things.rods.key[0], x0 = Math.max(left0, Math.min(t[0], t[2] - Math.max(w, NEED / s)));
+    var cut = Math.min(k[1], t[3] - NEED / s), foot = cut - 2 / s, l = Math.max(x0, Math.min(t[2] - w, (k[0] + k[2] - w) / 2));
+    if ((cut - t[1]) * s < NEED || foot - h < t[1] || l + w > t[2] + 1e-6) return null;
+    return { side: "rack", r: [l, foot - h, l + w, foot], tap: [x0, t[1], t[2], cut], rods: [x0, cut, t[2], t[3]] };
   }
 
   // fit({ w, h, top, bottom }): where the picture goes in a box w by h (CSS
@@ -487,16 +505,22 @@
     var ready = slot && tapsAt.ready ? { href: String(o.ready), side: slot.side, tap: px(tapsAt.ready), tapAt: tapsAt.ready, pill: px(slot.r) } : null;
     // The tag shows where its tap holds a thumb (or, where the picture's own
     // taps are smaller, as big as they are) and its words lie inside it, clear
-    // of the Learn plate and the chest. Where they do not (the picture fitted
-    // smaller under a welcome note on the narrowest phones) it waits, its
-    // light waits with it (the rods never glow with nothing to say why), and
-    // the six taps are as they are without it.
+    // of the Learn plate and the chest. Where they do not (a short phone, the
+    // picture fitted smaller under a welcome note on the narrowest ones) it
+    // stands on the rack instead (rackSlot), the six taps as they are without
+    // it but the rods' cut across for it.
     if (ready) {
       var tp = ready.tap, pl = ready.pill, least = Infinity;
       ORDER.forEach(function (id) { least = Math.min(least, taps[id][2] - taps[id][0], taps[id][3] - taps[id][1]); });
       if (Math.min(tp[2] - tp[0], tp[3] - tp[1]) < Math.min(44, least) - 0.01 || pl[0] < tp[0] - 0.01 || pl[2] > tp[2] + 0.01 || pl[1] < tp[1] - 0.01 || pl[3] > tp[3] + 0.01) {
         ready = null; tapsAt = grow(s, room); ORDER.forEach(function (id) { taps[id] = px(tapsAt[id]); });
       }
+    }
+    if (!ready && o.ready && o.glow === "rods") {
+      try {
+        var rk = rackSlot(s, fs, tapsAt.rods, room[0]);
+        if (rk) { tapsAt.ready = rk.tap; tapsAt.rods = rk.rods; taps.rods = px(rk.rods); ready = { href: String(o.ready), side: rk.side, tap: px(rk.tap), tapAt: rk.tap, pill: px(rk.r) }; }
+      } catch (e) { warn("the Get ready tag's place on the rack", e); ready = null; }
     }
     // the glow: a soft light over its thing (the rack), never past its top or
     // foot, its sides at most 20% past the thing's and never past the picture's;
@@ -619,11 +643,11 @@
     var going = o.going > 0 ? '<a class="chip shop-going" href="#/trips" data-shop-going style="' + b.chip + '"><i></i><span>' +
       o.going + (o.going === 1 ? " card" : " cards") + " in this trip</span></a>" : "";
     // the plates in the order the eye reads the picture (the trip chip, at its top, first)
-    // (the Get ready tag read beside the rods' plate: after it on the floor, before it where it stands left of the rack)
+    // (the Get ready tag read beside the rods' plate: after it on the floor, before it where it stands left of the rack or over it)
     var tags = ORDER.map(function (id) {
       var x = SPOTS.filter(function (z) { return z.id === id; })[0], sub = f.subs[id], tg = f.ready && id === "rods" ? readyHtml(f, b) : "";
       var plate = '<a class="shop-tag" href="' + x.href + '" data-spot-label="' + id + '" style="' + b.plate(id) + '"' + (sub ? " data-sub" : "") + ">" + esc(x.label) + (sub ? subHtml(sub) : "") + "</a>";
-      return tg && f.ready.side === "left" ? tg + plate : plate + tg;
+      return tg && f.ready.side !== "right" ? tg + plate : plate + tg;
     }).join("");
     el.innerHTML = halo + sky + art + (f.glow ? glowHtml(b) : "") + rain + going + tags;
     el.setAttribute("data-painted", f.w + "x" + f.h);
@@ -653,11 +677,11 @@
     try {
       var rt = q("[data-shop-ready]"), L = q('[data-spot-label="rods"]');
       if (!f.ready || !L) { if (rt) rt.parentNode.removeChild(rt); return; }
-      var left = f.ready.side === "left";
+      var left = f.ready.side !== "right";
       if (!rt) { L.insertAdjacentHTML(left ? "beforebegin" : "afterend", readyHtml(f, b)); return; }
       if (rt.getAttribute("href") !== f.ready.href) rt.setAttribute("href", f.ready.href);
       rt.setAttribute("style", b.ready);
-      // (read beside the rods' plate, on the side it stands)
+      // (read beside the rods' plate, on the side it stands: before it, left of the rack or over it)
       if (left ? rt.nextElementSibling !== L : rt.previousElementSibling !== L) L.parentNode.insertBefore(rt, left ? L : L.nextSibling);
     } catch (e) { warn("the Get ready tag", e); }
   }

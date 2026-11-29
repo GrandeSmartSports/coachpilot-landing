@@ -658,7 +658,8 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
     "the Gear plate's number and the Gear screen's first section are one path (seasonGear: nextSeason for a year, then gearSum), written once", { seasonGear: sg.slice(0, 200), calls: (html.match(/nextSeason\(/g) || []).length });
   // the Gear plate says the count in the app's own words for it: things (to get or check), never "to get"
   // for things only to check. Worked out by shopTagsWork itself, the season stubbed: need and check mixed,
-  // one thing, all owned, and a real run card that is mostly checks (razor clams: 2 to get, 4 to check)
+  // one thing, all owned, and real run cards that are mostly checks (razor clams: 2 to get, 4 to check) or only
+  // checks (coho on the Green: nothing to get)
   const plateSays = (gear) => {
     const R = { shop: { nextSeason: () => ({ run: { gear } }) } };
     try {
@@ -667,11 +668,11 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
     } catch (e) { return "threw: " + e.message; }
   };
   const G = (k) => ({ id: k, name: k, s: k.split(":")[0] });
-  const clams = T.runs["clams-ocean-shores"], cs = clams ? gs0(clams.gear) : null;
+  const clams = T.runs["clams-ocean-shores"], cs = clams ? gs0(clams.gear) : null, coho = T.runs["coho-green-river"], co = coho ? gs0(coho.gear) : null;
   function gs0(g) { return { need: g.filter((x) => x.s === "need").length, check: g.filter((x) => x.s === "check").length }; }
-  const said = { mixed: plateSays(["need:a", "need:b", "check:c", "check:d", "check:e"].map(G)), one: plateSays(["check:a", "have:b"].map(G)), owned: plateSays(["have:a", "have:b"].map(G)), clams: clams ? plateSays(clams.gear) : "no run" };
-  ok(said.mixed === "5 things" && said.one === "1 thing" && said.owned === undefined && cs && cs.need && cs.check && said.clams === cs.need + cs.check + " things",
-    "the Gear plate counts things to get or check as things (5 things; 1 thing; razor clams " + (cs ? cs.need + " to get and " + cs.check + " to check: " : "") + said.clams + "), never all of them as to get; all owned: one line", said);
+  const said = { mixed: plateSays(["need:a", "need:b", "check:c", "check:d", "check:e"].map(G)), one: plateSays(["check:a", "have:b"].map(G)), owned: plateSays(["have:a", "have:b"].map(G)), clams: clams ? plateSays(clams.gear) : "no run", coho: coho ? plateSays(coho.gear) : "no run" };
+  ok(said.mixed === "5 things" && said.one === "1 thing" && said.owned === undefined && cs && cs.need && cs.check && said.clams === cs.need + cs.check + " things" && co && !co.need && co.check && said.coho === co.check + " things",
+    "the Gear plate counts things to get or check as things (5 things; 1 thing; razor clams " + (cs ? cs.need + " to get and " + cs.check + " to check: " : "") + said.clams + "; coho on the Green " + (co ? co.need + " to get and " + co.check + " to check: " : "") + said.coho + "), never all of them as to get; all owned: one line", said);
   // each tag under its own guard, logged through shopWarn
   const tw = fn("shopTagsWork");
   ok((tw.match(/try \{/g) || []).length >= 3 && (tw.match(/shopWarn\(/g) || []).length >= 3, "each tag is worked out under its own guard, a throw said through shopWarn", tw.slice(0, 300));
@@ -679,76 +680,111 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   // the picture's own part: fit places the tags with everything else
   const TAGS = { glow: "rods", ready: "#/trips/~steelhead-tokul/gear", subs: { chest: "Cutthroat trout, Nov 22", pegboard: "9 things" } };
   const over = (a, b) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01;
-  const sizes = [[320, 568], [341, 568], [360, 640], [375, 548], [360, 560], [375, 667], [390, 664], [390, 844], [430, 932], [768, 1024], [1280, 800], [844, 390], [568, 320]];
-  const bad = [], small = [], moved = [];
+  // (the Learn plate as it draws, 3.85 em measured: fit's plate guess, 4.2 em, is a generous one; the smoke measures the page)
+  const drawnOf = (f, id) => (id === "rods" ? [f.plates.rods[0], f.plates.rods[1], f.plates.rods[0] + 3.9 * f.fs, f.plates.rods[3]] : f.plates[id]);
+  const thingOf = (f, r) => [f.x + r[0] * f.s, f.y + r[1] * f.s, f.x + r[2] * f.s, f.y + r[3] * f.s];
+  // the plates at one fit: none on a key shape or another plate, all between the dock (top) and the card (bottom), inside the box
+  const plateFaults = (f, tag, w, top, bottom) => {
+    const out = [];
+    Object.keys(f.plates).forEach((id, i, ids) => {
+      const q = f.plates[id];
+      Object.keys(S.room.things).forEach((th) => S.room.things[th].key.forEach((k) => { if (over(q, thingOf(f, k))) out.push(tag + ": the " + id + " plate on the " + th + "'s key shape"); }));
+      ids.slice(i + 1).forEach((j) => { if (over(q, f.plates[j])) out.push(tag + ": " + id + " plate on " + j + "'s"); });
+      if (q[3] > bottom - 0.01 || q[1] < top || q[0] < 4 - 0.01 || q[2] > w - 4 + 0.01) out.push(tag + ": " + id + " plate out of the room " + q.map(Math.round));
+    });
+    return out;
+  };
+  // What is wrong with the tags at one fit (f, with them; f0, without them), the room's top and the card's top
+  // given: bad (the tag's rules and the six taps'), plates (the plates with their second lines) and small (a tap under a thumb). On the rack (side "rack": a picture too small for
+  // the floor beside it) the rods' tap is cut across: the Get ready tag takes the rack above, Learn keeps its
+  // reels and plate below, the two together holding the whole rack.
+  const tagFaults = (f, f0, tag, w, top, bottom) => {
+    const bad = [], small = [], plates = plateFaults(f, tag, w, top, bottom);
+    if (!f.ready || !f.ready.tap || !f.ready.pill) return { bad: [tag + ": no Get ready tag"], small, plates };
+    const t = f.ready.tap, p = f.ready.pill, rack = f.ready.side === "rack";
+    if (!f.glow || f.glowId !== "rods") bad.push(tag + ": a Get ready tag with no light on the rods");
+    // a thumb's square where the picture's own taps hold one (landscape at 568x320 is under 44 for all of them: Task 3R)
+    const own = Math.min(...Object.values(f0.taps).map((q) => Math.min(q[2] - q[0], q[3] - q[1])));
+    if (Math.min(t[2] - t[0], t[3] - t[1]) < Math.min(44, own) - 0.01) small.push(tag + " " + (t[2] - t[0]).toFixed(1) + "x" + (t[3] - t[1]).toFixed(1) + " (own " + own.toFixed(1) + ")");
+    Object.keys(f.taps).forEach((id) => { if (over(t, f.taps[id])) bad.push(tag + ": the Get ready tap on " + id + "'s"); });
+    Object.keys(f.plates).forEach((id) => { if (over(t, drawnOf(f, id))) bad.push(tag + ": the Get ready tap on the " + id + " plate"); if (over(p, drawnOf(f, id))) bad.push(tag + ": the Get ready tag on the " + id + " plate"); });
+    if (p[0] < t[0] - 0.01 || p[1] < t[1] - 0.01 || p[2] > t[2] + 0.01 || p[3] > t[3] + 0.01) bad.push(tag + ": the tag is not inside its own tap " + p.map(Math.round) + " in " + t.map(Math.round));
+    if (t[3] > bottom - 8 + 0.01 || t[1] < top - 0.01 || t[0] < -0.01 || t[2] > w + 0.01) bad.push(tag + ": the Get ready tap leaves the room " + t.map(Math.round));
+    Object.keys(S.room.things).forEach((id) => S.room.things[id].key.forEach((k) => { if (over(p, thingOf(f, k))) bad.push(tag + ": the Get ready tag on the " + id + "'s key shape"); }));
+    // beside the Learn plate: on its row (feet within a px or two), never further than a thumb from it;
+    // on the rack, stacked over it (the reels between), no more than a thumb above it
+    const L = f.plates.rods;
+    if (rack ? !(p[0] < L[2] && L[0] < p[2] && p[3] <= L[1] + 0.01 && L[1] - p[3] <= 44) : Math.abs(p[3] - L[3]) > 2 || Math.max(L[0] - p[2], p[0] - L[2]) > 30) bad.push(tag + ": the tag is not beside the Learn plate " + p.map(Math.round) + " / " + L.map(Math.round));
+    // the six keep their thumbs: none overlaps another, each holds its thing within 2 px, each as big as its own fit gives it
+    Object.keys(f.taps).forEach((id, i, ids) => {
+      const q = f.taps[id], th = thingOf(f, S.room.things[id].rect), q0 = f0.taps[id];
+      // (on the rack the rods' tap is the Get ready tap's foot down: the two share their sides and hold the rack between them, Learn's its reels and its plate)
+      const hold = rack && id === "rods" ? [q[0], t[1], q[2], q[3]] : q;
+      if (rack && id === "rods") {
+        const reels = thingOf(f, S.room.things.rods.key[0]);
+        if (Math.abs(t[0] - q[0]) > 0.01 || Math.abs(t[2] - q[2]) > 0.01 || Math.abs(t[3] - q[1]) > 0.01 || q[1] > reels[1] + 0.01 || q[1] > L[1] + 0.01) bad.push(tag + ": on the rack, the Get ready tap and Learn's do not split the rods' tap across, over the reels " + t.map(Math.round) + " / " + q.map(Math.round));
+      }
+      // (the chest, a wide thing, may yield up to 6 px of its left edge to the Get ready tag on the floor beside it, and only as far as the tag's thumb needs)
+      const left = id === "chest" && f.ready.side === "right" ? 6.01 : 2.01;
+      if (hold[0] > th[0] + left || hold[1] > th[1] + 2.01 || hold[2] < th[2] - 2.01 || hold[3] < th[3] - 2.01) bad.push(tag + ": " + id + " no longer holds its thing");
+      if (id === "chest" && q[0] > th[0] + 2.01 && (t[2] - t[0] > 44.3 || Math.abs(t[2] - q[0]) > 0.01)) bad.push(tag + ": the chest gave more of its edge than the Get ready tag's thumb needs (" + (q[0] - th[0]).toFixed(2) + ", the tag " + (t[2] - t[0]).toFixed(2) + ")");
+      if (Math.min(q[2] - q[0], q[3] - q[1]) < Math.min(44, q0[2] - q0[0], q0[3] - q0[1]) - 0.01) bad.push(tag + ": " + id + " shrank under its thumb " + (q[2] - q[0]).toFixed(1));
+      ids.slice(i + 1).forEach((j) => { if (over(q, f.taps[j])) bad.push(tag + ": " + id + " overlaps " + j); });
+    });
+    // plates with a second line: none on a key shape or another plate, all between the dock and the card, inside the box
+    ["chest", "pegboard"].forEach((id) => { if (!(f.plates[id][3] - f.plates[id][1] > f0.plates[id][3] - f0.plates[id][1] + 0.9 * f.fs)) plates.push(tag + ": the " + id + " plate has no room for its second line"); if (!(f.subw && f.subw[id] >= 3.5 * f.fs)) plates.push(tag + ": the " + id + " plate's second line has no width (" + (f.subw && f.subw[id]) + ")"); });
+    // the glow lies over the rod rack, no higher than its top (never under a note above the six things)
+    const g = f.glow, rr = thingOf(f, S.room.things.rods.rect);
+    if (!g || g[0] > rr[0] + 0.01 || g[2] < rr[2] - 0.01 || g[1] < rr[1] - 0.01 || g[3] > rr[3] + 0.01 || g[1] > rr[1] + (rr[3] - rr[1]) * 0.2) bad.push(tag + ": the glow is not over the rod rack " + (g || []).map(Math.round) + " / " + rr.map(Math.round));
+    // no tags: nothing of them, and the picture's own fit unchanged
+    if (f0.ready || f0.glow) bad.push(tag + ": a tag with nothing to say");
+    return { bad, small, plates };
+  };
+  // (the short phones: 375x548 an iPhone SE in Safari, 360x560 a small Android, 320 wide from 500 tall)
+  const sizes = [[320, 568], [341, 568], [360, 640], [375, 548], [360, 560], [320, 500], [320, 528], [320, 540], [375, 667], [390, 664], [390, 844], [430, 932], [768, 1024], [1280, 800], [844, 390], [568, 320]];
+  const bad = [], small = [], moved = [], sides = {};
   for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
     const under = vh < 500, w = Math.min(vw, 430), hgt = vh - 28, bottom = under ? hgt : hgt - card, wide = vw > 430, tag = vw + "x" + vh + (under ? "" : " " + card);
     // (the longest card is real only where Today has two lines: short phones hold it to one)
     if (card === 255 && vh < 620) continue;
     const f0 = S.fit({ w, h: hgt, top: 70, bottom, wide }), f = S.fit(Object.assign({ w, h: hgt, top: 70, bottom, wide }, TAGS));
-    if (!f.ready || !f.ready.tap || !f.ready.pill) { bad.push(tag + ": no Get ready tag"); continue; }
-    const t = f.ready.tap, p = f.ready.pill;
-    // a thumb's square where the picture's own taps hold one (landscape at 568x320 is under 44 for all of them: Task 3R)
-    const own = Math.min(...Object.values(f0.taps).map((q) => Math.min(q[2] - q[0], q[3] - q[1])));
-    if (Math.min(t[2] - t[0], t[3] - t[1]) < Math.min(44, own) - 0.01) small.push(tag + " " + (t[2] - t[0]).toFixed(1) + "x" + (t[3] - t[1]).toFixed(1) + " (own " + own.toFixed(1) + ")");
-    Object.keys(f.taps).forEach((id) => { if (over(t, f.taps[id])) bad.push(tag + ": the Get ready tap on " + id + "'s"); });
-    // (the Learn plate as it draws, 3.85 em measured: fit's plate guess, 4.2 em, is a generous one; the smoke measures the page)
-    const drawn = (id) => (id === "rods" ? [f.plates.rods[0], f.plates.rods[1], f.plates.rods[0] + 3.9 * f.fs, f.plates.rods[3]] : f.plates[id]);
-    Object.keys(f.plates).forEach((id) => { if (over(t, drawn(id))) bad.push(tag + ": the Get ready tap on the " + id + " plate"); if (over(p, drawn(id))) bad.push(tag + ": the Get ready tag on the " + id + " plate"); });
-    if (p[0] < t[0] - 0.01 || p[1] < t[1] - 0.01 || p[2] > t[2] + 0.01 || p[3] > t[3] + 0.01) bad.push(tag + ": the tag is not inside its own tap " + p.map(Math.round) + " in " + t.map(Math.round));
-    if (t[3] > bottom - 8 + 0.01 || t[1] < 70 - 0.01 || t[0] < -0.01 || t[2] > w + 0.01) bad.push(tag + ": the Get ready tap leaves the room " + t.map(Math.round));
-    Object.keys(S.room.things).forEach((id) => S.room.things[id].key.forEach((k) => { const kk = [f.x + k[0] * f.s, f.y + k[1] * f.s, f.x + k[2] * f.s, f.y + k[3] * f.s]; if (over(p, kk)) bad.push(tag + ": the Get ready tag on the " + id + "'s key shape"); }));
-    // beside the Learn plate: on its row (feet within a px or two), never further than a thumb from it
-    const L = f.plates.rods;
-    if (Math.abs(p[3] - L[3]) > 2 || Math.max(L[0] - p[2], p[0] - L[2]) > 30) bad.push(tag + ": the tag is not beside the Learn plate " + p.map(Math.round) + " / " + L.map(Math.round));
-    // the six keep their thumbs: none overlaps another, each holds its thing within 2 px, each as big as its own fit gives it
-    Object.keys(f.taps).forEach((id, i, ids) => {
-      const q = f.taps[id], r = S.room.things[id].rect, th = [f.x + r[0] * f.s, f.y + r[1] * f.s, f.x + r[2] * f.s, f.y + r[3] * f.s], q0 = f0.taps[id];
-      // (the chest, a wide thing, may yield up to 6 px of its left edge to the Get ready tag on the floor beside it, and only as far as the tag's thumb needs)
-      const left = id === "chest" && f.ready.side === "right" ? 6.01 : 2.01;
-      if (q[0] > th[0] + left || q[1] > th[1] + 2.01 || q[2] < th[2] - 2.01 || q[3] < th[3] - 2.01) bad.push(tag + ": " + id + " no longer holds its thing");
-      if (id === "chest" && q[0] > th[0] + 2.01 && (t[2] - t[0] > 44.3 || Math.abs(t[2] - q[0]) > 0.01)) bad.push(tag + ": the chest gave more of its edge than the Get ready tag's thumb needs (" + (q[0] - th[0]).toFixed(2) + ", the tag " + (t[2] - t[0]).toFixed(2) + ")");
-      if (Math.min(q[2] - q[0], q[3] - q[1]) < Math.min(44, q0[2] - q0[0], q0[3] - q0[1]) - 0.01) bad.push(tag + ": " + id + " shrank under its thumb " + (q[2] - q[0]).toFixed(1));
-      ids.slice(i + 1).forEach((j) => { if (over(q, f.taps[j])) bad.push(tag + ": " + id + " overlaps " + j); });
-      if (vw >= 390 && vh >= 620 && card === 190 && q.some((v, k) => Math.abs(v - q0[k]) > 0.01)) moved.push(tag + " " + id);
-    });
-    // plates with a second line: none on a key shape or another plate, all between the dock and the card, inside the box
-    Object.keys(f.plates).forEach((id, i, ids) => {
-      const q = f.plates[id];
-      Object.keys(S.room.things).forEach((th) => S.room.things[th].key.forEach((k) => { const kk = [f.x + k[0] * f.s, f.y + k[1] * f.s, f.x + k[2] * f.s, f.y + k[3] * f.s]; if (over(q, kk)) bad.push(tag + ": the " + id + " plate on the " + th + "'s key shape"); }));
-      ids.slice(i + 1).forEach((j) => { if (over(q, f.plates[j])) bad.push(tag + ": " + id + " plate on " + j + "'s"); });
-      if (q[3] > bottom - 0.01 || q[1] < 70 || q[0] < 4 - 0.01 || q[2] > w - 4 + 0.01) bad.push(tag + ": " + id + " plate out of the room " + q.map(Math.round));
-    });
-    ["chest", "pegboard"].forEach((id) => { if (!(f.plates[id][3] - f.plates[id][1] > f0.plates[id][3] - f0.plates[id][1] + 0.9 * f.fs)) bad.push(tag + ": the " + id + " plate has no room for its second line"); if (!(f.subw && f.subw[id] >= 3.5 * f.fs)) bad.push(tag + ": the " + id + " plate's second line has no width (" + (f.subw && f.subw[id]) + ")"); });
-    // the glow lies over the rod rack, no higher than its top (never under a note above the six things)
-    const g = f.glow, r = S.room.things.rods.rect, rr = [f.x + r[0] * f.s, f.y + r[1] * f.s, f.x + r[2] * f.s, f.y + r[3] * f.s];
-    if (!g || g[0] > rr[0] + 0.01 || g[2] < rr[2] - 0.01 || g[1] < rr[1] - 0.01 || g[3] > rr[3] + 0.01 || g[1] > rr[1] + (rr[3] - rr[1]) * 0.2) bad.push(tag + ": the glow is not over the rod rack " + (g || []).map(Math.round) + " / " + rr.map(Math.round));
-    // no tags: nothing of them, and the picture's own fit unchanged
-    if (f0.ready || f0.glow) bad.push(tag + ": a tag with nothing to say");
+    const r = tagFaults(f, f0, tag, w, 70, bottom);
+    bad.push(...r.bad, ...r.plates); small.push(...r.small);
+    if (f.ready) sides[f.ready.side] = (sides[f.ready.side] || []).concat(tag);
+    if (vw >= 390 && vh >= 620 && card === 190) Object.keys(f.taps).forEach((id) => { if (f.taps[id].some((v, k) => Math.abs(v - f0.taps[id][k]) > 0.01)) moved.push(tag + " " + id); });
   }
   ok(!small.length, "the Get ready tag is a thumb's tap: at least 44 by 44 at every phone size (as big as the picture's own taps where those are smaller)", small);
   ok(!bad.length, "tags at every size: the Get ready tag beside the Learn plate, inside its own tap, on no other tap, plate or key shape; the six taps keep their thumbs; plates with a second line clear of every key shape and plate; the glow over the rack", bad.slice(0, 14));
   ok(!moved.length, "where there is room (390 wide and up, upright) the tags move none of the six taps", moved);
+  // (where it stands: on the floor where a thumb fits there, left of the picture in phone landscape, on the rack on the shortest phones)
+  ok((sides.right || []).includes("390x844 190") && (sides.left || []).includes("568x320") && (sides.rack || []).includes("320x500 190") && (sides.rack || []).includes("320x528 190"),
+    "the tag stands on the floor at 390x844, left of the picture at 568x320, on the rack at 320x500 and 320x528", Object.fromEntries(Object.entries(sides).map(([k, v]) => [k, v.length + ": " + v.slice(0, 6).join(", ")])));
   // where the floor between the rack and the chest cannot hold a thumb (320 wide with the picture fitted
-  // about 10% smaller under a welcome note: the dock's foot 28 px lower) the tag waits, the light stays,
-  // and the six taps are what they are without it
-  const fw0 = S.fit({ w: 320, h: 540, top: 98, bottom: 350 }), fw = S.fit(Object.assign({ w: 320, h: 540, top: 98, bottom: 350 }, TAGS));
-  ok(fw.s < 0.27 && fw.ready === null && !fw.glow && !fw.glowId && JSON.stringify(fw.taps) === JSON.stringify(fw0.taps) && fw.subs.chest && fw.subs.pegboard,
-    "too narrow a floor for a thumb (scale " + fw.s.toFixed(3) + "): no Get ready tag and no light (the rods never glow without their tag), the second lines stay, the six taps as without it", { s: fw.s, ready: fw.ready, glow: fw.glow });
+  // about 10% smaller under a welcome note: the dock's foot 28 px lower) the tag stands on the rack, over
+  // its Learn plate, the rods lit; the other five taps are what they are without it, the rods' cut across
+  const fw0 = S.fit({ w: 320, h: 540, top: 98, bottom: 350 }), fw = S.fit(Object.assign({ w: 320, h: 540, top: 98, bottom: 350 }, TAGS)), rw = tagFaults(fw, fw0, "320x540 top 98", 320, 98, 350);
+  const five = Object.keys(fw0.taps).filter((id) => id !== "rods").every((id) => JSON.stringify(fw.taps[id]) === JSON.stringify(fw0.taps[id]));
+  ok(fw.s < 0.27 && fw.ready && fw.ready.side === "rack" && fw.glowId === "rods" && !rw.bad.length && !rw.plates.length && !rw.small.length && five && fw.subs.chest && fw.subs.pegboard,
+    "too narrow a floor for a thumb (scale " + fw.s.toFixed(3) + "): the Get ready tag stands on the rack over the Learn plate, the rods lit, a thumb's tap (" + (fw.ready ? (fw.ready.tap[2] - fw.ready.tap[0]).toFixed(1) + "x" + (fw.ready.tap[3] - fw.ready.tap[1]).toFixed(1) : "none") + "); the second lines stay, the other five taps as without it", { s: fw.s, ready: fw.ready, faults: rw });
   // the short phones a person holds (an iPhone SE in Safari, 375x548; a small Android, 360x560), at the
   // page's own box and card: the rods glow and their tag shows, a thumb's tap beside the Learn plate
-  for (const [tag, box] of [["375x548", { w: 375, h: 520, top: 70, bottom: 338.75 }], ["360x560", { w: 360, h: 532, top: 70, bottom: 336.47 }]]) {
-    const f = S.fit(Object.assign({}, box, TAGS)), t = f.ready && f.ready.tap;
-    ok(t && t[2] - t[0] >= 44 - 0.01 && t[3] - t[1] >= 44 - 0.01 && f.glowId === "rods", tag + " at the page's own fit (scale " + f.s.toFixed(4) + "): the rods glow and carry their Get ready tag, a thumb's tap (" + (t ? (t[2] - t[0]).toFixed(1) + "x" + (t[3] - t[1]).toFixed(1) : "none") + ")", { ready: f.ready, glow: f.glowId });
+  for (const [tag, box] of [["375x548", { w: 375, h: 520, top: 70, bottom: 338.75 }], ["360x560", { w: 360, h: 532, top: 70, bottom: 336.47 }], ["320x528", { w: 320, h: 500, top: 70, bottom: 309.86 }], ["320x540", { w: 320, h: 512, top: 70, bottom: 321.86 }]]) {
+    const f = S.fit(Object.assign({}, box, TAGS)), t = f.ready && f.ready.tap, r = tagFaults(f, S.fit(box), tag, box.w, box.top, box.bottom);
+    ok(t && t[2] - t[0] >= 44 - 0.01 && t[3] - t[1] >= 44 - 0.01 && f.glowId === "rods" && !r.bad.length && !r.plates.length, tag + " at the page's own fit (scale " + f.s.toFixed(4) + "): the rods glow and carry their Get ready tag" + (f.ready ? " (" + f.ready.side + ")" : "") + ", a thumb's tap (" + (t ? (t[2] - t[0]).toFixed(1) + "x" + (t[3] - t[1]).toFixed(1) : "none") + ")", { ready: f.ready, glow: f.glowId, bad: r.bad.concat(r.plates) });
   }
-  // never a light without its tag: every upright phone from 320 to 430 wide and 500 to 760 tall, the card as
-  // short phones draw it, and the picture refitted under a welcome note (the dock's foot up to 30 px lower)
-  const lone = [];
+  // a Get ready line always lights the rods and tags them: every upright phone from 320 to 430 wide and 500
+  // to 760 tall, the card as short phones draw it, and the picture refitted under a welcome note (the dock's
+  // foot up to 30 px lower), each fit held to the same rules (the plates' own where the bare picture's
+  // plates hold: under a scale of about .21, a note's refit on a 500 px phone, Task 3R's plates meet key
+  // shapes with no tag at all)
+  const lone = [], loneBad = [];
   for (let vw = 320; vw <= 430; vw += 5) for (let vh = 500; vh <= 760; vh += 4) for (const top of [70, 85, 100]) {
-    const f = S.fit(Object.assign({ w: vw, h: vh - 28, top, bottom: vh - 28 - 190 }, TAGS));
-    if (!!f.glow !== !!f.ready || !!f.glowId !== !!f.ready) lone.push(vw + "x" + vh + (top > 70 ? " top " + top : "") + " s" + f.s.toFixed(4) + (f.ready ? " tag, no light" : " light, no tag"));
+    const box = { w: vw, h: vh - 28, top, bottom: vh - 28 - 190 }, f = S.fit(Object.assign({}, box, TAGS)), k = vw + "x" + vh + (top > 70 ? " top " + top : "") + " s" + f.s.toFixed(4);
+    if (!f.ready || !f.glow || f.glowId !== "rods") { lone.push(k + (f.ready ? " tag, no light" : f.glow ? " light, no tag" : " neither")); continue; }
+    const f0 = S.fit(box), r = tagFaults(f, f0, k, vw, top, box.bottom);
+    loneBad.push(...r.bad, ...r.small, ...(plateFaults(f0, k, vw, top, box.bottom).length ? [] : r.plates));
   }
-  ok(!lone.length, "the rods glow only with their Get ready tag beside them, at every upright phone size and under a welcome note (" + lone.length + " sizes alone)", lone.slice(0, 8));
+  ok(!lone.length && !loneBad.length, "a Get ready line lights the rods and tags them at every upright phone size and under a welcome note, by the same rules (" + lone.length + " sizes without both, " + loneBad.length + " faults)", lone.slice(0, 8).concat(loneBad.slice(0, 8)));
   const e5 = { clientWidth: 390, clientHeight: 816, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
   S.paint(e5, Object.assign({ top: 70, bottom: 626 }, TAGS));
   const m5 = e5.innerHTML, rt = (/<a [^>]*data-shop-ready[^>]*>[\s\S]*?<\/a>/.exec(m5) || [""])[0];
@@ -757,6 +793,14 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(sub("chest") === "Cutthroat trout, Nov 22" && sub("pegboard") === "9 things" && ["board", "kayaks", "calendar", "rods"].every((id) => sub(id) === undefined), "paint: the Catches and Gear plates carry their second lines, the others none", { chest: sub("chest"), pegboard: sub("pegboard") });
   const dom5 = [...m5.matchAll(/data-spot-label="([a-z]+)"|data-shop-ready/g)].map((x) => x[1] || "ready");
   ok(dom5.join() === "board,kayaks,calendar,pegboard,rods,ready,chest", "the Get ready tag is read (and tabbed) after Learn, before Catches", dom5);
+  // on the rack (the picture fitted small under a welcome note at 320 wide) it stands over the Learn plate:
+  // read (and tabbed) just before it; the rods' tap drawn from the tag's foot down, the rods lit
+  const e7 = { clientWidth: 320, clientHeight: 540, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+  S.paint(e7, Object.assign({ top: 98, bottom: 350 }, TAGS));
+  const m7 = e7.innerHTML, dom7 = [...m7.matchAll(/data-spot-label="([a-z]+)"|data-shop-ready/g)].map((x) => x[1] || "ready"), f7 = S.fit(Object.assign({ w: 320, h: 540, top: 98, bottom: 350 }, TAGS));
+  const rodsY = +((/<rect class="sh-hit" x="[^"]*" y="([^"]*)"[^>]*data-spot="rods"/.exec(m7) || [])[1]);
+  ok(f7.ready && f7.ready.side === "rack" && dom7.join() === "board,kayaks,calendar,pegboard,ready,rods,chest" && e7.attrs["data-glow"] === "rods" && /class="shop-glow"/.test(m7) && Math.abs(rodsY - f7.ready.tapAt[3]) < 0.06,
+    "on the rack the Get ready tag is read (and tabbed) just before Learn under it; the rods' tap starts at the tag's foot; the rods glow", { dom7, rodsY, foot: f7.ready && f7.ready.tapAt[3], glow: e7.attrs["data-glow"] });
   const e6 = { clientWidth: 390, clientHeight: 816, innerHTML: "", attrs: { "data-glow": "rods" }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
   S.paint(e6, { top: 70, bottom: 626, glow: null, ready: null, subs: {} });
   ok(!("data-glow" in e6.attrs) && !/shop-glow|data-shop-ready|data-plate-sub/.test(e6.innerHTML), "with nothing to say: no glow, no attribute, no tag, one-line plates", { attrs: e6.attrs });
