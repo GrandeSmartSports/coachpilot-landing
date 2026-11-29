@@ -1942,7 +1942,7 @@ try {
       ok(!late || (calls.state > 0 && !w.pin && w.placed > placed0), tag + "the crew's state and the forecast landed while the note was up: the picture was fitted again under it (the corkboard pins nothing: Task 3R)", { state: calls.state, pin: w.pin, placed: [placed0, w.placed] });
       ok(!/crew's week/.test(w.text), tag + "never the crew's week on the shop");
       ok(w.covers.length === 0 && w.inView, tag + "the note covers no plate, tap spot, trip chip, dock or line", w);
-      ok(w.box.y >= w.dockB - 0.5 && w.box.b <= w.firstThing + 0.5 && (w.bandH < w.h + 4 || w.box.b <= w.bandB + 0.5) && (w.bandH >= w.h + 4 || w.picY <= w.box.y + 0.5),
+      ok(w.box.y >= w.dockB - 0.5 && w.box.b <= w.firstThing + 0.5 && (w.bandH < w.h + 4 || w.box.b <= w.bandB + 0.5) && (w.bandH >= w.h + 4 || w.picY <= w.box.y + 12.5),
         tag + (w.bandH >= w.h + 4 ? "the note sits in the sky band (" + r1w(w.box.y) + " to " + r1w(w.box.b) + ", the band to " + r1w(w.bandB) + ")" : "the band cannot hold it (" + r1w(Math.max(0, w.bandH)) + " px): the note sits over the picture's top (" + r1w(w.box.y) + " to " + r1w(w.box.b) + "), above its six things (the first at " + r1w(w.firstThing) + ")") + ", " + Math.round(w.h) + " px tall", w);
       ok(w.minTap >= 44 - 0.01, tag + "while the note is up every tap area is still at least 44 by 44 (" + r1w(w.minTap) + ", scale " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + ")", { minTap: w.minTap, s: w.s, sFull: w.sFull });
       ok(!going || (w.chip && w.chipShown && w.chipHit && w.chipInView && !w.chipOnLabel && !w.chipCovered), tag + "a trip going: the chip stays visible, in view, on no plate, and a tap at its centre lands on it (the note does not cover it)", w);

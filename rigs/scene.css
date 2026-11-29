@@ -730,6 +730,7 @@
 .shop-lines .sl .tx{flex:1;display:block;min-width:0}
 .shop-lines .sl:active{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .sl-one .eyebrow{flex:0 0 74px}
+.sl-today .tx>b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .sl-one .tx>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:650;font-size:15.5px;line-height:1.3;letter-spacing:-.006em;color:var(--t1)}
 /* what is still to get: the warning's colour, the way the gear card says it */
 .sl .need{color:var(--warn);white-space:nowrap}

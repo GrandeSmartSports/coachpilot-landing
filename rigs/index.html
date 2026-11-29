@@ -1769,7 +1769,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         '<span class="cap"><span class="nm">' + esc(t.label) + '</span><span class="meta">' + n + (n === 1 ? " spot" : " spots") + "</span></span></a>";
     }).join("");
     app.innerHTML = topHtml("water", "", "sound") +
-      '<div data-view="home">' + headHtml("Fishing library", "Pick your water", nSpots + (nSpots === 1 ? " spot" : " spots")) +
+      '<div data-view="home">' + headHtml("", "Pick your water", "") +
         noticeHtml() + '<div class="wtiles ptiles">' + tiles + "</div></div>" + tripBarHtml();
   }
 
@@ -1909,7 +1909,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (loose.length) body += grid(loose);
     var nAll = species().length + (lakesIn() ? LK.fish.order.length : 0);
     app.innerHTML = topHtml("fish", "", "river") +
-      '<div data-view="fish">' + headHtml("By fish", "What are you after?", nAll + " to pick from") + body + "</div>" + tripBarHtml();
+      '<div data-view="fish">' + headHtml("", "What are you after?", "") + body + "</div>" + tripBarHtml();
   }
 
   // ---- every lake in range, and what is in it -------------------------------
@@ -2575,7 +2575,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     app.innerHTML = topHtml("learn", one ? sec : "", LEARN_SCENE[sec] || "lake") +
       '<div data-view="learn">' + (one
         ? heroHtml({ title: names[0], back: { href: "#/learn", text: "Learn" }, chips: '<span class="chip"><b>' + n1 + (n1 === 1 ? " card" : " cards") + "</b></span>" })
-        : headHtml("Learn", LIB_READY.guides ? "Knots, casts, guides and gear" : "Knots and casts", "Step by step, with video.")) +
+        : headHtml("", LIB_READY.guides ? "Knots, casts, guides and gear" : "Knots and casts", "")) +
         tiles + first + courses + body + "</div>" + tripBarHtml();
   }
 
