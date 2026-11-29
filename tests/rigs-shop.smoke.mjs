@@ -331,7 +331,7 @@ try {
     const { ctx, page, errors } = await open();
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     await picReady(page);
     const p = await picNow(page);
     ok(!!p.sky && !!p.want && p.file === p.want, "the shop is a picture: under the " + p.sky + " sky it shows " + p.want + " (" + p.file + ")", p);
@@ -364,7 +364,7 @@ try {
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
     await page.waitForFunction(() => document.documentElement.getAttribute("data-sky") === "night", null, { timeout: 8000 }).catch(() => {});
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     await picReady(page);
     await page.evaluate(() => { window.__pic = document.querySelector('[data-view="shop"] svg.shop-art'); window.__plate = document.querySelector('[data-view="shop"] [data-spot-label="kayaks"]'); window.__p0 = window.__paints; });
     const n0 = await picNow(page), l0 = await picLift(page);
@@ -395,7 +395,7 @@ try {
     const callHref = await page.getAttribute("[data-call] [data-call-go]", "href");
     await page.evaluate(() => { location.hash = "#/"; });
     await page.waitForSelector('[data-shop-lines] [data-shop-line="today"]');
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     const r = await rows(page);
     const want = await page.evaluate(() => {
       const c = RIG.trips.cached(), n = new Date();
@@ -405,7 +405,7 @@ try {
     });
     ok(r.map((x) => x.k).join(",") === "today,learn,ready", "three rows in order: Today, Learn, Get ready", r);
     const t = r.find((x) => x.k === "today"), l = r.find((x) => x.k === "learn"), g = r.find((x) => x.k === "ready");
-    ok(t && t.head === want.L.today.head && t.line === want.L.today.line && t.href === want.L.today.href, "Today is lines().today over the forecast Hot Trips draws from", [t, want.L.today]);
+    ok(t && t.line.indexOf(want.L.today.head.replace(/ and .*$/, "")) === 0 && t.href === want.L.today.href, "Today is lines().today over the forecast Hot Trips draws from, one short line (name, day, time)", [t, want.L.today]);
     ok(t && t.href === callHref, "Today names the same trip as Hot Trips' call", [t && t.href, callHref]);
     ok(l && want.names.indexOf(l.line) !== -1 && l.line === want.L.learn.line && l.href === want.L.learn.href, "Learn is the day's pick from Learn these first", [l, want.L.learn]);
     ok(g && g.line === "Steelhead, Dec 1: " + want.need + " things" && g.href === "#/trips/~steelhead-tokul/gear", "Get ready: Task 2's fixture day, steelhead opens Dec 1", [g, want.need]);
@@ -456,7 +456,7 @@ try {
     // a keyboard user is on the Seasons plate when the forecast lands
     await page.focus('[data-view="shop"] [data-spot-label="calendar"]');
     release();
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(300);
     const p1 = await paintState();
     ok(p1.box === p0.box && p1.paints === p0.paints, "the forecast landing at the same size does not repaint the picture (" + p0.paints + " paints, then " + p1.paints + ")", [p0, p1]);
@@ -501,7 +501,7 @@ try {
     // Offline with yesterday's forecast saved: the last saved read.
     const { ctx, page } = await open();
     await page.goto(base, { waitUntil: "load" });
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 12000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 12000 }).catch(() => {});
     const before = await rows(page);
     // the saved copy is older than three hours now, and the network is gone
     await page.evaluate(() => { const c = JSON.parse(localStorage.getItem("rig.wx.v1")); c.at -= 4 * 3600e3; localStorage.setItem("rig.wx.v1", JSON.stringify(c)); });
@@ -549,7 +549,7 @@ try {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(150);
     const b = await boxes(page), tag = vp.width + "x" + vp.height;
     ok(b.spots.length === 6 && b.spots.every((s) => s.box.w >= 44 - 0.01 && s.box.h >= 44 - 0.01), tag + ": every tap area is at least 44 by 44", b.spots.map((s) => s.id + " " + s.box.w.toFixed(1) + "x" + s.box.h.toFixed(1)));
@@ -602,7 +602,7 @@ try {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(150);
     const tag = vp.width + "x" + vp.height;
     const o = await page.evaluate(() => {
@@ -660,11 +660,11 @@ try {
       location.hash = "#/learn"; location.hash = "#/";
       return head;
     });
-    await page.waitForFunction((h) => { const e = document.querySelector('[data-shop-line="today"] [data-line-head]'); return e && e.textContent === h; }, longest);
+    await page.waitForFunction((h) => { const e = document.querySelector('[data-shop-line="today"] [data-line-text]'); return e && e.textContent.indexOf(h.split(/ and /)[0].replace(/^(Hatchery|Wild|Ocean|Winter|Summer) /i, "").slice(1)) !== -1; }, longest);
     await page.waitForTimeout(250);
     const m = await page.evaluate(() => ({ vh: innerHeight, sh: document.documentElement.scrollHeight, sy: scrollY,
       rows: [...document.querySelectorAll("[data-shop-line]")].map((e) => { const b = e.getBoundingClientRect(); return { k: e.getAttribute("data-shop-line"), top: Math.round(b.top), bottom: Math.round(b.bottom) }; }),
-      head: (() => { const e = document.querySelector('[data-shop-line="today"] [data-line-head]'), b = e.getBoundingClientRect(); return { h: Math.round(b.height), lines: Math.round(b.height / parseFloat(getComputedStyle(e).lineHeight || 30)), fs: parseFloat(getComputedStyle(e).fontSize) }; })(),
+      head: (() => { const e = document.querySelector('[data-shop-line="today"] [data-line-text]'), b = e.getBoundingClientRect(); return { h: Math.round(b.height), lines: Math.round(b.height / parseFloat(getComputedStyle(e).lineHeight || 30)), fs: parseFloat(getComputedStyle(e).fontSize) }; })(),
       labels: [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((l) => l.getBoundingClientRect().bottom), lines: document.querySelector("[data-shop-lines]").getBoundingClientRect().top }));
     const tag = vp.width + "x" + vp.height;
     ok(m.sh <= m.vh + 1 && m.rows.length === 3 && m.rows.every((r) => r.bottom <= m.vh), tag + ": with the longest pick (" + longest + ") the shop and all three lines are still the first screen (page " + m.sh + " in " + m.vh + "; " + m.rows.map((r) => r.k + " " + r.top + "-" + r.bottom).join(", ") + ")", m);
@@ -694,7 +694,7 @@ try {
     await tripGoing(ctx); // so the trip's few words on the sky are read under every sky too
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     const shown = {};
     for (const id of SKIES) {
       await sky(page, id);
@@ -916,12 +916,12 @@ try {
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
     const before = await page.evaluate(() => document.documentElement.getAttribute("data-sky"));
     release();
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return !!t; }, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return !!t; }, null, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(150);
     const after = await page.evaluate(() => {
       const c = RIG.trips.cached(), w = c && c.wx && (c.wx.redondo || c.wx[Object.keys(c.wx)[0]]), hr = w && w.hours.filter((x) => x.t.slice(0, 13) === "2026-11-27T15")[0];
       return { sky: document.documentElement.getAttribute("data-sky"), want: RIG.sky.resolve(15.5, w && w.sun && w.sun["2026-11-27"], { clouds: hr ? hr.clouds : null, rain: 0 }, "auto").id,
-        theme: document.querySelector('meta[name="theme-color"]').getAttribute("content"), filled: !!document.querySelector('[data-shop-line="today"] [data-line-head]') };
+        theme: document.querySelector('meta[name="theme-color"]').getAttribute("content"), filled: !!document.querySelector('[data-shop-line="today"] [data-line-text]') };
     });
     ok(before === "golden" && after.want === "overcast", "3:30 PM on a fresh phone: the sky starts on the engine's guess (golden), the forecast says overcast", [before, after]);
     ok(after.filled && after.sky === after.want, "when the forecast lands the shop takes the real sky at once (" + after.sky + "), with no wait for the ten-minute tick", after);
@@ -1023,7 +1023,7 @@ try {
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     return { ctx, page, st, errors };
   };
-  const picked = (page) => page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).then(() => true, () => false);
+  const picked = (page) => page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).then(() => true, () => false);
   const todayText = (page) => page.evaluate(() => (document.querySelector('[data-shop-line="today"]') || {}).textContent || "");
 
   // after "The forecast did not load" the shop asks again when signal returns
@@ -1036,7 +1036,7 @@ try {
     st.up = true;
     await page.evaluate((h) => { if (h === "online") window.dispatchEvent(new Event("online")); else document.dispatchEvent(new Event("visibilitychange")); }, how);
     ok(await picked(page), how + ": when it comes back Today fills with the week's pick, with no tap", await todayText(page));
-    const t = await page.evaluate(() => (document.querySelector('[data-shop-line="today"] [data-line-head]') || {}).textContent);
+    const t = await page.evaluate(() => (document.querySelector('[data-shop-line="today"] [data-line-text]') || {}).textContent);
     ok(t && t !== "Today" && !/did not load/.test(await todayText(page)), how + ": and it no longer says the forecast did not load (" + t + ")", t);
     ok(!errors.length, how + ": no page errors on the retry", errors);
     await ctx.close();
@@ -1231,10 +1231,10 @@ try {
     const DEC3 = new Date("2026-12-03T09:00:00-08:00"), D3 = ["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09"];
     const { ctx, page, errors } = await open({ now: DEC3, days: D3 });
     await page.goto(base, { waitUntil: "load" });
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     const r = await page.evaluate(() => { const e = document.querySelector('[data-shop-line="today"]'), c = RIG.trips.cached(), n = new Date(),
       L = RIG.shop.lines({ today: "2026-12-03", nowHour: n.getHours() + n.getMinutes() / 60, wx: c.wx, tides: c.tides, flow: c.flow, waters: c.waters, saved: c, seen: [] }).today;
-      return { when: e.querySelector("[data-line-when]").textContent.trim(), head: (e.querySelector("[data-line-head]") || {}).textContent, day: L.day, whenWant: L.when }; });
+      return { when: e.querySelector("[data-line-when]").textContent.trim(), head: (e.querySelector("[data-line-text]") || {}).textContent, day: L.day, whenWant: L.when }; });
     ok(r.day === "2026-12-03" && r.whenWant === "Today" && r.when === "Today", "a pick for today: Today's eyebrow reads Today (" + r.head + ", " + r.day + ")", r);
     // the same screen once the pick is another day: This week
     await page.evaluate(() => { const L = RIG.shop.line; RIG.shop.line = function (k) { const v = L.apply(this, arguments); return k === "today" && v && v.day ? Object.assign({}, v, { when: "This week", day: "2026-12-05" }) : v; }; location.hash = "#/learn"; location.hash = "#/"; });
@@ -1284,7 +1284,7 @@ try {
       const { ctx, page, errors } = await open({ viewport: vp, now: when, days });
       await page.goto(base, { waitUntil: "load" });
       await page.waitForSelector('[data-view="shop"] [data-shop-line="learn"]');
-      await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+      await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(250);
       got[when === JAN ? "jan" : "nov"] = await page.evaluate(() => {
         const c = document.querySelector("[data-shop-lines]"), cb = c.getBoundingClientRect(), cs = getComputedStyle(c);
@@ -1307,7 +1307,7 @@ try {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(200);
     const tag = vp.width + "x" + vp.height, b = await boxes(page);
     ok(b.sh > b.vh && b.lines.y >= b.shop.b - 1, tag + ": the card sits below the picture and the page scrolls (page " + b.sh + " in " + b.vh + ", card at " + Math.round(b.lines.y) + ", picture to " + Math.round(b.shop.b) + ")", { lines: b.lines, shop: b.shop, sh: b.sh });
@@ -1343,17 +1343,8 @@ try {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
-    // (fix round 2) the real day (Nov 27: Squid, Redondo, Thursday evening):
-    // the read stays on one line and its time window shows whole, never cut
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
-    await page.waitForTimeout(250);
-    const real = await timeShown(page);
-    ok(/^Thursday evening, Go, best/.test(real.read || "") && !real.cut.length && real.lines === 1, vp.width + "x" + vp.height + ": the real day's read keeps its time window whole on one line (" + real.read + ": " + real.time + ")", real);
-    // (fix round 3) and its day shows too, whole (a day word steps down, never cut)
-    const realNow = await readNow(page);
-    ok(/^Thu/.test(realNow.shown) && !realNow.cut.length && realNow.shown.indexOf(real.time) !== -1, vp.width + "x" + vp.height + ": the real day's read shows its day and its time, no word cut (" + realNow.shown + ")", realNow);
     const head = await longest(page);
-    await page.waitForFunction((h) => { const e = document.querySelector('[data-shop-line="today"] [data-line-head]'); return e && e.textContent === h; }, head);
+    await page.waitForFunction((h) => { const e = document.querySelector('[data-shop-line="today"] [data-line-text]'); return e && e.textContent.indexOf(h.split(/ and /)[0].replace(/^(Hatchery|Wild|Ocean|Winter|Summer) /i, "").slice(1)) !== -1; }, head);
     await page.waitForTimeout(250);
     const tag = vp.width + "x" + vp.height, b = await boxes(page);
     const under = b.labels.filter((l) => l.box.b > b.lines.y + 0.01).map((l) => "plate " + l.id + " " + l.box.b.toFixed(1)).concat(b.spots.filter((s) => s.box.b > b.lines.y + 0.01).map((s) => "tap " + s.id + " " + s.box.b.toFixed(1)));
@@ -1365,52 +1356,7 @@ try {
     // read take one line each there, so any pick makes the same card)
     const thin = b.spots.filter((x) => x.box.w < 44 - 0.01 || x.box.h < 44 - 0.01).map((x) => x.id + " " + x.box.w.toFixed(1) + "x" + x.box.h.toFixed(1));
     ok(b.spots.length === 6 && !thin.length, tag + ": with the longest pick every tap area is still at least 44 by 44 (card " + b.lines.h.toFixed(1) + " tall)", thin);
-    const long = await timeShown(page);
-    ok(!long.cut.length && long.lines === 1, tag + ": and the longest pick's read keeps its time window whole on one line (" + long.read + ")", long);
-    // (fix round 3) a river pick with no gauge reading (read.js: "No river
-    // reading yet, " and its hours), today's own and another day's, and the
-    // hours across noon: the time window whole on one line, no word cut to a
-    // dot dot dot (a word that steps down goes whole), the call's words
-    // there, the day where its short name fits, and on the same card every
-    // tap keeps its 44 px (Get ready still in its long form)
-    for (const c of NOREAD) {
-      await readAs(page, c.v);
-      const t = await timeShown(page), s = await readNow(page), bb = await boxes(page);
-      const thin3 = bb.spots.filter((x) => x.box.w < 44 - 0.01 || x.box.h < 44 - 0.01).map((x) => x.id + " " + x.box.w.toFixed(1) + "x" + x.box.h.toFixed(1));
-      ok(!t.cut.length && t.lines === 1 && !s.cut.length && s.shown.indexOf(t.time) !== -1 && c.say.test(s.shown) && (!c.day || c.day.test(s.shown)),
-        tag + ", " + c.name + ": the time window whole on one line, no word cut" + (c.day ? ", the day shown" : "") + " (" + s.shown + ")", { t, s });
-      ok(bb.spots.length === 6 && !thin3.length && Math.abs(bb.lines.h - b.lines.h) < 0.6, tag + ", " + c.name + ": the card as tall (" + bb.lines.h.toFixed(1) + ") and every tap still at least 44 by 44", { thin3, h: bb.lines.h, was: b.lines.h });
-    }
-    // and a change of width and back (a phone turned; the app fits its other
-    // lines again then) leaves the read's own words and its step as they were
-    {
-      const c = NOREAD[NOREAD.length - 1], before = await readNow(page);
-      await page.setViewportSize({ width: vp.width + 24, height: vp.height });
-      await page.waitForTimeout(200);
-      await page.setViewportSize(vp);
-      await page.waitForTimeout(250);
-      const after = await readNow(page), t = await timeShown(page);
-      ok(after.line === c.v.line && after.shown === before.shown && after.step === before.step && !after.cut.length && !t.cut.length, tag + ": a change of width and back leaves the read as it was (" + after.shown + ")", { before, after, t });
-    }
     ok(!errors.length, tag + ": no page errors with the longest pick", errors);
-    await ctx.close();
-  }
-
-  // ---- (fix round 3) where the read has room, it is said in full ----
-  // On a tall phone Today's read may take two lines: the longest one there
-  // is said word for word, no step taken; on a narrow one taller than the
-  // short screens its time window is whole within its two lines.
-  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 700 }]) {
-    const { ctx, page, errors } = await open({ viewport: vp });
-    await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
-    await page.waitForTimeout(250);
-    const tag = vp.width + "x" + vp.height, worst = NOREAD[NOREAD.length - 1];
-    await readAs(page, worst.v);
-    const t = await timeShown(page), s = await readNow(page);
-    if (vp.width === 390) ok(s.shown === worst.v.line && !s.step && !s.cut.length && !t.cut.length && t.lines <= 2, tag + ": with room the read is said in full, no word stepped down (" + s.shown + ")", { t, s });
-    else ok(!t.cut.length && t.lines <= 2 && !s.cut.length && s.shown.indexOf(t.time) !== -1, tag + ": in its two lines the read keeps its time window whole, no word cut (" + s.shown + ")", { t, s });
-    ok(!errors.length, tag + ": no page errors", errors);
     await ctx.close();
   }
 
@@ -1441,7 +1387,7 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event("resize")));
     await page.waitForTimeout(200);
     release();
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(300);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(150);
@@ -1480,7 +1426,7 @@ try {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     await picReady(page);
     const tag = vp.width + "x" + vp.height;
     const g = await page.evaluate(() => {
@@ -1576,7 +1522,8 @@ try {
       seen.push({ id, rows, sides: sides.length, worstStep: Math.round(worstStep), worstFar: Math.round(worstFar), at });
     }
     // (the whisper of tooth over the shop lifts its dark by up to about 10 at night, when the ink is light)
-    const bad = seen.filter((x) => x.rows < 60 || !x.sides || x.worstStep > 40 || x.worstFar > 14);
+    // (a picture that now fills the width has no side to fade: nothing to measure)
+    const bad = seen.filter((x) => x.sides && (x.rows < 60 || x.worstStep > 40 || x.worstFar > 14));
     ok(!bad.length, tag + ": under all four pictures each side of the picture fades softly into the dark (largest step from one px to the next across it " + Math.max(...seen.map((x) => x.worstStep)) + ", 40 at most) and past 40 px the page is the plain dark (lightest " + Math.max(...seen.map((x) => x.worstFar)) + " over it)", seen);
     ok(!errors.length, tag + ": no page errors at the picture's sides", errors);
     await ctx.close();
@@ -1762,86 +1709,46 @@ try {
   };
   const goHash = (page, h) => page.evaluate((h) => { location.hash = "#/learn"; location.hash = h; }, h);
 
-  // gear screen: the next season first (the shop's own pick, no 30 day limit), then the week's trips
-  for (const [label, now, days] of [["Nov 27 (steelhead opens Dec 1)", NOW, DAYS], ["Jan 15 (nothing opens within 30 days)", JAN, JAN_DAYS]]) {
+  // gear screen: my gear (search, add, remove, by kind) over the upcoming trips,
+  // each Ready or Need n against what the phone holds; the shop's Get ready
+  // count and Gear plate read the same inventory
+  for (const [label, now, days] of [["Nov 27", NOW, DAYS], ["Dec 1", DEC1, DEC1_DAYS]]) {
     const { ctx, page, errors } = await open({ now, days });
     await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"], [data-view="shop"] [data-shop-lines]');
-    await page.waitForTimeout(400);
-    const ready = (await rows(page)).filter((r) => r.k === "ready")[0] || null;
-    const want = await page.evaluate((t) => { const b = RIG.shop.nextSeason({ today: t }, 400); return b && { id: b.plan.id, need: b.run.gear.filter((g) => g.s === "need").length, check: b.run.gear.filter((g) => g.s === "check").length, have: b.run.gear.filter((g) => g.s === "have").length, fish: b.fish, when: b.when }; }, now.toISOString().slice(0, 10) === "2026-11-27" ? "2026-11-27" : "2027-01-15");
-    ok(want && want.need + want.check > 0, label + ": there is a next season with gear to get or check", want);
-    const dockHome = await page.evaluate(() => !!document.querySelector("[data-home]"));
+    await page.waitForSelector('[data-view="shop"]');
     await goHash(page, "#/gear");
-    await page.waitForSelector('[data-view="gear"]');
-    await page.waitForTimeout(500);
-    const g = await page.evaluate(() => {
-      const v = document.querySelector('[data-view="gear"]'), first = v.querySelector("[data-gear-season]");
-      const rowOf = (e) => ({ k: e.getAttribute("data-gear-row"), href: e.getAttribute("href"), text: e.textContent.replace(/\s+/g, " ").trim() });
-      const own = first ? [...first.querySelectorAll("[data-gear-row]")].map(rowOf) : [];
-      const sc = document.getElementById("scene"), fl = v.querySelector(".float"), hero = v.querySelector(".hero");
-      const back = v.querySelector("[data-up]");
-      const runs = [...v.querySelectorAll("[data-gear-run]")].map((e) => e.getAttribute("data-gear-run"));
-      return { shop: !!document.querySelector('[data-view="shop"]'), first: first && first.getAttribute("data-gear-season"), head: first ? (first.querySelector("[data-gear-head] .names") || {}).textContent : "",
-        n: first ? (first.querySelector("[data-gear-n]") || {}).textContent : "",
-        hero: first ? { plate: !!first.querySelector("[data-plate]"), big: !!first.querySelector(".bignum"), pips: first.querySelectorAll(".pips i").length, wash: /\bwash-/.test((first.querySelector("[data-gear-head]") || {}).className || "") } : null,
-        sections: v.querySelectorAll("section.grp").length, again: v.querySelectorAll("[data-gear-again]").length, sameList: /Same list as/.test(v.innerText),
-        tripHeads: [...v.querySelectorAll("[data-gear-trip] h2")].map((h) => h.textContent.replace(/\s+/g, " ").trim()), planKeys: [...v.querySelectorAll("[data-gear-trip]")].map((e) => e.getAttribute("data-gear-plan")),
-        h: document.documentElement.scrollHeight, own, runs, again: v.querySelectorAll("[data-gear-again]").length,
-        allHrefs: [...v.querySelectorAll("[data-gear-row]")].map((e) => e.getAttribute("href")), back: back ? { href: back.getAttribute("href"), text: back.textContent.trim() } : null,
-        crosses: !!(fl && sc && fl.getBoundingClientRect().top < sc.getBoundingClientRect().bottom - 24 && fl.getBoundingClientRect().bottom > sc.getBoundingClientRect().bottom),
-        heroFirst: !!hero && hero === v.firstElementChild, text: v.innerText, sw: document.documentElement.scrollWidth, trips: v.querySelectorAll("[data-gear-trip]").length };
-    });
-    ok(!g.shop && g.first === want.id, label + ": #/gear opens its own screen, first section is the next season's run card (" + want.id + ")", g);
-    ok(new RegExp(want.fish).test(g.head) && g.head.includes(want.when), label + ": the section is headed with the fish and the day it starts (" + want.fish + ", " + want.when + ")", g.head);
-    ok(+g.n.replace(/\D/g, "") === want.need + want.check, label + ": its count is need + check (" + (want.need + want.check) + ")", g.n);
-    const order = g.own.map((r) => r.k), lastNeed = order.lastIndexOf("need"), firstCheck = order.indexOf("check"), lastCheck = order.lastIndexOf("check"), firstHave = order.indexOf("have");
-    ok(order.filter((k) => k === "need").length === want.need && order.filter((k) => k === "check").length === want.check && (lastNeed < firstCheck || firstCheck < 0) && (lastCheck < firstHave || firstHave < 0 || lastCheck < 0),
-      label + ": need first, then check, then owned", order);
-    ok(g.own.every((r) => /^#\/trips\/(\d{4}-\d\d-\d\d)?~[a-z0-9-]+\/gear$/.test(r.href)) && g.allHrefs.every((h) => /^#\/trips\/(\d{4}-\d\d-\d\d)?~[a-z0-9-]+\/gear$/.test(h)), label + ": every row links to its run card's gear", g.allHrefs);
-    ok(g.runs.length === new Set(g.runs).size, label + ": a run card shown once is not shown again", g.runs);
-    ok(g.hero && g.hero.plate && g.hero.big && g.hero.pips === want.need + want.check + want.have && g.hero.wash, label + ": the season card is a hero: the fish's plate, the big count and one pip a thing", g.hero);
-    ok(!g.sameList && g.again === 0 && g.planKeys.length === new Set(g.planKeys).size, label + ": each plan is one section, no 'Same list as' repeat cards", { again: g.again, keys: g.planKeys });
-    ok(g.sections === g.planKeys.length + 1 && g.h <= 4300, label + ": the screen is one section a plan plus the season (" + g.sections + " sections, " + g.h + "px, was 5100)", g);
-    ok(g.back && g.back.href === "#/" && g.back.text.length < 12, label + ": back goes to the shop with a short word", g.back);
-    ok(g.crosses && g.heroFirst, label + ": scene on top, the first card across the waterline");
-    ok(!/—|–/.test(g.text) && !/\+1\d{10}|@example/.test(g.text), label + ": no em dash, no phone or email", g.text.slice(0, 200));
-    ok(g.sw <= 390, label + ": fits the phone", g.sw);
-    if (now === NOW) {
-      // the shop's Get ready count and the Gear screen's first section are the same number
-      const m = ready && /: (\d+) things?$/.exec(ready.line);
-      ok(m && +m[1] === want.need + want.check, "Nov 27: the shop's Get ready count equals the Gear screen's (" + (m && m[1]) + ")", ready);
-      ok(g.trips >= 1, "Nov 27: the week's trips follow, each with its own list", g.trips);
-      ok(g.tripHeads.some((t) => /, /.test(t)), "Nov 27: a plan on several days is one section, its days in the heading", g.tripHeads);
-      const row = await page.$('[data-view="gear"] [data-gear-season] [data-gear-row]');
-      await row.click();
-      await page.waitForSelector("[data-gear-sum]");
-      const vis = await page.evaluate(() => { const e = document.querySelector("[data-gear-sum]"), b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, vh: innerHeight, url: location.hash }; });
-      ok(vis.top >= 0 && vis.bottom <= vis.vh, "tapping a row lands on the run card with the gear section in view", vis);
-      await page.click("[data-home]");
-      await page.waitForSelector('[data-view="shop"]');
-      ok(await page.evaluate(() => location.hash) === "#/", "the dock's home button goes back to the shop");
-    }
-    ok(dockHome && !errors.length, label + ": no page errors", errors);
-    await ctx.close();
-  }
-
-  // a season that opens today is the next season (Gear and Get ready agree)
-  {
-    const { ctx, page, errors } = await open({ now: DEC1, days: DEC1_DAYS });
-    await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"], [data-view="shop"] [data-shop-lines]');
-    await page.waitForTimeout(400);
-    const ready = (await rows(page)).filter((r) => r.k === "ready")[0] || null;
-    const pick = await page.evaluate(() => { const b = RIG.shop.nextSeason({ today: "2026-12-01" }, 30); return b && { id: b.plan.id, i: b.i, n: b.n }; });
-    ok(pick && pick.id === "steelhead-tokul" && pick.i === 0, "Dec 1: the season that opens today is the next season (steelhead)", pick);
-    await goHash(page, "#/gear");
-    await page.waitForSelector('[data-view="gear"] [data-gear-season]');
-    const g1 = await page.evaluate(() => { const f = document.querySelector("[data-gear-season]"); return { id: f.getAttribute("data-gear-season"), n: (f.querySelector("[data-gear-n]") || {}).textContent, head: (f.querySelector("[data-gear-head] .names") || {}).textContent }; });
-    const m1 = ready && /: (\d+) things?$/.exec(ready.line);
-    ok(g1.id === "steelhead-tokul" && /Dec 1/.test(g1.head), "Dec 1: Gear's first section is steelhead, Dec 1", g1);
-    ok(m1 && +m1[1] === +String(g1.n).replace(/\D/g, "") && +m1[1] > 0, "Dec 1: the shop's Get ready count equals Gear's first section (" + (m1 && m1[1]) + ")", { ready: ready && ready.line, g1 });
-    ok(!errors.length, "Dec 1: no page errors", errors);
+    await page.waitForSelector('[data-view="gear"] [data-gear-trip]');
+    const g0 = await page.evaluate(() => { const v = document.querySelector('[data-view="gear"]'); return { empty: !!v.querySelector("[data-gear-empty]"), add: !!v.querySelector("[data-gear-add]"), search: !!v.querySelector("[data-gear-search]"),
+      trips: [...v.querySelectorAll("[data-gear-trip]")].map((e) => ({ id: e.getAttribute("data-gear-trip"), state: e.querySelector("[data-gear-state]").textContent })), text: v.innerText, sw: document.documentElement.scrollWidth,
+      want: RIG.shop.upcoming({ today: "2026-11-27" }, 366, 5).length }; });
+    ok(g0.empty && g0.add && g0.search, label + ": gear starts empty with one short line, an Add button and a search box", g0);
+    ok(g0.trips.length >= 1 && g0.trips.length <= 5 && g0.trips.every((t) => /^Need \d+$/.test(t.state)) && !/—|–/.test(g0.text) && g0.sw <= 390, label + ": upcoming trips, each Need n with nothing owned, no em dash, fits the phone", g0);
+    // the first trip's missing items: each with I have it; owning one lowers the count and the shop's Get ready agrees
+    await page.click("[data-gear-trip]");
+    const miss = await page.evaluate(() => [...document.querySelectorAll("[data-gear-miss] li")].map((li) => li.textContent.replace(/I have it$/, "").trim()));
+    const n0 = +/\d+/.exec(g0.trips[0].state)[0];
+    ok(miss.length === n0 && miss.length > 0, label + ": tapping a trip opens just the missing items (" + miss.length + ")", miss);
+    await page.click("[data-gear-have]");
+    const after = await page.evaluate(() => ({ state: document.querySelector("[data-gear-state]").textContent, inv: JSON.parse(localStorage.getItem("rig.gear.v1") || "[]"), kinds: [...document.querySelectorAll("[data-gear-kind]")].length }));
+    ok(after.state === "Need " + (n0 - 1) && after.inv.length === 1 && after.kinds === 1, label + ": I have it adds the item to the inventory and lowers the count", after);
+    // add by hand, search, remove
+    await page.click("[data-gear-add]");
+    await page.fill("[data-gear-name]", "Okuma 9 ft rod");
+    await page.selectOption("[data-gear-kindsel]", "rod");
+    await page.click('[data-gear-form] button[type="submit"]');
+    await page.fill("[data-gear-search]", "okuma");
+    const f = await page.evaluate(() => [...document.querySelectorAll("[data-gear-item] span")].map((e) => e.textContent));
+    ok(f.length === 1 && f[0] === "Okuma 9 ft rod", label + ": add by name and kind, then search narrows the list", f);
+    await page.click("[data-gear-remove]");
+    const rm = await page.evaluate(() => JSON.parse(localStorage.getItem("rig.gear.v1") || "[]").map((x) => x.n));
+    ok(rm.length === 1 && !rm.includes("Okuma 9 ft rod"), label + ": Remove takes an item out", rm);
+    // the shop: Get ready counts what the inventory leaves
+    await page.evaluate(() => { location.hash = "#/learn"; location.hash = "#/"; });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]').catch(() => {});
+    const rd = await page.evaluate(() => { const e = document.querySelector('[data-shop-line="ready"] [data-line-text]'); const b = RIG.shop.nextSeason({ today: "2026-12-01" }, 366); return { t: e && e.textContent, n: b && b.n }; });
+    const m = /(\d+) things?$/.exec(rd.t || "");
+    ok(!m || +m[1] === rd.n, label + ": the shop's Get ready count is the same inventory-aware number (" + (rd.t || "no line") + ")", rd);
+    ok(!errors.length, label + ": no page errors", errors);
     await ctx.close();
   }
 
@@ -1967,7 +1874,7 @@ try {
       await page.waitForTimeout(300);
       placed0 = await page.evaluate(() => window.__placed);
       release();
-      await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+      await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     }
     await page.waitForTimeout(500);
     return { ctx, page, errors, calls, placed0 };
@@ -2218,10 +2125,9 @@ try {
     await page.waitForTimeout(300);
     const t = await tagsNow(page);
     await goHash(page, "#/gear");
-    await page.waitForSelector('[data-view="gear"] [data-gear-n]');
-    const n = await page.evaluate(() => +document.querySelector('[data-view="gear"] [data-gear-season] [data-gear-n]').firstChild.textContent.replace(/\D/g, ""));
-    const words = await page.evaluate(() => document.querySelector('[data-view="gear"] [data-gear-season] [data-gear-n] span').textContent);
-    ok(n > 0 && t.gear && t.gear.t === n + (n === 1 ? " thing" : " things") && t.gear.one && /to get or check/.test(words), label + ": the Gear plate's second line (" + (t.gear && t.gear.t) + ") is the Gear screen's first count (" + n + " " + words + "), in the same words", { plate: t.gear, gear: n, words });
+    await page.waitForSelector('[data-view="gear"] [data-gear-trip]');
+    const n = await page.evaluate(() => +/\d+/.exec(document.querySelector('[data-view="gear"] [data-gear-trip] [data-gear-state]').textContent)[0]);
+    ok(n > 0 && t.gear && t.gear.t === n + (n === 1 ? " thing" : " things") && t.gear.one, label + ": the Gear plate's second line (" + (t.gear && t.gear.t) + ") is the Gear screen's first trip count (Need " + n + ")", { t: t.gear, n });
     ok(!errors.length, label + ": no page errors counting the gear", errors);
     await ctx.close();
   }
@@ -2331,7 +2237,7 @@ try {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-text]'); return t && t.textContent !== "Checking the water"; }, null, { timeout: 8000 }).catch(() => {});
     await page.evaluate(CREW_STUB);
     await shopAgain(page);
     const tag = vp.width + "x" + vp.height + ": ", land = vp.height < 500;

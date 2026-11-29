@@ -654,8 +654,8 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
     "the Catches screen's order and the shop's newest catch are one rule (catchesNewest), written once", { renderCatches: /catchesNewest\(/.test(rc), copies: (html.match(KEY) || []).length });
   // the pegboard's count: the Gear screen's own path (nextSeason with no 30 day limit, then gearSum), written once
   const sg = fn("seasonGear");
-  ok(/nextSeason\(\{ today: todayIso\(\) \}, 366\)/.test(sg) && /gearSum\(/.test(sg) && /seasonGear\(/.test(fn("gearDraw")) && /seasonGear\(/.test(fn("shopTagsWork")) && (html.match(/nextSeason\(/g) || []).length === 1,
-    "the Gear plate's number and the Gear screen's first section are one path (seasonGear: nextSeason for a year, then gearSum), written once", { seasonGear: sg.slice(0, 200), calls: (html.match(/nextSeason\(/g) || []).length });
+  ok(/nextSeason\(\{ today: todayIso\(\) \}, 366\)/.test(sg) && /gearSum\(/.test(sg) && /gearStat\(/.test(fn("gearSum")) && /seasonGear\(/.test(fn("shopTagsWork")) && (html.match(/nextSeason\(/g) || []).length === 1,
+    "the Gear plate's number is one path (seasonGear: nextSeason for a year, then gearSum, which reads the inventory through gearStat), written once", { seasonGear: sg.slice(0, 200), calls: (html.match(/nextSeason\(/g) || []).length });
   // the Gear plate says the count in the app's own words for it: things (to get or check), never "to get"
   // for things only to check. Worked out by shopTagsWork itself, the season stubbed: need and check mixed,
   // one thing, all owned, and real run cards that are mostly checks (razor clams: 2 to get, 4 to check) or only
@@ -663,8 +663,8 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   const plateSays = (gear) => {
     const R = { shop: { nextSeason: () => ({ run: { gear } }) } };
     try {
-      return new Function("RIG", "var shopReady = null, shopTags = null;\nfunction newestCatch() { return null; }\nfunction shopWarn() {}\nfunction todayIso() { return \"2026-11-27\"; }\n" +
-        ["gearSum", "gearThings", "seasonGear", "shopTagsWork"].map(fn).join("\n") + "\nshopTagsWork();\nreturn shopTags.subs.pegboard;")(R);
+      return new Function("RIG", "var shopReady = null, shopTags = null;\nfunction newestCatch() { return null; }\nfunction shopWarn() {}\nfunction todayIso() { return \"2026-11-27\"; }\nfunction gearHas() { return false; }\n" +
+        ["gearStat", "gearSum", "gearThings", "seasonGear", "shopTagsWork"].map(fn).join("\n") + "\nshopTagsWork();\nreturn shopTags.subs.pegboard;")(R);
     } catch (e) { return "threw: " + e.message; }
   };
   const G = (k) => ({ id: k, name: k, s: k.split(":")[0] });

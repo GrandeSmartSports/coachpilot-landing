@@ -148,10 +148,18 @@
   // same gear. o.today: the day, as YYYY-MM-DD.
   // Returns { i, plan, run, day, fish, when, n } or null; n is the run card's
   // things to get or check.
-  function nextSeason(o, ahead) {
+  // A gear item the phone's inventory already covers (RIG.gearOwned, set by
+  // the app; none set: nothing is owned beyond the run card's own "have").
+  function owned(g) {
+    try { return !!(RIG.gearOwned && RIG.gearOwned(g.i || g.name)); } catch (e) { return false; }
+  }
+  // Every plan's next opening within `ahead` days, soonest first: each
+  // { i, plan, run, day, fish, when, n } (n: things to get or check that the
+  // inventory does not cover). max: how many (all when absent).
+  function upcoming(o, ahead, max) {
     var T = RIG.trips, today = dayOf(o && o.today);
-    if (!T || !T.plans || !T.season || !today || !T.runs) return null;
-    var best = null, i, prev, cur;
+    if (!T || !T.plans || !T.season || !today || !T.runs) return [];
+    var found = [], i, prev, cur;
     T.plans.forEach(function (p) {
       var run = T.runs[p.id];
       if (!run || p.gen || p.access) return;
@@ -166,21 +174,23 @@
       for (i = 0; i <= ahead; i++) {
         cur = plus(today, i);
         var now = on(cur);
-        if (now && !prev) {
-          if (!best || i < best.i) best = { i: i, plan: p, run: run, day: cur };
-          return;
-        }
+        if (now && !prev) { found.push({ i: i, plan: p, run: run, day: cur }); return; }
         prev = now;
       }
     });
-    if (!best) return null;
-    var n = 0;
-    (best.run.gear || []).forEach(function (g) { if (g.s === "need" || g.s === "check") n++; });
-    best.n = n;
-    best.fish = fishName(best.plan.species);
-    best.when = MON[best.day.m - 1] + " " + best.day.d;
-    return best;
+    // (a stable sort: the same day keeps the plans' own order)
+    found = found.map(function (f, k) { return { f: f, k: k }; }).sort(function (a, b) { return a.f.i - b.f.i || a.k - b.k; }).map(function (x) { return x.f; });
+    if (max) found = found.slice(0, max);
+    found.forEach(function (best) {
+      var n = 0;
+      (best.run.gear || []).forEach(function (g) { if ((g.s === "need" || g.s === "check") && !owned(g)) n++; });
+      best.n = n;
+      best.fish = fishName(best.plan.species);
+      best.when = MON[best.day.m - 1] + " " + best.day.d;
+    });
+    return found;
   }
+  function nextSeason(o, ahead) { return upcoming(o, ahead, 1)[0] || null; }
   function readyLine(o) {
     var best = nextSeason(o, AHEAD);
     if (!best) return null;
@@ -707,7 +717,7 @@
     return { hooks: HOOKS.slice() };
   }
 
-  RIG.shop = { lines: lines, line: line, learnFirst: learnFirst, nextSeason: nextSeason, paint: paint, spots: SPOTS, kit: KIT, rack: RACK };
+  RIG.shop = { lines: lines, line: line, learnFirst: learnFirst, nextSeason: nextSeason, upcoming: upcoming, paint: paint, spots: SPOTS, kit: KIT, rack: RACK };
   // the picture's own: a refit with no repaint, its fit, which picture each
   // sky shows, where its things are, the plates' keyboard order
   RIG.shop.place = place; RIG.shop.fit = fit; RIG.shop.pictures = PICS; RIG.shop.room = ROOM; RIG.shop.order = ORDER;

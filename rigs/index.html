@@ -3147,22 +3147,29 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       return null;
     } catch (e) { shopWarn("the " + SHOP_HEAD[k] + " line", e); return null; }
   }
+  // A trip's name made short for a row: "Hatchery steelhead, Tokul Creek and
+  // the Snoqualmie" is "Steelhead, Tokul Creek".
+  function shopShortName(name) {
+    var n = String(name || "").replace(/\s+(and|&)\s+.*$/, "").replace(/^(Hatchery|Wild|Ocean|Winter|Summer)\s+/i, "");
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  }
   function shopLineHtml(k, v) {
     if (!v || !v.line) return "";
     var href = esc(v.href || "#/trips");
     if (k === "today") {
       // The eyebrow says Today only over a pick for today (lines().today.when);
-      // a pick for another day is the week's best: This week.
-      var named = !!v.day, when = '<em class="eyebrow" data-line-when>' + esc(v.when === "Today" ? "Today" : "This week") + "</em>";
-      // The read in pieces (RIG.shop.readParts): another day's words, the
-      // call and its time, so a row with no room for all of it steps its
-      // words down (shopReadFit) and the time window never.
-      var lead = named && v.lead && v.line.indexOf(v.lead) === 0 ? v.lead : "", parts = null;
-      try { parts = named && RIG.shop && RIG.shop.readParts ? RIG.shop.readParts(v.line, lead, v.day) : null; } catch (e) { shopWarn("the read's words", e); parts = null; }
-      var read = parts ? shopReadHtml(parts) : "<span data-line-text>" + esc(v.line) + "</span>";
-      return '<a class="sl sl-today" href="' + href + '" data-shop-line="today"><span class="tx">' + when +
-        (named ? "<b data-line-head>" + esc(v.head) + "</b>" + read : "<b data-line-text>" + esc(v.line) + "</b>") +
-        "</span>" + IC.chev + "</a>";
+      // a pick for another day is the week's best: This week. One short line
+      // like the other rows: the fish and place, then the day and time
+      // ("Steelhead, Tokul Creek, Sat 7:39 AM").
+      var when = esc(v.when === "Today" ? "Today" : "This week"), say = v.line;
+      if (v.head && v.head !== "Today") {
+        var lead = String(v.lead || v.line).split(/[ ,]/)[0], dw = /^Tomorrow$/i.test(lead) ? "Tomorrow" : /^(Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day$/i.test(lead) && v.lead ? lead.slice(0, 3) : "";
+        var tm = /\d{1,2}(?::\d\d)?(?: [AP]M)?/.exec(v.line.slice(String(v.lead || "").length)), ap = /[AP]M/.exec(v.line);
+        var at = tm ? (/[AP]M/.test(tm[0]) ? tm[0] : tm[0] + (ap ? " " + ap[0] : "")) : "";
+        say = shopShortName(v.head) + (dw || at ? ", " + (dw + " " + at).trim() : "");
+      }
+      return '<a class="sl sl-one sl-today" href="' + href + '" data-shop-line="today"><em class="eyebrow" data-line-when>' + when + "</em>" +
+        '<span class="tx"><b data-line-text>' + esc(say) + "</b></span>" + IC.chev + "</a>";
     }
     var text = esc(v.line);
     if (k === "ready") text = text.replace(/(\d+ things?)$/, '<span class="need">$1</span>');
@@ -3239,6 +3246,24 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     // that is up places itself, and the chip, again
     if (welcomeEl) { try { welcomePlace(); } catch (x) { shopWarn("the welcome", x); } }
   }
+  // The shop's screen height. An installed iPhone app reports a window
+  // shorter than the screen, which left a dark band under the card: there
+  // the taller of the window and the screen is used (--shop-h); in a browser
+  // tab the CSS falls back to dvh.
+  function shopViewH() {
+    try {
+      var h = window.innerHeight, standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+      if (standalone && window.screen) {
+        var tall = Math.max(screen.width, screen.height), short = Math.min(screen.width, screen.height);
+        var sh = window.innerHeight >= window.innerWidth ? tall : short;
+        if (sh > h && sh - h < 200) h = sh;
+      }
+      document.documentElement.style.setProperty("--shop-h", h + "px");
+    } catch (e) { /* the CSS falls back to dvh */ }
+  }
+  shopViewH();
+  window.addEventListener("orientationchange", function () { setTimeout(shopViewH, 120); });
+  window.addEventListener("resize", shopViewH);
   var shopFitWait = 0;
   window.addEventListener("resize", function () {
     if (shopFitWait) return;
@@ -3288,22 +3313,53 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   }
 
   // ---- Gear and Catches: the shop's pegboard and chest ---------------------
-  // Gear: the next season's list first (the shop's Get ready pick, from
-  // RIG.shop.nextSeason with no 30 day limit, so the count here is the count
-  // there), then each trip of Hot Trips' week. Only what a run card says: to
-  // get first, then to check, then what he owns. Every row opens its run
-  // card's Gear, where the same list sits under its big count.
-  function gearRowHtml(g, kind, href) {
-    var tag = kind === "need" ? '<span class="tag need">get</span>' : '<span class="tag todo">check</span>';
-    return '<a class="row" href="' + esc(href) + '" data-gear-row="' + kind + '"><span class="tx"><b>' + esc(g.i) + "</b>" + (g.n ? "<small>" + esc(g.n) + "</small>" : "") + "</span>" + tag + IC.chev + "</a>";
+  // Gear: what Coach owns (kept on this phone, rig.gear.v1) and the next few
+  // seasons checked against it. An item on a season's gear list is covered
+  // when the inventory holds an item of that name (or it is marked "have" on
+  // the run card). The shop's Gear plate and Get ready line count from the
+  // same rule (gearStat here, RIG.gearOwned in shop.js).
+  var GEAR_KEY = "rig.gear.v1";
+  var GEAR_KINDS = [["rod", "Rods"], ["reel", "Reels"], ["line", "Line"], ["lure", "Lures and terminal tackle"], ["other", "Other"]];
+  var gearMem = null;
+  function gearInv() {
+    if (gearMem) return gearMem;
+    var a = [];
+    try { a = JSON.parse(localStorage.getItem(GEAR_KEY) || "[]"); } catch (e) { a = []; }
+    gearMem = Array.isArray(a) ? a.filter(function (x) { return x && typeof x.n === "string" && x.n; }) : [];
+    return gearMem;
   }
-  // The rows for one run card: need, check, then one line for what is owned.
-  function gearRowsHtml(run, href, noHave) {
-    var out = "", have = 0;
-    ["need", "check"].forEach(function (k) { run.gear.forEach(function (g) { if (g.s === k) out += gearRowHtml(g, k, href); }); });
-    run.gear.forEach(function (g) { if (g.s !== "need" && g.s !== "check") have++; });
-    if (have && !noHave) out += '<a class="row" href="' + esc(href) + '" data-gear-row="have"><span class="tx"><b>' + (have === 1 ? "You own 1 thing on this list" : "You own " + have + " things on this list") + "</b></span>" + IC.chev + "</a>";
-    return out;
+  function gearSave(list) {
+    gearMem = list;
+    try { localStorage.setItem(GEAR_KEY, JSON.stringify(list)); } catch (e) { /* private mode: kept for this visit */ }
+  }
+  function gearNorm(t) { return String(t || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function gearHas(name) {
+    var w = gearNorm(name);
+    if (!w) return false;
+    return gearInv().some(function (x) {
+      var h = gearNorm(x.n);
+      return h === w || (h.length > 3 && w.length > 3 && (h.indexOf(w) !== -1 || w.indexOf(h) !== -1));
+    });
+  }
+  // A list item as it stands: owned in the inventory counts as have.
+  function gearStat(g) { return g.s !== "have" && gearHas(g.i) ? "have" : g.s; }
+  RIG.gearOwned = gearHas;
+  function gearKindOf(name) {
+    var n = gearNorm(name);
+    if (/\b(rod|rods|pole)\b/.test(n)) return "rod";
+    if (/\b(reel|reels)\b/.test(n)) return "reel";
+    if (/\b(line|braid|mono|leader|fluorocarbon)\b/.test(n)) return "line";
+    if (/\b(lure|lures|jig|jigs|hook|hooks|spoon|spinner|plug|bait|weight|weights|sinker|swivel|float|bobber|fly|flies|squid|tackle)\b/.test(n)) return "lure";
+    return "other";
+  }
+  function gearAdd(name, kind) {
+    name = String(name || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (!name) return false;
+    var list = gearInv().slice();
+    if (list.some(function (x) { return gearNorm(x.n) === gearNorm(name); })) return false;
+    list.push({ n: name, k: kind || gearKindOf(name) });
+    gearSave(list);
+    return true;
   }
   function gearThings(s) {
     var n = s.need + s.check;
@@ -3319,62 +3375,104 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var gs = gearSum(first.run);
     return { first: first, gs: gs, n: gs.need + gs.check };
   }
+  // The upcoming seasons against the inventory, soonest first:
+  // { u (the season), miss (the list items still to cover) }.
+  function gearTrips(max) {
+    var ups = RIG.shop && RIG.shop.upcoming ? RIG.shop.upcoming({ today: todayIso() }, 366, max) : [];
+    return ups.map(function (u) {
+      return { u: u, miss: (u.run.gear || []).filter(function (g) { return gearStat(g) !== "have"; }) };
+    });
+  }
+  function gearKindOfItem(x) { return GEAR_KINDS.some(function (k) { return k[0] === x.k; }) ? x.k : "other"; }
+  function gearInvHtml(q, adding) {
+    var list = gearInv(), want = gearNorm(q), out = "";
+    var shown = list.filter(function (x) { return !want || gearNorm(x.n).indexOf(want) !== -1 || gearNorm(x.k).indexOf(want) !== -1; });
+    if (!list.length) out = '<p class="gear-empty" data-gear-empty>Nothing here yet. Add what you own.</p>';
+    else if (!shown.length) out = '<p class="gear-empty" data-gear-none>No gear matches.</p>';
+    GEAR_KINDS.forEach(function (k) {
+      var rows = shown.filter(function (x) { return gearKindOfItem(x) === k[0]; });
+      if (!rows.length) return;
+      out += '<h3 class="gear-kind" data-gear-kind="' + k[0] + '">' + esc(k[1]) + ' <span class="n">' + rows.length + "</span></h3>" +
+        '<ul class="gear-inv">' + rows.map(function (x) {
+          return '<li data-gear-item><span>' + esc(x.n) + '</span><button class="gear-x" type="button" data-gear-remove="' + esc(x.n) + '" aria-label="Remove ' + esc(x.n) + '">Remove</button></li>';
+        }).join("") + "</ul>";
+    });
+    return out;
+  }
+  function gearTripsHtml(open) {
+    var ts = [];
+    try { ts = gearTrips(5); } catch (e) { shopWarn("gear: the trips", e); }
+    if (!ts.length) return '<p class="gear-empty" data-gear-notrips>No trips coming up.</p>';
+    return '<div class="panel list">' + ts.map(function (t) {
+      var id = t.u.plan.id, n = t.miss.length, isOpen = open === id;
+      var row = '<button class="row gear-trip" type="button" data-gear-trip="' + esc(id) + '" aria-expanded="' + (isOpen ? "true" : "false") + '"' + (n ? "" : " data-ready") + '><span class="tx"><b>' +
+        esc(t.u.fish) + "</b><small>" + esc(t.u.when) + '</small></span><span class="tag ' + (n ? "need" : "have") + '" data-gear-state>' + (n ? "Need " + n : "Ready") + "</span>" + IC.chev + "</button>";
+      if (isOpen && n) row += '<ul class="gear-miss" data-gear-miss="' + esc(id) + '">' + t.miss.map(function (g) {
+        return "<li><span>" + esc(g.i) + '</span><button class="chip" type="button" data-gear-have="' + esc(g.i) + '">I have it</button></li>';
+      }).join("") + "</ul>";
+      return row;
+    }).join("") + "</div>";
+  }
   function gearDraw() {
     var host = app.querySelector("[data-gear-body]");
     if (!host) return;
-    var runs = (RIG.trips && RIG.trips.runs) || {}, html = "", first = null, sg = null, lead = true, also = [];
-    try { sg = seasonGear(); first = sg && sg.first; } catch (e) { first = sg = null; shopWarn("gear: next season", e); }
-    function card(inner) { var c = lead ? "float list" : "panel list"; lead = false; return '<div class="' + c + '">' + inner + "</div>"; }
-    // The week, one section a plan: the plan's days in its heading.
-    var plans = [], byPlan = {};
-    try {
-      var p = weekPlan();
-      ((p && p.days) || []).forEach(function (day) {
-        day.trips.forEach(function (t) {
-          var run = runs[t.planId];
-          if (!run || !run.gear) return;
-          if (first && t.planId === first.plan.id) { also.push(shortDay(day)); return; }
-          var g = byPlan[t.planId];
-          if (!g) { g = byPlan[t.planId] = { t: t, key: hotKey(day, t), run: run, days: [] }; plans.push(g); }
-          g.days.push(shortDay(day));
-        });
+    var st = host._st || (host._st = { q: "", open: "", adding: false });
+    var invHost = host.querySelector("[data-gear-inv]");
+    if (!invHost) {
+      host.innerHTML = '<section class="grp"><h2 class="sect">My gear</h2><div class="float gear-mine">' +
+        '<div class="gear-bar"><input class="gear-search" type="search" data-gear-search placeholder="Search my gear" autocomplete="off" aria-label="Search my gear">' +
+        '<button class="chip" type="button" data-gear-add>Add</button></div>' +
+        '<form class="gear-form" data-gear-form hidden><input type="text" data-gear-name placeholder="What is it?" maxlength="60" autocomplete="off" aria-label="Gear name">' +
+        '<select data-gear-kindsel aria-label="Kind"><option value="">Kind</option>' + GEAR_KINDS.map(function (k) { return '<option value="' + k[0] + '">' + esc(k[1]) + "</option>"; }).join("") + "</select>" +
+        '<button class="chip" type="submit">Save</button></form>' +
+        '<div data-gear-inv></div></div></section>' +
+        '<section class="grp"><h2 class="sect">Upcoming trips</h2><div data-gear-trips></div></section>';
+      host.querySelector("[data-gear-search]").addEventListener("input", function (e) { st.q = e.target.value; gearDrawInv(); });
+      host.querySelector("[data-gear-add]").addEventListener("click", function () {
+        var f = host.querySelector("[data-gear-form]");
+        f.hidden = !f.hidden;
+        if (!f.hidden) f.querySelector("[data-gear-name]").focus();
       });
-    } catch (e) { shopWarn("gear: the week", e); plans = []; }
-    if (first) {
-      var href = "#/trips/" + encodeURIComponent("~" + first.plan.id) + "/gear", gs = sg.gs, n = sg.n;
-      var sp = findSpecies(first.plan.species), plate = sp ? fishHtml(sp.id, "art", true) : "";
-      var sub = [gs.need ? gs.need + " to get" : "", gs.check ? gs.check + " to check" : "", gs.have ? gs.have + " you own" : ""].filter(Boolean).join(", ");
-      if (also.length) sub += (sub ? ". " : "") + "Also on your week: " + also.join(", ");
-      lead = false;
-      html += '<section class="grp" data-gear-season="' + esc(first.plan.id) + '" data-gear-run="' + esc(first.plan.id) + '">' +
-        '<a class="float platecard gearhero' + (plate ? "" : " noplate") + " wash-" + (sp ? washOf(sp) : "salt") + '" href="' + esc(href) + '" data-gear-head>' + plate +
-        '<p class="names"><b>' + esc(first.fish) + "</b><i>Opens " + esc(first.when) + "</i></p>" +
-        (n ? '<span class="bignum" data-gear-n>' + n + "<span>" + (n === 1 ? "thing" : "things") + " to get or check</span></span>"
-          : '<span class="bignum">' + gs.have + "<span>" + (gs.have === 1 ? "thing, all yours" : "things, all yours") + "</span></span>") +
-        '<span class="pips' + (gs.many ? " many" : "") + '" aria-hidden="true">' + gs.pips + "</span>" + (sub ? '<span class="gsub">' + esc(sub) + "</span>" : "") + "</a>" +
-        '<div class="panel list">' + gearRowsHtml(first.run, href) + "</div></section>";
+      host.querySelector("[data-gear-form]").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var nm = host.querySelector("[data-gear-name]"), ks = host.querySelector("[data-gear-kindsel]");
+        if (gearAdd(nm.value, ks.value)) { nm.value = ""; ks.value = ""; st.q = ""; host.querySelector("[data-gear-search]").value = ""; gearDraw(); }
+        nm.focus();
+      });
+      host.addEventListener("click", function (e) {
+        var t = e.target.closest ? e.target.closest("[data-gear-remove],[data-gear-trip],[data-gear-have]") : null;
+        if (!t) return;
+        if (t.hasAttribute("data-gear-remove")) {
+          var nm = t.getAttribute("data-gear-remove");
+          gearSave(gearInv().filter(function (x) { return x.n !== nm; }));
+          gearDraw();
+        } else if (t.hasAttribute("data-gear-have")) {
+          gearAdd(t.getAttribute("data-gear-have"));
+          gearDraw();
+        } else {
+          var id = t.getAttribute("data-gear-trip");
+          st.open = st.open === id ? "" : id;
+          gearDrawTrips();
+        }
+      });
     }
-    plans.forEach(function (g) {
-      var href = "#/trips/" + encodeURIComponent(g.key) + "/gear", gs = gearSum(g.run);
-      // a trip lists only what to get or check; the owned line is the season's
-      var body = gs.need + gs.check ? gearRowsHtml(g.run, href, true) :
-        '<a class="row" href="' + esc(href) + '" data-gear-row="have"><span class="tx"><b>You have the gear</b></span>' + IC.chev + "</a>";
-      html += '<section class="grp" data-gear-trip="' + esc(g.key) + '" data-gear-plan="' + esc(g.t.planId) + '" data-gear-run="' + esc(g.t.planId) + '"><h2 class="sect">' +
-        esc(g.t.name) + ' <span class="n">' + esc(g.days.join(", ")) + "</span></h2>" + card(body) + "</section>";
-    });
-    host.innerHTML = html || '<div class="float" data-gear-empty><p class="tx"><b>No gear to get ready for yet.</b></p></div>';
+    gearDrawInv();
+    gearDrawTrips();
+  }
+  function gearDrawInv() {
+    var host = app.querySelector("[data-gear-body]");
+    if (!host) return;
+    host.querySelector("[data-gear-inv]").innerHTML = gearInvHtml(host._st.q);
+  }
+  function gearDrawTrips() {
+    var host = app.querySelector("[data-gear-body]");
+    if (!host) return;
+    host.querySelector("[data-gear-trips]").innerHTML = gearTripsHtml(host._st.open);
   }
   function renderGear() {
     app.innerHTML = topHtml("", "", "lake") + '<div data-view="gear">' +
-      headHtml("", "Gear", "What to get, then what to check", { href: "#/", text: "Shop" }) + "<div data-gear-body></div></div>" + tripBarHtml();
+      headHtml("", "Gear", "", { href: "#/", text: "Shop" }) + "<div data-gear-body></div></div>" + tripBarHtml();
     gearDraw();
-    // The week's trips come from the forecast: draw them when it lands. A
-    // forecast that never comes leaves the list as it stands; a draw that
-    // throws is said, not swallowed.
-    if (plannerReady()) RIG.trips.load().then(function (data) {
-      if (!/^#\/?gear\/?$/.test(location.hash)) return;
-      try { lastPlan = planFrom(data); gearDraw(); } catch (e) { shopWarn("gear: drawing the week", e); }
-    }, function () { /* the list stands without the week */ });
   }
   // Every catch in the crew trips this phone holds, newest first: by the
   // time it was logged (at), or its trip's date when it has none. The
@@ -5338,9 +5436,9 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       gear = '<div class="gearhead" data-gear-sum><span class="bignum">' + sum.big[0] + "<span>" + sum.big[1] + "</span></span>" +
         '<span class="pips' + (sum.many ? " many" : "") + '" aria-hidden="true">' + sum.pips + "</span>" + (sum.sub ? whenP(sum.sub + ".") : "") + "</div>" +
         '<ul class="gear">' + run.gear.map(function (g) {
-          var st = g.s === "have" ? "have" : g.s === "need" ? "need" : "todo";
+          var gs = gearStat(g), st = gs === "have" ? "have" : gs === "need" ? "need" : "todo";
           return '<li class="' + st + '"><i class="gtick" aria-hidden="true"></i><span>' + esc(g.i) + (g.n ? "<small>" + esc(g.n) + "</small>" : "") +
-            '</span><span class="tag ' + st + '">' + (g.s === "have" ? "have" : g.s === "need" ? "get" : "check") + "</span></li>";
+            '</span><span class="tag ' + st + '">' + (gs === "have" ? "have" : gs === "need" ? "get" : "check") + "</span></li>";
         }).join("") + "</ul>";
     }
 
@@ -5614,7 +5712,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // said to be owned when nothing is.
   function gearSum(run) {
     var need = 0, check = 0, have = 0, pips = "", i;
-    run.gear.forEach(function (g) { if (g.s === "need") need++; else if (g.s === "check") check++; else have++; });
+    run.gear.forEach(function (g) { var st = gearStat(g); if (st === "need") need++; else if (st === "check") check++; else have++; });
     var n = run.gear.length;
     var big = need ? [need, "to get"] : check ? [check, "to check"] : [n, n === 1 ? "thing" : "things"];
     var sub = need ? [check ? check + " to check" : "", have ? "the rest you own" : ""].filter(Boolean).join(", ") : check ? (have ? "The rest you own" : "") : "You own all of it";
