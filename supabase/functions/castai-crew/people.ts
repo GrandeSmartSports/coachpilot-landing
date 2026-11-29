@@ -9,8 +9,8 @@
 //
 // A member's phone number or email never leaves this file. Names only.
 import {
-  addDays, canInvite, cleanName, cleanOpen, crewRenameRefusal, DEAD_LINK, ghostAccount, hashToken, hears, inviteAnswer, inviteOutcome,
-  joinLink, joinToken, LINK_DAYS, linkRefusal, NAME_TAKEN, newToken, normalizePhone, placeholderEmail, signInWith,
+  addDays, canInvite, cleanName, cleanOpen, cleanRole, crewRenameRefusal, DEAD_LINK, ghostAccount, hashToken, hears, inviteAnswer, inviteOutcome,
+  joinLink, joinToken, LINK_DAYS, linkRefusal, NAME_TAKEN, newToken, normalizePhone, placeholderEmail, roleRefusal, signInWith,
 } from "./crew-core.mjs";
 import { forgetAlerts, prefsFor } from "./alerts.ts";
 import { accounts, Body, clean, context, Ctx, db, must, refuse, smsOn, uuid } from "./lib.ts";
@@ -259,6 +259,22 @@ export async function memberRemove(ctx: Ctx, body: Body) {
   must(await db.from(MEMBERS).delete().eq("crew_id", ctx.crew.id).eq("user_id", userId), "remove member");
   await dropGhost(userId);
   return { ok: true };
+}
+
+// Owner only: switch a person between On the crew (member) and Watching
+// (watcher). A watcher is dropped from every trip's answers and handed no gear;
+// they keep their way in and still see everything.
+export async function memberRole(ctx: Ctx, body: Body) {
+  const userId = uuid(body.userId, "person");
+  const role = clean(() => cleanRole(body.role) as string);
+  const target = ctx.members.find((m) => m.user_id === userId);
+  const no = roleRefusal({ owner: ctx.owner, self: userId === ctx.me, targetRole: target?.role, onCrew: !!target }) as { status: number; words: string } | null;
+  if (no) refuse(no.status, no.words);
+  if (target!.role !== role) {
+    must(await db.from(MEMBERS).update({ role }).eq("crew_id", ctx.crew.id).eq("user_id", userId), "member role");
+    if (role === "watcher") await forgetOnTrips(ctx.crew.id, userId);
+  }
+  return { ok: true, userId, role };
 }
 
 // Un-inviting someone who never joined leaves no empty account behind. The

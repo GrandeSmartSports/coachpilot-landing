@@ -10,7 +10,7 @@
 // pick of who hears) and ends by queueing its alert. See alerts.ts.
 import {
   canEditTrip, catchView, cleanAnswer, cleanSection, cleanTell, cleanText, seedId, seedLabels, statusChangeAllowed, statusNews,
-  tripInput, tripPatch,
+  tripInput, tripPatch, WATCHER_NO_GOING,
 } from "./crew-core.mjs";
 import { announce } from "./alerts.ts";
 import { Body, clean, clientId, Ctx, db, has, must, pieces, refuse, uuid } from "./lib.ts";
@@ -51,7 +51,7 @@ function shapeCatch(ctx: Ctx, log: Row, link: Row) {
   };
 }
 const shapeGoing = (ctx: Ctx, rows: Row[]) =>
-  rows.filter((g) => ctx.names.has(g.user_id))
+  rows.filter((g) => ctx.names.has(g.user_id) && !ctx.watching.has(g.user_id))
     .sort((a, b) => stamp(a.updated_at) - stamp(b.updated_at) || String(a.user_id).localeCompare(String(b.user_id)))
     .map((g) => ({ id: g.user_id, name: ctx.names.get(g.user_id)!, answer: g.answer }));
 
@@ -156,6 +156,7 @@ function assignee(ctx: Ctx, value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
   const id = uuid(value, "person");
   if (!ctx.names.has(id)) refuse(400, "That person is not on the crew.");
+  if (ctx.watching.has(id)) refuse(400, "That person is only watching.");
   return id;
 }
 
@@ -265,6 +266,7 @@ export async function tripFull(ctx: Ctx, body: Body) {
 }
 
 export async function going(ctx: Ctx, body: Body) {
+  if (ctx.member.role === "watcher") refuse(403, WATCHER_NO_GOING);
   const answer = clean(() => cleanAnswer(body.answer));
   const trip = await tripRow(ctx, body.tripId);
   const now = new Date().toISOString();

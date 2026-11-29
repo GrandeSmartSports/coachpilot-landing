@@ -4359,13 +4359,14 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       first += '<div class="cw-namenote" data-crew-name-later>' + jerseyHtml("", "sm") +
         '<span>No name yet. <button class="cw-link" type="button" data-namepick-open>Name it</button></span></div>';
     }
-    var rows = people.map(function (m) {
-      var mine = m.id === r.me.id, id = esc(m.id), edit = mine && crewUi.nameEdit === "me";
+    var watchers = people.filter(function (m) { return m.role === "watcher"; });
+    var rowOf = function (m) {
+      var mine = m.id === r.me.id, id = esc(m.id), edit = mine && crewUi.nameEdit === "me", watching = m.role === "watcher";
       var canAct = owner && !mine && m.role !== "owner";
       var open = canAct && (crewUi.openRow === m.id || crewUi.confirm === m.id || !!crewUi.rowMsg[m.id] || !!(share && share.at === m.id));
       var tags = (m.role === "owner" ? '<span class="pill own">Runs the crew</span>' : "") + (mine ? '<span class="pill you">You</span>' : "");
       var change = mine && !edit ? '<button class="cw-link" type="button" data-me-edit>Change my name</button>' : "";
-      var line = '<span class="cw-line"><span data-member-line>' + esc(memberLine(m, next)) + "</span>" +
+      var line = '<span class="cw-line"><span data-member-line>' + esc(watching ? memberLine(m, null) : memberLine(m, next)) + "</span>" +
         (m.alerts ? '<span class="cw-mark" data-member-alerts>alerts on</span>' : "") + "</span>";
       var who = '<span class="cw-who"><b>' + esc(m.name) + "</b>" + (tags || change ? '<span class="cw-tags">' + tags + change + "</span>" : "") + line +
         (m.waiting ? '<span class="cw-wait" data-name-wait>' + (crewUi.naming ? "Saving" : "Waiting to send") + "</span>" : "") + "</span>";
@@ -4380,6 +4381,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
             '<button class="cw-mini no" type="button" data-remove-yes="' + id + '">Remove</button>' +
             '<button class="cw-mini" type="button" data-remove-no>Keep</button></span></div>'
           : '<div class="cw-pacts"><span class="cw-acts">' +
+            (watching ? '<button class="cw-mini" type="button" data-role-set="' + id + '" data-role="member">On the crew</button>'
+              : '<button class="cw-mini" type="button" data-role-set="' + id + '" data-role="watcher">Watching</button>') +
             (m.signIn === "link" ? '<button class="cw-mini" type="button" data-newlink="' + id + '">New link</button>' : "") +
             '<button class="cw-mini quiet-no" type="button" data-remove="' + id + '">Remove</button></span></div>';
       }
@@ -4389,7 +4392,9 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         (mine && crewUi.nameMsg ? cwSaid(crewUi.nameMsg, "", "data-me-msg") : "") +
         (crewUi.rowMsg[m.id] ? cwMsg(crewUi.rowMsg[m.id], "no", 'data-member-msg="' + id + '"') : "") +
         (share && share.at === m.id ? '<div class="cw-rowshare">' + shareHtml() + "</div>" : "") + "</li>";
-    }).join("");
+    };
+    var rows = people.filter(function (m) { return m.role !== "watcher"; }).map(rowOf).join("");
+    var watchRows = watchers.map(rowOf).join("");
     // The last seat on the list is empty: adding someone, for the owner.
     var add = "";
     if (owner && !alone) {
@@ -4405,8 +4410,10 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       : '<section class="float cw cwcard" data-crew-card>' + noteHtml + first + "</section>";
     return crewWhole(
       cards +
-      '<section class="grp" data-crew-people><h2 class="sect">On the crew <span class="n">' + n + "</span></h2>" +
+      '<section class="grp" data-crew-people><h2 class="sect">On the crew <span class="n">' + (n - watchers.length) + "</span></h2>" +
         '<ul class="panel list cw-list">' + rows + add + "</ul></section>" +
+      (watchers.length ? '<section class="grp" data-crew-watching><h2 class="sect">Watching <span class="n">' + watchers.length + "</span></h2>" +
+        '<ul class="panel list cw-list">' + watchRows + "</ul></section>" : "") +
       alertsHtml() + SIGNOUT,
       { title: crewName, attr: "data-crewname", chips: chips });
   }
@@ -4960,6 +4967,24 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
           else crewUi.rowMsg[lid] = RIG.crew.say(r, "A new link could not be made. Try again.");
           crewRedraw();
           shareInView();
+        });
+      });
+      return true;
+    }
+    if ((hit = t.closest("[data-role-set]"))) {
+      var rid = hit.getAttribute("data-role-set"), want = hit.getAttribute("data-role");
+      cwOnce("role:" + rid, function () {
+        crewUi.rowMsg = {};
+        return RIG.crew.setRole(rid, want).then(function (r) {
+          if (r && r.signedOut) { crewTake(r); return; }
+          if (r && r.ok === true) {
+            if (crewUi.st && crewUi.st.members) { crewUi.st.members.forEach(function (m) { if (m.id === rid) m.role = want; }); crewUi.sig = ""; }
+            crewUi.openRow = null;
+            crewRedraw(true);
+          } else {
+            crewUi.rowMsg[rid] = RIG.crew.say(r, "That did not go through. Nothing changed.");
+            crewRedraw();
+          }
         });
       });
       return true;
@@ -6626,7 +6651,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         panel = askHtml("Delete this line?", 'data-cw-item-del-yes="' + id + '"');
       } else if (open) {
         panel = '<p class="cw-panel-h">Who has it?</p><div class="cw-pills">' +
-          ((st && st.members) || []).map(function (m) { return give(m.id, firstName(m.name)); }).join("") + give("", "Nobody") + "</div>" +
+          ((st && st.members) || []).filter(function (m) { return m.role !== "watcher"; }).map(function (m) { return give(m.id, firstName(m.name)); }).join("") + give("", "Nobody") + "</div>" +
           tellHtml("list") +
           (mayEdit ? '<div class="cw-acts2"><button class="cw-act" type="button" data-cw-item-rename>Rename</button>' +
             '<button class="cw-act no" type="button" data-cw-item-del>Delete</button></div>' : "");
@@ -6881,6 +6906,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // answer button reaches over the whole tile) with the people under it,
   // face and first name. Yours is lifted out of the well, in the go colour.
   function goingHtml(trip, me) {
+    var st0 = crewSt();
+    if (st0 && st0.crew && st0.crew.role === "watcher") return "";
     var mine = (trip.going || []).filter(function (g) { return g.id === me.id; })[0], done = trip.status === "done";
     var cols = [["going", "Going"], ["maybe", "Maybe"], ["out", "Out"]].map(function (a) {
       var who = (trip.going || []).filter(function (g) { return g.answer === a[0]; }), on = !!(mine && mine.answer === a[0]);

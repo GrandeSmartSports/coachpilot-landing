@@ -79,6 +79,7 @@ export type Ctx = {
   me: string;
   member: Member;
   owner: boolean;
+  watching: Set<string>;
   crew: { id: string; name: string; name_open: boolean };
   members: Member[];
   names: Map<string, string>;
@@ -119,6 +120,7 @@ export async function context(userId: string): Promise<Ctx | null> {
     me: userId,
     member,
     owner: member.role === "owner",
+    watching: new Set(members.filter((m) => m.role === "watcher").map((m) => m.user_id)),
     crew,
     members,
     names: new Map(members.map((m) => [m.user_id, m.display_name])),

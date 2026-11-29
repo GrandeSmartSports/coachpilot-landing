@@ -29,7 +29,7 @@ import {
   deliverCron, deliverMine, outbox, outboxClear, prefsGet, prefsSet, pushSubscribe, pushUnsubscribe, testAlert,
 } from "./alerts.ts";
 import { Body, caller, context, CORS, Ctx, json, Later, Refuse } from "./lib.ts";
-import { crewNameOpen, crewRename, hello, invite, join, link, memberRemove, meRename, state } from "./people.ts";
+import { crewNameOpen, crewRename, hello, invite, join, link, memberRemove, memberRole, meRename, state } from "./people.ts";
 import {
   catchDelete, catchLink, commentAdd, commentDelete, going, listAdd, listDelete, listUpdate, tripCreate, tripDelete,
   tripFull, tripUpdate,
@@ -47,6 +47,7 @@ const CREW = new Map<string, (ctx: Ctx, body: Body) => Promise<unknown>>([
   ["invite", invite],
   ["link", link],
   ["member_remove", memberRemove],
+  ["member_role", memberRole],
   ["me_rename", meRename],
   ["crew_rename", crewRename],
   ["crew_name_open", crewNameOpen],

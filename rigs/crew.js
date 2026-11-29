@@ -70,6 +70,7 @@
 //   invite(name, phone?)  (async)  -> { ok, created, name, userId, link, signIn: "link"|"code" }
 //   link(userId)          (async)  -> { ok, name, link }
 //   removeMember(userId)  (async)  -> { ok }
+//   setRole(userId, role)  (async)  -> { ok }   owner only; role is member or watcher
 //   crewNameOpen(open)    (async)  -> { ok, nameOpen }   the owner's: open the crew's name for whoever is on it to pick, or close it
 //   prefsGet()            (async)  -> { prefs: { texts, push, evTrips, evStatus, evNotes, evGearCatches,
 //                                     quietFrom, quietTo, textsStopped }, hasPhone, pushSubs }
@@ -1328,6 +1329,16 @@
       return a;
     });
   }
+  function setRole(userId, role) {
+    return fn("member_role", { userId: userId, role: role }).then(function (r) {
+      var a = plain(r, "That did not go through. Nothing changed.");
+      if (a.ok) {
+        var c = read(CREW, null);
+        if (c && Array.isArray(c.members)) { c.members.forEach(function (m) { if (m.id === userId) m.role = role; }); write(CREW, c); }
+      }
+      return a;
+    });
+  }
   function prefsGet() { return fn("prefs_get").then(function (r) { return plain(r, "Your alert settings could not be loaded. Try again."); }); }
   function prefsSet(fields) { return fn("prefs_set", fields || {}).then(function (r) { return plain(r, "That setting was not saved. Try again."); }); }
   function testAlert() { return fn("test_alert").then(function (r) { return plain(r, "The test could not be sent. Try again."); }); }
@@ -1437,7 +1448,7 @@
     session: session, sendCode: sendCode, verify: verify, join: join, joinToken: joinToken, signOut: signOut, refresh: refresh,
     addMyNumber: addMyNumber, confirmMyNumber: confirmMyNumber, normalizePhone: normalizePhone, cooldownLeft: cooldownLeft,
     hello: hello, state: state, trip: trip, cached: cached, confirmed: confirmed, cachedTrip: tripView,
-    createTrip: createTrip, updateTrip: updateTrip, deleteTrip: deleteTrip, invite: invite, link: link, removeMember: removeMember,
+    createTrip: createTrip, updateTrip: updateTrip, deleteTrip: deleteTrip, invite: invite, link: link, removeMember: removeMember, setRole: setRole,
     prefsGet: prefsGet, prefsSet: prefsSet, pushSubscribe: pushSubscribe, pushUnsubscribe: pushUnsubscribe, testAlert: testAlert, alerts: alerts,
     going: going, addComment: addComment, deleteComment: deleteComment, addItem: addItem, updateItem: updateItem, deleteItem: deleteItem,
     "catch": addCatch, addCatch: addCatch, deleteCatch: deleteCatch, rename: rename, crewRename: crewRename, crewNameOpen: crewNameOpen,

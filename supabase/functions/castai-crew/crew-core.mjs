@@ -28,6 +28,37 @@ export function normalizePhone(raw) {
 }
 
 // Only the owner adds people. Everyone else is along for the ride.
+export const ROLES = ["member", "watcher"];
+export const WATCHER_NO_GOING = "You are watching, so there is nothing to answer.";
+
+// A watcher only looks on: trips, catches and notes, and a text for a catch.
+export function isWatcher(member) {
+  return !!member && member.role === "watcher";
+}
+
+// Who is on the crew proper, never a watcher. Members are { user_id, role }.
+export function crewIds(members) {
+  return (members || []).filter((m) => m && !isWatcher(m)).map((m) => m.user_id);
+}
+export function watcherIds(members) {
+  return (members || []).filter(isWatcher).map((m) => m.user_id);
+}
+
+// "member" or "watcher", exactly as the owner sends it.
+export function cleanRole(value) {
+  if (!ROLES.includes(value)) say("Pick On the crew or Watching.");
+  return value;
+}
+
+// Only the owner switches someone, never himself and never another owner.
+// null means go ahead; otherwise the status and words.
+export function roleRefusal({ owner, self, targetRole, onCrew } = {}) {
+  if (owner !== true) return { status: 403, words: "Only the owner can do that." };
+  if (!onCrew) return { status: 404, words: "That person is not on the crew." };
+  if (self === true || targetRole === "owner") return { status: 403, words: "The owner stays on the crew." };
+  return null;
+}
+
 export function canInvite(member) {
   return !!member && member.role === "owner";
 }
@@ -448,19 +479,25 @@ export function cleanTell(value) {
 //   trip_new      everyone else on the crew
 //   trip_status   everyone going or maybe, plus the maker
 //   note          the same
-//   catch         the same
+//   catch         the same, plus every watcher
+//   (watchers hear of nothing else, and are never asked to answer a trip)
 //   gear          the person the line was handed to
 // Always minus whoever did it, and only people on the crew with a channel on
 // and that kind on. tell swaps the usual people for the sender's own pick,
 // except that a list line is only ever told to the person it was handed to.
-export function audience({ kind, by, members, going, maker, assignee, prefs, tell } = {}) {
+export function audience({ kind, by, members, going, maker, assignee, prefs, tell, watchers } = {}) {
   const crew = new Set(members || []);
+  const watching = new Set(watchers || []);
   const prefsOf = (id) => (prefs instanceof Map ? prefs.get(id) : isObject(prefs) ? prefs[id] : null);
   let pool;
   if (kind === "gear") pool = assignee ? [assignee] : [];
   else if (kind === "trip_new") pool = [...crew];
   else pool = [...(going || []).filter((g) => g.answer === "going" || g.answer === "maybe").map((g) => g.user_id), maker];
   if (Array.isArray(tell)) pool = kind === "gear" ? pool.filter((id) => tell.includes(id)) : tell;
+  // A watcher hears of a catch and of nothing else. With no pick from the
+  // sender, every watcher is told; a pick is exactly the sender's pick.
+  if (kind === "catch") { if (!Array.isArray(tell)) pool = pool.concat([...watching]); }
+  else pool = pool.filter((id) => !watching.has(id));
   const out = [];
   for (const id of pool) {
     if (!id || id === by || !crew.has(id) || out.includes(id)) continue;

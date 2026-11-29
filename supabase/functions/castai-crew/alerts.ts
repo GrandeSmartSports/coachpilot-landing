@@ -159,6 +159,7 @@ export async function announce(ctx: Ctx, ev: Happened) {
     ]);
     const to = audience({
       kind: ev.kind, by: ctx.me, members: ids, going, maker: ev.trip.created_by, assignee: ev.assignee, prefs, tell: ev.tell,
+      watchers: [...ctx.watching],
     }) as string[];
     if (!to.length) return;
 

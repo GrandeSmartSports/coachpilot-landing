@@ -95,6 +95,7 @@ async function stub(ctx, opts = {}) {
     }
     if (body.action === "link") return json(r, 200, { ok: true, name: "Russell", link: LINK });
     if (body.action === "member_remove") { const i = list.findIndex((m) => m.id === body.userId); if (i >= 0) list.splice(i, 1); return json(r, 200, { ok: true }); }
+    if (body.action === "member_role") { const m = list.find((x) => x.id === body.userId); if (m) m.role = body.role; return json(r, 200, { ok: true, userId: body.userId, role: body.role }); }
     if (body.action === "me_rename") {
       const name = String(body.name || "").trim(), me = list.find((m) => m.id === (opts.who === "member" ? "u-russ" : "u-coach"));
       if (!name || name.length > 60) return json(r, 400, { error: "A name is 1 to 60 characters." });
@@ -636,6 +637,37 @@ try {
     ok((await sky(p)).trim().length > 0, "the Sky button keeps its label through all of that", await sky(p));
     ok(await wide(p) <= 390, "the owner's screen fits the phone", await wide(p));
     ok(calls.other.length === 0, "nothing unexpected was asked of Supabase", calls.other);
+    ok(errs.length === 0, "no page errors", errs.join(" | "));
+    await ctx.close();
+  }
+
+  // Watching: the owner moves a person between On the crew and Watching, from
+  // that person's row. Watchers sit in their own short list under the crew.
+  {
+    const ctx = await browser.newContext(phone);
+    const calls = await stub(ctx);
+    const p = await ctx.newPage();
+    const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    await signIn(p);
+    await p.goto(base + "#/crew", { waitUntil: "load" });
+    await p.waitForSelector("[data-member]");
+    ok(await p.locator("[data-crew-watching]").count() === 0, "no Watching list while nobody watches");
+    await p.locator('[data-member-open="u-dad"]').click();
+    ok(await p.locator('[data-role-set="u-dad"][data-role="watcher"]').count() === 1, "a person's row offers Watching");
+    ok(await p.locator('[data-member-open="u-coach"]').count() === 0, "the owner's own row offers nothing, so the owner cannot watch");
+    await p.locator('[data-role-set="u-dad"]').click();
+    await p.waitForSelector('[data-crew-watching] [data-member="u-dad"]');
+    ok(calls.fn.filter((b) => b.action === "member_role" && b.userId === "u-dad" && b.role === "watcher").length === 1, "it asks the server once");
+    ok(await p.locator('[data-crew-people]:not([data-crew-watching]) [data-member="u-dad"]').count() === 0, "Dad has left the crew list");
+    ok(/^Watching/i.test((await text(p, "[data-crew-watching] h2")).trim()), "the short list is headed Watching", await text(p, "[data-crew-watching] h2"));
+    const shown = await screenText(p);
+    ok(!PHONE.test(shown) && !EMAIL.test(shown), "no number or address on the screen", shown.match(PHONE));
+    ok(!shown.includes(String.fromCharCode(0x2014)), "no long dash on the screen");
+    await p.locator('[data-member-open="u-dad"]').click();
+    ok(await p.locator('[data-role-set="u-dad"][data-role="member"]').count() === 1, "a watcher's row offers On the crew");
+    await p.locator('[data-role-set="u-dad"]').click();
+    await p.waitForFunction(() => !document.querySelector("[data-crew-watching]"));
+    ok(calls.fn.filter((b) => b.action === "member_role" && b.role === "member").length === 1, "and back");
     ok(errs.length === 0, "no page errors", errs.join(" | "));
     await ctx.close();
   }

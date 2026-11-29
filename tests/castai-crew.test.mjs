@@ -22,6 +22,7 @@ const {
   statusNews, alertWords, textWords, pushWords, capReached, noteTooSoon, pushSubInput, wantsText, rowOutcome,
   DAILY_CAP, NOTE_GAP_MS, TRIPS_LINK, CREW_LINK,
   crewRenameRefusal, cleanOpen, NAME_TAKEN, cleanName,
+  isWatcher, crewIds, watcherIds, cleanRole, roleRefusal, WATCHER_NO_GOING,
 } = core;
 
 let pass = 0, fail = 0;
@@ -43,7 +44,7 @@ for (const name of ["canInvite", "inviteOutcome", "normalizePhone", "cleanText",
   "inviteMade", "signInWith", "inviteAnswer", "linkRefusal", "seedLabels", "seedId", "photoUrl", "catchView",
   "prefsView", "prefsPatch", "hears", "cleanTell", "audience", "inQuiet", "quietUntil", "dayLabel", "tripLink",
   "statusNews", "alertWords", "textWords", "pushWords", "capReached", "noteTooSoon", "pushSubInput", "wantsText", "rowOutcome",
-  "crewRenameRefusal", "cleanOpen", "cleanName"]) {
+  "crewRenameRefusal", "cleanOpen", "cleanName", "isWatcher", "crewIds", "watcherIds", "cleanRole", "roleRefusal"]) {
   ok(fn(core[name]), `crew-core has ${name}`);
 }
 ok(!("catchInput" in core), "the first shape of a catch is gone: a crew catch is a CastAI catch now");
@@ -427,6 +428,42 @@ ok(toldMixed({ kind: "note", by: A, going: [{ user_id: B, answer: "going" }, { u
 ok(audience({ kind: "trip_new", by: A, members: crew4, prefs: new Map() }).length === 0, "someone who never opened Alerts is never told");
 ok(audience({ kind: "trip_new", by: A, members: crew4, prefs: { [B]: on({ texts: true }) } }).join() === B, "the prefs can come as a plain object too");
 
+// ---- watchers ---------------------------------------------------------------
+const roster = [{ user_id: A, role: "owner" }, { user_id: B, role: "member" }, { user_id: C, role: "watcher" }, { user_id: D, role: "watcher" }];
+ok(isWatcher(roster[2]) && !isWatcher(roster[0]) && !isWatcher(roster[1]) && !isWatcher(null), "only the watcher role is a watcher");
+ok(crewIds(roster).join() === [A, B].join() && watcherIds(roster).join() === [C, D].join(), "the roster splits into the crew and the watchers");
+ok(cleanRole("member") === "member" && cleanRole("watcher") === "watcher", "member and watcher are the two roles to pick");
+ok(threw(() => cleanRole("owner")) && threw(() => cleanRole("")) && threw(() => cleanRole(undefined)), "nobody is made an owner, and a blank is refused");
+ok(plain(said(() => cleanRole("owner"))), "the refusal reads plainly");
+ok(roleRefusal({ owner: true, self: false, targetRole: "member", onCrew: true }) === null, "the owner may switch a member");
+ok(roleRefusal({ owner: true, self: false, targetRole: "watcher", onCrew: true }) === null, "and a watcher back");
+ok(roleRefusal({ owner: false, self: false, targetRole: "member", onCrew: true }).status === 403, "a member cannot switch anyone");
+ok(roleRefusal({ owner: false, self: true, targetRole: "member", onCrew: true }).status === 403, "a person cannot switch themselves either");
+ok(roleRefusal({ owner: true, self: true, targetRole: "owner", onCrew: true }).status === 403 && roleRefusal({ owner: true, self: false, targetRole: "owner", onCrew: true }).status === 403, "the owner cannot be a watcher");
+ok(roleRefusal({ owner: true, self: false, targetRole: undefined, onCrew: false }).status === 404, "someone off the crew is not found");
+ok(roleRefusal().status === 403, "no facts means no");
+ok(plain(WATCHER_NO_GOING) && plain(roleRefusal({ owner: false }).words), "the words read plainly");
+{
+  const w = { members: crew4, prefs: allOn, watchers: [C, D] };
+  const hear = (o) => audience({ ...w, ...o }).slice().sort().join();
+  ok(hear({ kind: "trip_new", by: A }) === set(B), "a new trip: watchers are not told");
+  ok(hear({ kind: "trip_status", by: A, going: [...goingRows, { user_id: C, answer: "going" }], maker: C }) === set(B), "a trip moved: not a watcher, even one who once answered or made it");
+  ok(hear({ kind: "note", by: A, going: [{ user_id: D, answer: "going" }, { user_id: B, answer: "going" }], maker: A }) === set(B), "a note: not a watcher");
+  ok(hear({ kind: "gear", by: A, assignee: C }) === "", "a gear line is never handed to a watcher");
+  ok(hear({ kind: "catch", by: B, going: goingRows, maker: A }) === set(A, C, D), "a catch: the usual people and every watcher");
+  ok(hear({ kind: "catch", by: A, going: [], maker: A }) === set(C, D), "a catch with nobody going still reaches the watchers");
+  ok(hear({ kind: "catch", by: C, going: [], maker: A }) === set(A, D), "a watcher who records a catch is not told of their own");
+  ok(hear({ kind: "catch", by: B, going: goingRows, maker: A, tell: [A] }) === set(A), "the sender's own pick of who to tell stands");
+  const some = new Map([[A, on({ texts: true })], [B, on({ texts: true })], [C, on({ texts: true })], [D, on({ texts: true, evGearCatches: false })]]);
+  ok(audience({ ...w, prefs: some, kind: "catch", by: B, going: goingRows, maker: A }).slice().sort().join() === set(A, C), "a watcher's own switch for catches is respected");
+  const off = new Map([[A, on({ texts: true })], [B, on({ texts: true })], [C, on({}) ], [D, on({ push: true })]]);
+  ok(audience({ ...w, prefs: off, kind: "catch", by: B, going: goingRows, maker: A }).slice().sort().join() === set(A, D), "and one with every channel off is never told");
+  ok(!audience({ kind: "catch", by: B, members: crew4, going: [], maker: B, prefs: allOn, watchers: [X] }).includes(X), "someone off the crew is never told, watcher or not");
+}
+ok(/watcher/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/trips.ts", import.meta.url), "utf8")) && /refuse\(403, WATCHER_NO_GOING\)/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/trips.ts", import.meta.url), "utf8")), "answering going is refused for a watcher on the server");
+ok(/\["member_role", memberRole\]/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/index.ts", import.meta.url), "utf8")), "the switch is a registered action");
+ok(/if \(no\) refuse\(no\.status, no\.words\)/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/people.ts", import.meta.url), "utf8")) && /roleRefusal/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/people.ts", import.meta.url), "utf8")), "the switch runs the owner-only rule before any write");
+
 // the sender chooses
 ok(told({ kind: "note", by: A, going: goingRows, maker: D, tell: [] }) === "", "tell nobody: nobody is told");
 ok(told({ kind: "note", by: A, going: goingRows, maker: D, tell: [C] }) === set(C), "tell one person: exactly that person, even one who is not going");
@@ -604,7 +641,7 @@ else {
   ok(deadLink.status === 410 && /not good any more/.test(deadLink.body.error || ""), "a made-up join link is a dead link", JSON.stringify(deadLink));
   const noLink = await post({ action: "join" });
   ok(noLink.status === 400, "join with no link at all is bad input", JSON.stringify(noLink));
-  for (const a of ["invite", "trip_create", "member_remove", "catch_link", "prefs_get", "prefs_set", "push_subscribe", "test_alert", "outbox", "crew_rename", "crew_name_open", "nonsense"]) {
+  for (const a of ["invite", "trip_create", "member_remove", "member_role", "catch_link", "prefs_get", "prefs_set", "push_subscribe", "test_alert", "outbox", "crew_rename", "crew_name_open", "nonsense"]) {
     const r = await post({ action: a });
     ok(r.status === 401, `${a} with no sign-in is turned away`, JSON.stringify(r));
   }

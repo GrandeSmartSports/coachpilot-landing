@@ -43,6 +43,9 @@ ok(!/create policy/i.test(one), "no policies: the edge function is the only way 
 ok(/primary key \(crew_id, user_id\)/i.test(one), "one person cannot be on the same crew twice");
 ok(/references auth\.users ?\(id\) on delete cascade/i.test(one), "a deleted account takes its membership with it");
 ok(/role text not null .*check \(role in \('owner', ?'member'\)\)/is.test(one), "role is owner or member, nothing else");
+const watch = code(read("supabase/migrations/20261129_1000_castai_crew_watcher.sql"));
+ok(/check \(role in \('owner', ?'member', ?'watcher'\)\)/i.test(watch), "the watcher migration allows owner, member and watcher");
+ok(/alter table public\.castai_crew_members/i.test(watch) && !/castai_crew_trips|\bpublic\.(catch_logs|profiles)\b/i.test(watch), "and touches only the crew members table");
 ok(/references public\.castai_crew ?\(id\) on delete cascade/i.test(one), "a deleted crew takes its members with it");
 
 // ---- pieces 2 to 4: links, trips, going, notes, lists, catches -------------
