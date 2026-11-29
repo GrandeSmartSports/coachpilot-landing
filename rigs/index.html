@@ -3087,9 +3087,10 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         // going: a trip in progress says so on the picture's sky (its bar stays on Hot Trips).
         var kit = RIG.shop.kit || {}, dock = document.querySelector(".dock"), top = dock ? dock.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0, pin = shopPin();
         // a plate that has the keyboard keeps it through a new paint
-        var had = document.activeElement, keep = had && had !== el && el.contains(had) ? had.getAttribute("data-spot-label") : null;
+        // (the trip chip too: it has no label, so it is kept by its own mark)
+        var had = document.activeElement, keep = had && had !== el && el.contains(had) ? (had.getAttribute("data-spot-label") || (had.hasAttribute("data-shop-going") ? "*going" : null)) : null;
         RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, glow: null, today: todayIso(), pin: pin, top: top, going: state.cards.length });
-        if (keep) { var back = el.querySelector('[data-spot-label="' + keep + '"]'); if (back) back.focus(); }
+        if (keep) { var back = el.querySelector(keep === "*going" ? "[data-shop-going]" : '[data-spot-label="' + keep + '"]'); if (back) back.focus(); }
         shopPinKey = pinKey(pin);
         el.classList.remove("bare");
         return;
@@ -3124,7 +3125,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     }
     var text = esc(v.line);
     if (k === "ready") text = text.replace(/(\d+ things?)$/, '<span class="need">$1</span>');
-    return '<a class="sl sl-one" href="' + href + '" data-shop-line="' + k + '"><em class="eyebrow" data-line-head>' + esc(v.head || SHOP_HEAD[k]) + "</em>" +
+    return '<a class="sl sl-one sl-' + k + '" href="' + href + '" data-shop-line="' + k + '"><em class="eyebrow" data-line-head>' + esc(v.head || SHOP_HEAD[k]) + "</em>" +
       '<span class="tx"><b data-line-text>' + text + "</b></span>" + IC.chev + "</a>";
   }
   function shopLinesFill() {
@@ -3154,6 +3155,29 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     (window.requestAnimationFrame || setTimeout)(function () { shopFitWait = 0; if (onShop()) shopFit(); });
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (onShop()) shopFit(); });
+  // The forecast for the shop's lines. One load at a time, shared with Hot
+  // Trips (trips.js keeps the one in flight). When it fails, signal coming
+  // back (online) or the phone waking up (visible) asks once more; the lines
+  // say "did not load" until it answers.
+  var shopLoading = false;
+  function shopForecast() {
+    if (shopLoading || !onShop() || !plannerReady()) return;
+    var p;
+    try { p = RIG.trips.load(); } catch (e) { shopWarn("the forecast", e); shopFailed = true; shopLinesFill(); return; }
+    shopLoading = true;
+    p.then(function (data) {
+      shopLoading = false; shopLive = data; shopFailed = false;
+      // the forecast holds today's cloud and sun: the sky (the door, the
+      // light, the night) is worked out again from it, as Hot Trips does
+      if (onShop()) { try { shopLinesFill(); } catch (e) { shopWarn("the lines", e); } applySky(); }
+    }, function () {
+      shopLoading = false; shopFailed = true;
+      if (onShop()) { try { shopLinesFill(); } catch (e) { shopWarn("the lines", e); } }
+    });
+  }
+  function shopRetry() { if (shopFailed && onShop()) shopForecast(); }
+  window.addEventListener("online", shopRetry);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState !== "hidden") shopRetry(); });
   function renderShop() {
     // No trip bar here: a trip in progress says so on the picture (shopPaint),
     // and its bar and Field mode stay on Hot Trips, so nothing sits over the
@@ -3161,19 +3185,14 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     app.innerHTML = topHtml("home", "", "sound") +
       '<div data-view="shop"><div class="shop" data-shop></div><div class="float shop-lines" data-shop-lines></div></div>';
     shopFailed = false;
+    // Each step has its own guard: whatever throws, the rest still draws and
+    // the boot goes on.
     // the lines first, so the picture is painted to the box they leave it
-    shopLinesFill();
-    shopCrewLoad();
-    if (!plannerReady()) return;
-    RIG.trips.load().then(function (data) {
-      shopLive = data; shopFailed = false;
-      // the forecast holds today's cloud and sun: the sky (the door, the
-      // light, the night) is worked out again from it, as Hot Trips does
-      if (onShop()) { shopLinesFill(); applySky(); }
-    }, function () {
-      shopFailed = true;
-      if (onShop()) shopLinesFill();
-    });
+    try { shopLinesFill(); } catch (e) { shopWarn("the lines", e); }
+    // (the lines paint the picture to the box they leave; if they threw, it is still drawn)
+    if (!app.querySelector("[data-shop][data-painted]")) { try { shopPaint(); } catch (e) { shopWarn("the picture", e); } }
+    try { shopCrewLoad(); } catch (e) { shopWarn("the crew", e); }
+    shopForecast();
   }
 
   // ---- Hot Trips ----------------------------------------------------------

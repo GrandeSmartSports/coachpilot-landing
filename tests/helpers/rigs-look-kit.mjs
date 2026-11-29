@@ -128,7 +128,10 @@ export async function unreadable(page, within, o = {}) {
       // painted words: their fill, and the size the picture draws them at
       if (inSvg) alpha *= parseFloat(cs.fillOpacity || "1");
       const m = rgba(inSvg ? cs.fill : cs.color);
-      const svgEl = inSvg ? el.closest("svg") : null, ctm = svgEl && svgEl.getScreenCTM ? svgEl.getScreenCTM() : null;
+      // each word at its OWN rendered size: its element's screen matrix takes in
+      // every group transform on the way, which the svg root's does not
+      // (a 40 unit word under a 0.3 scale is 12 px, not a large word)
+      const svgEl = inSvg ? el.closest("svg") : null, own = inSvg ? (el.getScreenCTM ? el : svgEl) : null, ctm = own && own.getScreenCTM ? own.getScreenCTM() : null;
       const size = parseFloat(cs.fontSize) * (ctm ? Math.hypot(ctm.a, ctm.b) : 1);
       const r = document.createRange(); r.selectNodeContents(n);
       for (const b of r.getClientRects()) {

@@ -240,12 +240,30 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   S.paint(el, { owned: { kayaks: 2, rods: 9 }, night: false, glow: null, today: "2026-11-27", pin: null });
   const h = el.innerHTML, count = (re) => (h.match(re) || []).length;
   ok(count(/<svg /g) === 1 && count(/data-spot="/g) === 6 && count(/data-spot-label="/g) === 6, "one SVG, six spots, six labels", [count(/<svg /g), count(/data-spot="/g), count(/data-spot-label="/g)]);
-  ok(count(/data-rod="/g) === 9 && count(/data-kayak="/g) === 2 && count(/data-lure/g) === 0 && count(/data-hook/g) === 12, "nine rods, two kayaks, the pegboard's twelve hooks and no lures", [count(/data-rod="/g), count(/data-kayak="/g), count(/data-lure/g), count(/data-hook/g)]);
+  ok(count(/data-rod="/g) === 9 && count(/data-kayak="/g) === 2 && count(/data-hook/g) === 12, "nine rods, two kayaks and the pegboard's twelve hooks", [count(/data-rod="/g), count(/data-kayak="/g), count(/data-hook/g)]);
+  // The pegboard is the board and its twelve hooks and nothing hung on them
+  // (lures arrive with Task 5): every shape in it is the board's or a hook's
+  // own, whatever else is drawn there (a lure, a tag, a word) fails this.
+  const PEG = ["sh-hit", "sh-cast", "sh-touch", "sh-pegf", "sh-propl", "sh-peg", "sh-pegsh", "sh-propf", "sh-pegholes", "sh-pegdot", "sh-hookb", "sh-hook", "sh-iron"];
+  const pegSpot = (/<g data-spot="pegboard"[\s\S]*?<\/g><\/a>/.exec(h) || [""])[0];
+  const pegCls = [...new Set([...pegSpot.matchAll(/class="([^"]+)"/g)].map((m) => m[1]))], pegExtra = pegCls.filter((c) => PEG.indexOf(c) === -1);
+  const pegData = [...new Set([...pegSpot.matchAll(/\s(data-[a-z-]+)=/g)].map((m) => m[1]))].filter((d) => ["data-spot", "data-on-wall", "data-prop", "data-hook"].indexOf(d) === -1);
+  ok(pegSpot.length > 500 && !pegExtra.length && !pegData.length && !/<(text|image|use)\b/.test(pegSpot), "the pegboard draws only its board and twelve bare hooks: nothing hangs on them that no data confirms", { pegExtra, pegData });
   ok(/data-month="2026-11"/.test(h) && />NOV</.test(h), "the calendar is November 2026");
   ok(/data-pin="empty"/.test(h) && !/data-pin-card/.test(h), "no crew trip: an empty pin");
   const words = (h.match(/<text[^>]*>([^<]*)<\/text>/g) || []).map((x) => x.replace(/<[^>]+>/g, ""));
   ok(words.length === 1 && words[0] === "NOV", "the only words drawn are the month", words);
   ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|jersey/i.test(h), "no brand, model or jersey in the drawing");
+  // and the painter never prints what a kit entry says about its make: give
+  // a rod a brand, a model and a name, and none of it reaches the drawing
+  {
+    const r0 = S.kit.rods[0], extra = { brand: "Zorbo", model: "Quantum Nine", name: "Zorbo Quantum Nine", title: "Zorbo Quantum Nine", label: "Zorbo Quantum Nine", make: "Zorbo" }, e4 = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} };
+    try {
+      Object.assign(r0, extra);
+      S.paint(e4, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: null });
+    } finally { Object.keys(extra).forEach((k) => { delete r0[k]; }); }
+    ok(e4.innerHTML.length > 5000 && !/Zorbo|Quantum/i.test(e4.innerHTML), "a rod's make, model or name in the kit never reaches the drawing (no brand or model on the drawn gear)", (/.{30}(Zorbo|Quantum).{30}/i.exec(e4.innerHTML) || [""])[0]);
+  }
   S.paint(el, { owned: { kayaks: 1, rods: 3 }, today: "2027-01-15", pin: { id: "t1", dow: "Sat", day: 28 } });
   const h2 = el.innerHTML;
   ok((h2.match(/data-rod="/g) || []).length === 3 && (h2.match(/data-kayak="/g) || []).length === 1, "fewer owned, fewer drawn", h2.length);
@@ -272,12 +290,21 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(noReel.length >= 1 && noReel.every((r) => rodSvg[r.id] && !/sh-reel/.test(rodSvg[r.id])), "a rod with no reel on record is drawn with no reel", noReel.map((r) => r.id + ":" + /sh-reel/.test(rodSvg[r.id] || "")));
   ok(withReel.every((r) => /class="sh-reel"/.test(rodSvg[r.id] || "")), "a rod with its reel on record is drawn with it", withReel.map((r) => r.id));
 
-  // the kit is the one authority on reels: a reel is on record for the two
-  // river rods ("your river reels"), the 8 ft 6 in ("on one of the old
-  // spinning reels") and the baitcaster (spooled); none for the rest
-  const reelOn = Object.fromEntries(S.kit.rods.map((r) => [r.id, !!r.reel]));
-  ok(["river-1", "river-2", "salmon-86", "baitcaster"].every((id) => reelOn[id]) && ["micro", "spin-7", "fly-4", "surf-1", "surf-2"].every((id) => reelOn[id] === false),
-    "the kit records a reel only where a source names one (none on the micro rod, the 7 ft, the fly rod or the surf rods)", reelOn);
+  // the kit is the one authority on reels, and each entry's own source note
+  // is what it answers to: a rod says it has a reel only where its note names
+  // one (up to the note's "no reel" / "reel not on record"), and every phrase
+  // the note quotes from runs.js or content.js is really in that file
+  const kitLines = src.split("\n").filter((l) => /\{ id: "[a-z0-9-]+", kind: /.test(l));
+  const facts = (readFileSync(resolve(ROOT, "rigs", "runs.js"), "utf8") + " " + readFileSync(resolve(ROOT, "rigs", "content.js"), "utf8")).replace(/\s+/g, " ").toLowerCase();
+  const wrong = [], unquoted = [];
+  S.kit.rods.forEach((r) => {
+    const line = kitLines.filter((l) => l.indexOf('id: "' + r.id + '"') !== -1)[0] || "", note = line.split("//").slice(1).join("//"), neg = /\bno reel\b|reel not on record/i.exec(note);
+    const says = /reel|spooled/i.test(neg ? note.slice(0, neg.index) : note);
+    if (!note || says !== !!r.reel) wrong.push(r.id + ":" + r.reel + " vs note " + says);
+    note.split(";").filter((seg) => /runs\.js|content\.js/.test(seg)).forEach((seg) => (seg.match(/"[^"]+"/g) || []).forEach((q) => { if (facts.indexOf(q.slice(1, -1).replace(/\s+/g, " ").toLowerCase()) === -1) unquoted.push(r.id + " " + q); }));
+  });
+  ok(!wrong.length, "each rod's reel flag matches what its own source note says (a reel only where one is named)", wrong);
+  ok(!unquoted.length, "every phrase a rod's note quotes from runs.js or content.js is in that file", unquoted);
 
   // every prop has value: a main tone, a lit edge toward the light, a shaded
   // fold, a tight contact shadow and a wide soft one
@@ -307,15 +334,16 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(!dead.length && !/\[data-on\]/.test(shopCss), "every shop rule in scene.css paints something shop.js draws (no dead rules, no [data-on])", dead);
 }
 
-// ---- review round 2: the file says what is in it ----
+// ---- review round 4 (behaviour): the kit is what the inventory states ----
 {
-  // shop.js holds the three lines and the painter. Its opening comment must
-  // say so, and say when the library it reads is there (index.html loads
-  // library.js as soon as the shop opens, not after it).
-  const src = readFileSync(resolve(ROOT, "rigs", "shop.js"), "utf8"), head = (/^(\/\/[^\n]*\n)+/.exec(src) || [""])[0];
-  ok(head && !/no drawing/i.test(head) && /paint/i.test(head) && !/loaded after the first screen/i.test(head), "shop.js's opening comment says it holds the painter as well as the lines, and when the library loads", head);
-  const html = readFileSync(resolve(ROOT, "rigs", "index.html"), "utf8");
-  ok(/loadLib\([^)]*!r0/.test(html) && /library\.js[^\n]*(the shop opens|opening the shop|with the shop)/i.test(head), "and that matches index.html, which loads the library as the shop opens", head);
+  // The nine rods the inventory and the run cards state, written here on their
+  // own (not read back from the kit): a rod added to the kit with no source,
+  // or one dropped, is caught.
+  const STATED = ["surf-1", "surf-2", "river-1", "river-2", "salmon-86", "micro", "fly-4", "baitcaster", "spin-7"];
+  const ids = S.kit.rods.map((r) => r.id).sort();
+  ok(ids.join() === STATED.slice().sort().join(), "the kit holds exactly the nine rods the inventory states (an entry with no source is caught)", ids);
+  const kinds = S.kit.rods.reduce((m, r) => { m[r.kind] = (m[r.kind] || 0) + 1; return m; }, {});
+  ok(kinds.surf === 2 && kinds.fly === 1 && kinds.cast === 1 && kinds.spin === 5, "two surf rods, one fly rod, one baitcaster and five spinning rods", kinds);
 }
 
 // ---- review round 1 (behaviour): the crew's next trip is worked out once ----

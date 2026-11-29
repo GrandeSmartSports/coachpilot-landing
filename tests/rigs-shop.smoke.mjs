@@ -35,6 +35,16 @@
 // the room, and a tap just under a plate is its own; at night the plates
 // take the room's light and the month is never brighter than the bulbs;
 // rain is painted; a focused plate's ring reads against any painting.
+// Round 4 (behaviour): after "The forecast did not load" the shop asks again
+// when signal returns or the phone wakes (once, sharing the one load); a
+// throw while it opens never stops the boot; the lines card is the same
+// height whatever Today says, so the forecast landing repaints nothing and
+// keeps the key where it was; no page scroll at 320 to 430 on a short screen
+// with the longest pick; the trip chip is tabbed first; every row 44 px;
+// the dock's words have room at 320; Today's eyebrow reads Today over
+// today's pick; the library loads as the shop opens; the contrast guard
+// sizes each painted word by its own scale; the pegboard holds only its
+// hooks, and the kit is the nine rods the inventory states.
 // Nothing here reaches a real server (the weather is faked, the crew is
 // stubbed).
 import { chromium } from "@playwright/test";
@@ -379,7 +389,8 @@ try {
     ok(b.labels.length === 6 && !clash.length, tag + ": no label covers another", clash);
     ok(b.labels.every((l) => l.box.y >= b.dock.b && l.box.b <= b.lines.y && l.box.x >= 0 && l.box.r <= b.vw), tag + ": every label is in plain view, under the dock and over the lines", b.labels.map((l) => l.id + " " + Math.round(l.box.y) + "-" + Math.round(l.box.b)).concat(["dock " + Math.round(b.dock.b), "lines " + Math.round(b.lines.y)]));
     // each label sits on its own thing
-    ok(b.labels.every((l) => { const s = b.spots.find((x) => x.id === l.id); const cx = l.box.x + l.box.w / 2, cy = l.box.y + l.box.h / 2; return s && cx >= s.box.x - 12 && cx <= s.box.r + 12 && cy >= s.box.y - 12 && cy <= s.box.b + 12; }), tag + ": each label sits on its own thing");
+    const offThing = b.labels.filter((l) => { const s = b.spots.find((x) => x.id === l.id); const cx = l.box.x + l.box.w / 2, cy = l.box.y + l.box.h / 2; return !(s && cx >= s.box.x - 12 && cx <= s.box.r + 12 && cy >= s.box.y - 12 && cy <= s.box.b + 12); }).map((l) => [l.id, l.box, (b.spots.find((x) => x.id === l.id) || {}).box]);
+    ok(!offThing.length, tag + ": each label sits on its own thing", offThing);
     ok(b.lines.b <= b.vh, tag + ": the three lines are inside the first screen", [b.lines, b.vh]);
     // the open door shows the real sky: a band of it under the dock, whatever the height
     const skyV = await page.evaluate(() => { const e = document.querySelector('[data-view="shop"] .sh-header'), d = document.querySelector(".dock").getBoundingClientRect(); if (!e) return { under: -1, header: null }; const g = e.getBoundingClientRect(); return { dock: Math.round(d.bottom), roof: Math.round(g.top), under: Math.round(g.top - d.bottom) }; });
@@ -1069,9 +1080,17 @@ try {
     ok(g.kitKayaks === 2 && g.kayaks === 2, "two kayaks, his two", g);
     const kit = await page.evaluate(() => ({ ids: RIG.shop.kit.rods.map((r) => r.id), cap: RIG.shop.rack, drawn: [...document.querySelectorAll('[data-view="shop"] svg [data-rod]')].map((e) => e.getAttribute("data-rod")) }));
     // (the rack stands them in its own order, a bare rod between reels, so the ids are compared as a set)
+    const STATED = ["surf-1", "surf-2", "river-1", "river-2", "salmon-86", "micro", "fly-4", "baitcaster", "spin-7"];   // what the inventory and run cards state, written here on their own
+    ok(kit.ids.slice().sort().join() === STATED.slice().sort().join() && g.rods === STATED.length, "the rods drawn are the nine the inventory states: a rod with no source in the kit would be caught", kit.ids);
     ok(kit.ids.length >= 5 && g.rods === Math.min(kit.ids.length, kit.cap) && kit.drawn.slice().sort().join() === kit.ids.slice(0, kit.cap).sort().join(), "the rack holds his rods: one drawn for each rod in RIG.shop.kit, up to the rack's " + kit.cap, kit);
-    ok(g.lures === 0, "no lures on the pegboard yet: none drawn that no data confirms", g.lures);
-    ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|YETI|GRANDE|TORTILLA/i.test(g.text) && g.jersey === 0, "no brand or model names and no jerseys in the drawing", g.text);
+    // the pegboard is its board and twelve bare hooks (lures arrive in Task 5): every shape in it is the board's or a hook's own
+    const peg = await page.evaluate(() => { const gp = document.querySelector('[data-view="shop"] svg [data-spot="pegboard"]'); return { classes: [...new Set([...gp.querySelectorAll("[class]")].map((e) => e.getAttribute("class")))], other: [...gp.querySelectorAll("text,image,use,[data-lure]")].length, hooks: gp.querySelectorAll("[data-hook]").length }; });
+    const PEGOK = ["sh-hit", "sh-cast", "sh-touch", "sh-pegf", "sh-propl", "sh-peg", "sh-pegsh", "sh-propf", "sh-pegholes", "sh-pegdot", "sh-hookb", "sh-hook", "sh-iron"];
+    ok(peg.hooks === 12 && !peg.other && peg.classes.every((c) => PEGOK.indexOf(c) !== -1) && g.lures === 0, "the pegboard draws only its board and twelve bare hooks: nothing hung there that no data confirms", peg);
+    // the whole drawn markup (labels, titles, data), and the kit's own makes never reach it
+    const markup = await page.evaluate(async () => { const el = RIG.shop.kit.rods[0]; Object.assign(el, { brand: "Zorbo", model: "Quantum Nine", name: "Zorbo Quantum Nine" });
+      try { location.hash = "#/learn"; await new Promise((r) => setTimeout(r, 150)); location.hash = "#/"; await new Promise((r) => setTimeout(r, 250)); return document.querySelector("[data-shop]").innerHTML; } finally { delete el.brand; delete el.model; delete el.name; } });
+    ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|YETI|GRANDE|TORTILLA/i.test(g.text) && g.jersey === 0 && markup.length > 5000 && !/Zorbo|Quantum/.test(markup), "no brand or model names and no jerseys in the drawing; a make in the kit never reaches it", g.text);
     ok(g.month === "2026-11" && /\bNOV\b/.test(g.cal), "the calendar shows this month", g);
     ok(g.pin && !g.card, "signed out: the corkboard has an empty pin, no card", g);
     // a crew trip saved on this phone: pinned
@@ -1351,6 +1370,261 @@ try {
     const c = await read(), seen2 = await page.evaluate(() => JSON.parse(localStorage.getItem("rig.learnseen.v1") || "[]"));
     ok(seen2.length === 2 && c.line !== a.line && c.line !== b.line, "the next one opened at its own address: both are kept, and Learn offers a third (" + c.line + ")", { c, seen2 });
     ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+  // ---- round 5 (behaviour): the forecast comes back, the boot never stops, the picture stands still ----
+  // a phone with the weather down, which the test can bring back, or hold
+  const flaky = async (vp) => {
+    const ctx = await browser.newContext({ viewport: vp || { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await fake(ctx, { days: DAYS, now: NOW });
+    const st = { up: false, asked: 0, hold: null };
+    await ctx.route(/api\.open-meteo\.com/, async (route) => {
+      if (new URL(route.request().url()).hostname !== "api.open-meteo.com") return route.fallback();
+      st.asked++;
+      if (!st.up) return route.abort();
+      if (st.hold) await st.hold;
+      return route.fallback();
+    });
+    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    return { ctx, page, st, errors };
+  };
+  const picked = (page) => page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).then(() => true, () => false);
+  const todayText = (page) => page.evaluate(() => (document.querySelector('[data-shop-line="today"]') || {}).textContent || "");
+
+  // after "The forecast did not load" the shop asks again when signal returns
+  // (online) or when the phone wakes (visible), once, sharing the one load
+  for (const how of ["online", "visibilitychange"]) {
+    const { ctx, page, st, errors } = await flaky();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForFunction(() => /did not load/.test((document.querySelector('[data-shop-line="today"]') || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+    ok(/The forecast did not load/.test(await todayText(page)), how + ": the weather is down, so Today says the forecast did not load", await todayText(page));
+    st.up = true;
+    await page.evaluate((h) => { if (h === "online") window.dispatchEvent(new Event("online")); else document.dispatchEvent(new Event("visibilitychange")); }, how);
+    ok(await picked(page), how + ": when it comes back Today fills with the week's pick, with no tap", await todayText(page));
+    const t = await page.evaluate(() => (document.querySelector('[data-shop-line="today"] [data-line-head]') || {}).textContent);
+    ok(t && t !== "Today" && !/did not load/.test(await todayText(page)), how + ": and it no longer says the forecast did not load (" + t + ")", t);
+    ok(!errors.length, how + ": no page errors on the retry", errors);
+    await ctx.close();
+  }
+  {
+    // three nudges while one load is in flight make one request, not three
+    const { ctx, page, st, errors } = await flaky();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForFunction(() => /did not load/.test((document.querySelector('[data-shop-line="today"]') || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+    let release; st.hold = new Promise((r) => { release = r; }); st.up = true;
+    const before = st.asked;
+    await page.evaluate(() => { window.dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("online")); });
+    await page.waitForTimeout(400);
+    release();
+    ok(await picked(page), "three nudges at once: the week still arrives", await todayText(page));
+    ok(st.asked - before === 1, "three nudges while one load is in flight ask the weather once, not three times (" + (st.asked - before) + ")", st.asked - before);
+    // and a retry that fails again leaves it saying so, and the next nudge tries again
+    ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+  {
+    // away from the shop, signal returning asks nothing of the weather
+    const { ctx, page, st } = await flaky();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForFunction(() => /did not load/.test((document.querySelector('[data-shop-line="today"]') || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+    await page.evaluate(() => { location.hash = "#/learn"; });
+    await page.waitForSelector('[data-view="learn"]');
+    st.up = true; const before = st.asked;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(500);
+    ok(st.asked === before, "off the shop, signal returning does not ask the shop's weather (" + (st.asked - before) + " asked)", st.asked - before);
+    await ctx.close();
+  }
+
+  // a throw while the shop opens (the crew, the forecast) never stops the boot:
+  // the picture and the three lines still draw, the screen still answers
+  for (const what of ["the crew", "the forecast"]) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await fake(ctx, { days: DAYS, now: NOW });
+    await signedIn(ctx, []);
+    await crewServer(ctx, () => []);
+    await ctx.addInitScript((w) => {
+      const R = (window.RIG = window.RIG || {});
+      const key = w === "the crew" ? "crew" : "trips", fn = w === "the crew" ? "state" : "load";
+      let s, thrown = false;
+      Object.defineProperty(R, key, { configurable: true, get() { return s; }, set(v) { if (v && v[fn] && !v.__wrapped) { const f = v[fn]; v[fn] = function () { if (!thrown) { thrown = true; throw new Error("boom " + w); } return f.apply(this, arguments); }; v.__wrapped = 1; } s = v; } });
+    }, what);
+    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]', { timeout: 8000 }).catch(() => {});
+    const n = await page.evaluate(() => ({ labels: document.querySelectorAll("[data-spot-label]").length, svg: document.querySelectorAll("[data-shop] svg").length, rows: document.querySelectorAll("[data-shop-line]").length }));
+    ok(n.labels === 6 && n.svg === 1 && n.rows >= 2, "throws at " + what + ": the picture and the lines still draw", n);
+    ok(!errors.some((e) => /boom/.test(e)), "throws at " + what + ": the throw is caught, not a page error (the boot goes on)", errors);
+    await page.click('.dock [data-tab="learn"]');
+    await page.waitForSelector('[data-view="learn"]', { timeout: 5000 }).catch(() => {});
+    ok(/#\/learn/.test(page.url()) && await page.locator('[data-view="learn"]').count() === 1, "throws at " + what + ": the screen still answers, a tab opens Learn", page.url());
+    if (what === "the forecast") {
+      await page.click(".dock [data-home]");
+      await page.waitForSelector('[data-view="shop"] [data-shop-line="today"]');
+      await picked(page);
+      ok(await picked(page), "and back home the forecast loads (the next open is not broken)", await todayText(page));
+    }
+    await ctx.close();
+  }
+
+  // The first open at the narrow sizes: the forecast landing changes what
+  // Today says, never the card's height, so the picture is neither repainted
+  // nor moved and the key that was on a plate (or the trip chip) stays on it
+  for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 375, height: 667 }, { width: 390, height: 844 }]) {
+    const ctx = await browser.newContext({ viewport: vp, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await fake(ctx, { days: DAYS, now: NOW });
+    await tripGoing(ctx);
+    let release; const gate = new Promise((r) => { release = r; });
+    await ctx.route(/api\.open-meteo\.com/, async (route) => { await gate; await route.fallback(); });
+    await ctx.addInitScript(() => {
+      window.__paints = 0;
+      const R = (window.RIG = window.RIG || {}); let s;
+      Object.defineProperty(R, "shop", { configurable: true, get() { return s; }, set(v) { if (v && v.paint) { const p = v.paint; v.paint = function () { window.__paints++; return p.apply(this, arguments); }; } s = v; } });
+    });
+    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-going]');
+    await page.waitForTimeout(300);
+    const snap = () => page.evaluate(() => { const c = document.querySelector("[data-shop-lines]").getBoundingClientRect(), s = document.querySelector("[data-shop]"), a = document.activeElement;
+      return { paints: window.__paints, card: +c.height.toFixed(1), shop: s.clientWidth + "x" + s.clientHeight, top: +c.top.toFixed(1), focus: a.getAttribute("data-spot-label") || (a.hasAttribute("data-shop-going") ? "going" : a.tagName), today: (document.querySelector('[data-shop-line="today"] [data-line-head]') || {}).textContent }; });
+    const tag = vp.width + "x" + vp.height;
+    for (const target of ["going", "calendar"]) {
+      await page.focus(target === "going" ? "[data-shop-going]" : '[data-view="shop"] [data-spot-label="calendar"]');
+      const a = await snap();
+      if (target === "going") { ok(/Checking/.test((await todayText(page))), tag + ": the forecast is still out, Today says it is checking", a); }
+      else { release(); await picked(page); await page.waitForTimeout(350); }
+      if (target === "going") { release(); await picked(page); await page.waitForTimeout(350); }
+      const b = await snap();
+      ok(a.card === b.card && a.shop === b.shop && a.top === b.top && a.paints === b.paints, tag + ": the forecast landing leaves the lines card the same height (" + a.card + " px) and the picture unpainted and unmoved (" + a.paints + " paints, box " + a.shop + ", then " + b.paints + ", " + b.shop + ")", [a, b]);
+      ok(b.focus === target && b.today !== "Today", tag + ": and the key stays on the " + (target === "going" ? "trip chip" : "Seasons plate") + " (" + b.focus + ")", b);
+      if (target === "going") { await page.evaluate(() => { location.hash = "#/learn"; location.hash = "#/"; }); await page.waitForSelector('[data-shop-line="today"]'); await page.waitForTimeout(300); }
+    }
+    ok(!errors.length, tag + ": no page errors", errors);
+    await ctx.close();
+  }
+
+  // no page scroll on the first screen at any width from 320 to 430 on a short
+  // screen, with the longest pick, and the card is the same height with
+  // that pick as with the usual one (so nothing moves when it lands)
+  for (const h of [568, 667]) for (const w of [320, 330, 341, 350, 360, 375, 390, 414, 430]) {
+    const { ctx, page, errors } = await open({ viewport: { width: w, height: h } });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
+    await page.waitForTimeout(250);
+    const m = () => page.evaluate(() => ({ vh: innerHeight, sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, vw: innerWidth, card: +document.querySelector("[data-shop-lines]").getBoundingClientRect().height.toFixed(1),
+      rows: [...document.querySelectorAll("[data-shop-line]")].map((e) => { const b = e.getBoundingClientRect(); return { k: e.getAttribute("data-shop-line"), h: +b.height.toFixed(1), bottom: Math.round(b.bottom) }; }) }));
+    const usual = await m();
+    await page.evaluate(() => {
+      const head = RIG.trips.plans.map((p) => String(p.name).replace(/ at /, ", ")).sort((a, b) => b.length - a.length)[0], L = RIG.shop.line;
+      RIG.shop.line = function (k) {
+        if (k === "today") return { head, line: "Tomorrow evening: Go, best 5:00 to 6:30 PM", href: "#/trips", when: "This week", day: "2026-11-28" };
+        if (k === "ready") return { head: "Get ready", line: "Next up: steelhead, Dec 1. You have the gear.", href: "#/trips" };
+        return L.apply(this, arguments);
+      };
+      location.hash = "#/learn"; location.hash = "#/";
+    });
+    await page.waitForFunction(() => { const e = document.querySelector('[data-shop-line="ready"] [data-line-text]'); return e && /Next up/.test(e.textContent); });
+    await page.waitForTimeout(250);
+    const long = await m(), tag = w + "x" + h;
+    ok(long.sh <= long.vh && long.rows.length === 3 && long.rows.every((r) => r.bottom <= long.vh) && long.sw <= long.vw, tag + ": the longest pick leaves the shop and its three lines one screen, no page scroll (page " + long.sh + " in " + long.vh + ")", long);
+    ok(usual.card === long.card, tag + ": the card is " + usual.card + " px with the usual pick and with the longest, so the picture never has to move for it", [usual.card, long.card]);
+    ok(long.rows.every((r) => r.h >= 44), tag + ": every row is at least 44 px (" + long.rows.map((r) => r.k + " " + r.h).join(", ") + ")", long.rows);
+    ok(!errors.length, tag + ": no page errors", errors);
+    await ctx.close();
+  }
+
+  // the keyboard follows the picture: with a trip going its chip, at the top of
+  // the picture, is tabbed before the plates, which run top to bottom, left to right
+  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    const ctx = await browser.newContext({ viewport: vp, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
+    await fake(ctx, { days: DAYS, now: NOW });
+    await tripGoing(ctx);
+    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-going]');
+    await page.focus(".dock [data-skymode]");
+    const seq = [];
+    for (let i = 0; i < 7; i++) {
+      await page.keyboard.press("Tab");
+      seq.push(await page.evaluate(() => { const a = document.activeElement, b = a.getBoundingClientRect(); return a.hasAttribute("data-shop-going") ? { id: "going", y: b.top + b.height / 2, x: b.left + b.width / 2 } : a.getAttribute("data-spot-label") ? { id: a.getAttribute("data-spot-label"), y: b.top + b.height / 2, x: b.left + b.width / 2, h: b.height } : { id: a.tagName + (a.getAttribute("data-shop-line") || "") }; }));
+    }
+    const tag = vp.width + "x" + vp.height, labels = seq.filter((s) => s.id !== "going" && s.y != null);
+    const read = labels.slice().sort((a, b) => (Math.abs(a.y - b.y) < a.h ? a.x - b.x : a.y - b.y)).map((l) => l.id);
+    ok(seq[0].id === "going", tag + ": the first thing the Tab key lands on in the picture is the trip chip at its top (" + seq.map((s) => s.id).join(", ") + ")", seq);
+    ok(labels.length === 6 && labels.map((l) => l.id).join() === read.join() && seq[0].y < Math.min(...labels.map((l) => l.y)), tag + ": then the six plates in the picture's reading order", { got: labels.map((l) => l.id), read });
+    await ctx.close();
+  }
+
+  // the dock holds home, four tab words and the sky coin with room round each
+  // word, at the narrowest phone widths, on the shop and on Hot Trips
+  for (const w of [320, 340, 360]) for (const hash of ["#/", "#/trips"]) {
+    const { ctx, page, errors } = await open({ viewport: { width: w, height: 568 } });
+    await page.goto(base + hash, { waitUntil: "load" });
+    await page.waitForSelector(".dock [data-home]");
+    await page.waitForTimeout(250);
+    const d = await page.evaluate(() => [...document.querySelectorAll(".dock [data-home], .dock [data-tab], .dock [data-skymode]")].map((e) => {
+      const b = e.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect(), isTab = e.hasAttribute("data-tab");
+      return { t: e.textContent.trim() || (e.hasAttribute("data-home") ? "home" : "sky"), x: b.left, r: b.right, w: b.width, h: b.height, room: isTab ? b.width - t.width : 99, cut: e.scrollWidth > e.clientWidth + 1, vw: innerWidth };
+    }));
+    const tag = w + "x568 " + hash;
+    ok(d.length === 6 && d.every((x) => !x.cut && x.w >= 44 && x.h >= 44), tag + ": home, four tabs and the sky each at least 44 by 44, none cut", d);
+    ok(d.filter((x) => x.room !== 99).every((x) => x.room >= 6), tag + ": every tab word has 3 px of room each side in its tab (" + d.filter((x) => x.room !== 99).map((x) => x.t + " " + x.room.toFixed(1)).join(", ") + ")", d);
+    ok(d.every((x, i) => i === 0 || x.x >= d[i - 1].r + 1) && d[d.length - 1].r <= d[0].vw - 8, tag + ": nothing touches its neighbour and nothing is within 8 px of the right edge", d.map((x) => x.t + " " + Math.round(x.x) + "-" + Math.round(x.r)));
+    ok(!errors.length, tag + ": no page errors", errors);
+    await ctx.close();
+  }
+
+  // Today's eyebrow over a pick for today. On Thursday 12/3 at 9 AM the week's
+  // best is tonight, so it says Today; on 11/27 (above) it is another day and
+  // says This week.
+  {
+    const DEC3 = new Date("2026-12-03T09:00:00-08:00"), D3 = ["2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09"];
+    const { ctx, page, errors } = await open({ now: DEC3, days: D3 });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    const r = await page.evaluate(() => { const e = document.querySelector('[data-shop-line="today"]'), c = RIG.trips.cached(), n = new Date(),
+      L = RIG.shop.lines({ today: "2026-12-03", nowHour: n.getHours() + n.getMinutes() / 60, wx: c.wx, tides: c.tides, flow: c.flow, waters: c.waters, saved: c, seen: [] }).today;
+      return { when: e.querySelector("[data-line-when]").textContent.trim(), head: (e.querySelector("[data-line-head]") || {}).textContent, day: L.day, whenWant: L.when }; });
+    ok(r.day === "2026-12-03" && r.whenWant === "Today" && r.when === "Today", "a pick for today: Today's eyebrow reads Today (" + r.head + ", " + r.day + ")", r);
+    // the same screen once the pick is another day: This week
+    await page.evaluate(() => { const L = RIG.shop.line; RIG.shop.line = function (k) { const v = L.apply(this, arguments); return k === "today" && v && v.day ? Object.assign({}, v, { when: "This week", day: "2026-12-05" }) : v; }; location.hash = "#/learn"; location.hash = "#/"; });
+    await page.waitForSelector('[data-shop-line="today"] [data-line-when]');
+    ok(await page.evaluate(() => document.querySelector('[data-shop-line="today"] [data-line-when]').textContent.trim()) === "This week", "and over a pick for another day it reads This week");
+    ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+
+  // the library loads as the shop opens: Learn reads a real pick from it with
+  // no visit to Learn first (Learn says "Knots and casts" until it is there)
+  {
+    const { ctx, page, errors } = await open();
+    // (no idle-time loading in this phone: only opening the shop can bring the library)
+    await ctx.addInitScript(() => { window.requestIdleCallback = function () { return 0; }; window.setTimeout = ((st) => function (f, ms) { return st.call(window, f, ms >= 1400 && ms <= 1600 ? 1e9 : ms); })(window.setTimeout); });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-shop-line="learn"]');
+    await page.waitForFunction(() => window.RIG && RIG.library && RIG.guides, null, { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const l = await page.evaluate(() => ({ lib: !!(RIG.library && RIG.guides), line: (document.querySelector('[data-shop-line="learn"] [data-line-text]') || {}).textContent, names: RIG.library ? RIG.shop.learnFirst().map((x) => x.name) : [] }));
+    ok(l.lib && l.names.indexOf(l.line) !== -1, "opening the shop loads the library: Learn names a real knot or cast (" + l.line + ") with no visit to Learn first", l);
+    ok(!errors.length, "no page errors", errors);
+    await ctx.close();
+  }
+
+  // The contrast guard sizes a painted word by its own rendered size: a 40 unit
+  // word under a 0.3 scale is a 12 px word and needs 4.5 to 1, not the 3 to 1 of
+  // large type. (A pale grey word at about 3.6 to 1 passes only as large type.)
+  {
+    const { ctx, page } = await open();
+    await page.goto(base + "#/learn", { waitUntil: "load" });
+    await page.waitForSelector("#app");
+    await page.evaluate(() => {
+      document.getElementById("app").innerHTML = '<div style="background:#fff;padding:20px"><svg width="300" height="120" viewBox="0 0 300 120"><g transform="scale(.3)"><text x="10" y="80" font-size="40" fill="#8a8a8a">TINY WORD</text></g><text x="10" y="110" font-size="30" fill="#8a8a8a">BIG</text></svg></div>';
+    });
+    const u = await unreadable(page, "", { svg: true });
+    ok(u.bad.some((b) => /TINY WORD/.test(b)) && !u.bad.some((b) => /BIG/.test(b)), "the contrast guard measures a painted word at its own size: a scaled-down word is judged as small type, a big one as large", u);
     await ctx.close();
   }
 } catch (e) {

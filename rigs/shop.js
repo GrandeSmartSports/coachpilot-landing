@@ -539,7 +539,7 @@
     var top = (o.top > 0 ? o.top : 70) * u;
     var skyB = top + (52 + clamp((H / u - 560) * 0.1, 0, 14)) * u;
     var OT = skyB + 9 * u, OB = H - 50 * u, span = OB - OT, JL = 12 * u, BR = 298, EYE = 156;
-    var g = { K: clamp(span / 250, 1.45, 2.3) };
+    var g = { K: clamp(span / 232, 1.45, 2.3) };
     g.sc = span / g.K / 280;
     g.vy = OT + g.K * (280 - EYE) * g.sc;
     g.bb = g.vy + EYE * g.sc;
@@ -596,7 +596,7 @@
     var sp = {}, lab = {}, own = {}, parts = [];
     SPOTS.forEach(function (x) { sp[x.id] = x; });
     // the door rolled up: its leading edge just in at the top, its sections back to dE
-    var dDF = 0.985, dE = 0.66, yD = -278, Xd0 = g.xAt(JL, 1) - 6, Xd1 = WD - 22;
+    var dDF = 0.985, dE = 0.63, yD = -278, Xd0 = g.xAt(JL, 1) - 6, Xd1 = WD - 22;
     var kw = kayak(wX0, wX1, yW, dW, false), kg = kayak(gX0, gX1, yG, dG, true);
 
     // ---- defs: the sky, the lights, the light by day, the board's specks ----
@@ -854,7 +854,7 @@
     if (kds.length) { var tk = kds[kds.length - 1], tu = 0.46, tp = pt(tk.k[0] + (tk.k[1] - tk.k[0]) * tu, tk.sy + 4, dK); plate("kayaks", tp[0], tp[1] + 4 * u, 0, "hi"); }
     plate("calendar", JL + calX * sc, g.bb + plT * sc, 0, "lo");
     plate("board", JL + bdX * sc, g.bb + plT * sc, 0, "lo");
-    plate("pegboard", peg.nail[0], peg.nail[1] + 6 * u, 6 * u, "lo");
+    plate("pegboard", peg.nail[0], peg.nail[1] + 5 * u, 5 * u, "lo");
     var ft = pt((rx0 + rx1) / 2, -hF, 0.06);
     plate("rods", ft[0], ft[1] + 4 * u, 4 * u, "lo");
     // (tied at the lid's edge, it hangs on the front below the latch's foot)
@@ -1003,7 +1003,9 @@
     }).join("");
     var going = o.going > 0 ? '<a class="chip shop-going" href="#/trips" data-shop-going style="top:' + Math.round(((top + skyB) / 2 / H) * 10000) / 100 + '%"><i></i><span>' +
       o.going + (o.going === 1 ? " card" : " cards") + " in this trip</span></a>" : "";
-    el.innerHTML = svg + tags + going;
+    // The trip chip rides the sky at the top of the picture, so it comes
+    // first for a keyboard: the order of the tab key is the order of the eye.
+    el.innerHTML = svg + going + tags;
     el.setAttribute("data-painted", pw + "x" + ph);
     return { hooks: peg.hooks };
   }
