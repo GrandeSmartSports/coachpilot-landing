@@ -785,6 +785,24 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
     loneBad.push(...r.bad, ...r.small, ...(plateFaults(f0, k, vw, top, box.bottom).length ? [] : r.plates));
   }
   ok(!lone.length && !loneBad.length, "a Get ready line lights the rods and tags them at every upright phone size and under a welcome note, by the same rules (" + lone.length + " sizes without both, " + loneBad.length + " faults)", lone.slice(0, 8).concat(loneBad.slice(0, 8)));
+  // and at every other shape a page takes: upright under 500 tall (the card below the picture, the page
+  // scrolling) and taller than 760, phone landscape and short wide windows (the picture in its 430 column),
+  // tablets and desktops. Nowhere does the light wait for a tag that cannot stand, nor show without one
+  // (the first build lit 56 of these fits, under 500 tall, with no tag; round 1 had both wait on the
+  // 261 short phones the sweep above counts)
+  const shapes = [];
+  for (let vw = 320; vw <= 430; vw += 5) { for (let vh = 400; vh < 500; vh += 8) shapes.push([vw, vh]); for (let vh = 764; vh <= 1000; vh += 12) shapes.push([vw, vh]); }
+  for (let vw = 480; vw <= 1000; vw += 16) for (let vh = 280; vh < 500; vh += 12) if (vw > vh) shapes.push([vw, vh]);
+  shapes.push([500, 800], [600, 960], [768, 1024], [820, 1180], [1024, 1366], [1280, 800], [1366, 1024], [1440, 900], [1920, 1080]);
+  const lone2 = [], bad2 = [];
+  for (const [vw, vh] of shapes) for (const top of [70, 100]) {
+    const under = vh < 500, hgt = vh - 28, box = { w: Math.min(vw, 430), h: hgt, top, bottom: under ? hgt : hgt - 190, wide: vw > 430 };
+    const f = S.fit(Object.assign({}, box, TAGS)), k = vw + "x" + vh + (top > 70 ? " top " + top : "") + " s" + f.s.toFixed(4);
+    if (!f.ready || !f.glow || f.glowId !== "rods") { lone2.push(k + (f.ready ? " tag, no light" : f.glow ? " light, no tag" : " neither")); continue; }
+    const f0 = S.fit(box), r = tagFaults(f, f0, k, box.w, top, box.bottom);
+    bad2.push(...r.bad, ...r.small, ...(plateFaults(f0, k, box.w, top, box.bottom).length ? [] : r.plates));
+  }
+  ok(shapes.length > 1000 && !lone2.length && !bad2.length, "and at every other page shape (" + shapes.length * 2 + " fits: upright under 500 and over 760 tall, landscape, tablets): the rods lit and tagged, by the same rules (" + lone2.length + " without both, " + bad2.length + " faults)", lone2.slice(0, 8).concat(bad2.slice(0, 8)));
   const e5 = { clientWidth: 390, clientHeight: 816, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
   S.paint(e5, Object.assign({ top: 70, bottom: 626 }, TAGS));
   const m5 = e5.innerHTML, rt = (/<a [^>]*data-shop-ready[^>]*>[\s\S]*?<\/a>/.exec(m5) || [""])[0];
