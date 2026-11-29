@@ -1958,10 +1958,12 @@ try {
   for (const [vw, vh] of [[320, 568], [360, 640], [390, 844], [430, 932]]) {
     // a trip of two cards going puts the chip in the sky band; a 60 letter crew name is the longest the box takes
     const LONG = "Bonney Lake Cougars Fishing Crew And Friends Of The Dock";
-    for (const [crewName, going] of [["ZZTEST crew", false], ["", false], [LONG, false], ["ZZTEST crew", true], [LONG, true]]) {
+    // pinned: the crew has a trip, so the corkboard repaints the picture (and a fresh chip) while the note is up;
+    // signIn: in by the texted code ("You are signed in."), not a link
+    for (const [crewName, going, pinned, signIn] of [["ZZTEST crew", false], ["", false], [LONG, false], ["ZZTEST crew", true], [LONG, true], ["ZZTEST crew", true, true], ["", true, true, true]]) {
       const { ctx, page, errors } = await open({ viewport: { width: vw, height: vh } });
       if (going) await tripGoing(ctx);
-      const calls = await crewServer(ctx, () => []);
+      const calls = await crewServer(ctx, () => pinned ? [{ id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] }] : []);
       await ctx.route(/functions\/v1\/castai-crew/, (r) => {
         const b = JSON.parse(r.request().postData() || "{}");
         if (b.action !== "join") return r.fallback();
@@ -1969,11 +1971,22 @@ try {
           body: JSON.stringify(Object.assign({ ok: true, name: "Russell Grande", crew: crewName || "The crew", by: "Coach", nameOpen: !crewName }, b.peek ? {} : { token_hash: "h1" })) });
       });
       await ctx.route(/\/auth\/v1\/verify/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ access_token: "tok-123", refresh_token: "ref-123", expires_in: 3600, user: { id: "u-coach" } }) }));
-      await page.goto(base + "#/join/Ab3_dEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCd", { waitUntil: "load" });
-      await page.waitForSelector("[data-join-go]");
-      await page.click("[data-join-go]");
+      if (signIn) {
+        await ctx.route(/\/auth\/v1\/otp/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" }));
+        await page.goto(base + "#/crew", { waitUntil: "load" });
+        await page.locator("[data-phone]").fill("(253) 555-0147");
+        await page.click("[data-sendcode]");
+        await page.locator("[data-code]").fill("123456");
+        await page.click("[data-verify]");
+      } else {
+        await page.goto(base + "#/join/Ab3_dEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCd", { waitUntil: "load" });
+        await page.waitForSelector("[data-join-go]");
+        await page.click("[data-join-go]");
+      }
       await page.waitForSelector('[data-view="shop"]');
       await page.waitForSelector("[data-welcome]");
+      // the crew's trip lands while the note is up: the picture is painted again, with a new chip
+      if (pinned) await page.waitForSelector('[data-view="shop"] [data-pin-card]');
       await page.waitForTimeout(500);
       const w = await page.evaluate(() => {
         const R = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
@@ -1987,20 +2000,30 @@ try {
         return { noClip: nb.scrollHeight <= nb.clientHeight + 1 && nb.scrollWidth <= nb.clientWidth + 1, chipOnLabel: !!chipBox && [...document.querySelectorAll("[data-spot-label]")].some((l) => hit(chipBox, R(l))), chipHit: !!(atChip && atChip.closest("[data-shop-going]")), chipInView: !!chipBox && chipBox.y >= 0 && chipBox.b <= innerHeight,
           text: t.textContent.replace(/\s+/g, " ").trim(), hash: location.hash, box: tb, bandB: band ? R(band).b : null, h: tb.b - tb.y, chip: !!chip, chipShown, chipBox,
           chipCovered: !!chip && chipShown && hit(tb, chipBox), covers: things.filter((x) => hit(tb, x[1])).map((x) => x[0]), sy: scrollY, sh: document.documentElement.scrollHeight, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth,
-          inView: tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, face: !!t.querySelector(".av") };
+          inView: tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, face: !!t.querySelector(".av"), pin: !!document.querySelector('[data-view="shop"] [data-pin-card]') };
       });
-      const tag = vw + "x" + vh + (crewName === LONG ? " long name" : crewName ? " named" : " unnamed") + (going ? " going" : "") + ": ";
-      ok(w.hash === "#/", tag + "Join lands on the shop, not Hot Trips", w.hash);
-      ok(w.text === "You are in, Russell." + (crewName ? " Welcome to " + crewName + "." : ""), tag + "the note says who is in" + (crewName ? " and the crew's name" : ", and no crew name is made up") , w.text);
+      const tag = vw + "x" + vh + (signIn ? " signed in" : crewName === LONG ? " long name" : crewName ? " named" : " unnamed") + (going ? " going" : "") + (pinned ? " crew trip pinned" : "") + ": ";
+      ok(w.hash === "#/", tag + (signIn ? "the code" : "Join") + " lands on the shop, not Hot Trips", w.hash);
+      ok(w.text === (signIn ? "You are signed in." : "You are in, Russell." + (crewName ? " Welcome to " + crewName + "." : "")), tag + "the note says who is in" + (signIn ? "" : crewName ? " and the crew's name" : ", and no crew name is made up") , w.text);
+      ok(!pinned || (calls.state > 0 && w.pin), tag + "the crew's trip is on the corkboard (the picture was painted again under the note)", { state: calls.state, pin: w.pin });
       ok(!/crew's week/.test(w.text), tag + "never the crew's week on the shop");
       ok(w.covers.length === 0 && w.inView, tag + "the note covers no plate, tap spot, trip chip, dock or line", w);
       ok(w.bandB && w.box.b <= w.bandB + 0.5 && w.box.y >= 0, tag + "the note sits inside the sky band (bottom " + Math.round(w.box.b) + " of " + Math.round(w.bandB) + "), one line (" + Math.round(w.h) + "px)", w);
       ok(!going || (w.chip && w.chipShown && w.chipHit && w.chipInView && !w.chipOnLabel && !w.chipCovered), tag + "a trip going: the chip stays visible, in view, and a tap at its centre lands on it (the note does not cover it)", w);
       ok(crewName === LONG || w.noClip, tag + "the crew's name is shown whole, not cut by an ellipsis", w);
       ok(w.sh <= w.vh && w.sw <= w.vw, tag + "the first screen still does not scroll", w);
-      if (vw === 390 && !crewName) {
+      if (vw === 390 && !crewName && !pinned) {
         await page.click("[data-welcome]");
         ok(await page.locator("[data-welcome]").count() === 0, "a tap puts the note away");
+      }
+      if (pinned) {
+        // the note goes: the chip is back where the picture put it, in the sky band
+        await page.click("[data-welcome]");
+        const back = await page.evaluate(() => {
+          const c = document.querySelector("[data-shop-going]"), b = c && c.getBoundingClientRect(), band = document.querySelector("[data-rain]");
+          return c ? { top0: c.hasAttribute("data-top0"), top: c.style.top, y: b.top, b: b.bottom, bandB: band ? band.getBoundingClientRect().bottom : null } : null;
+        });
+        ok(await page.locator("[data-welcome]").count() === 0 && back && !back.top0 && /%$/.test(back.top) && back.bandB && back.b <= back.bandB + 0.5, tag + "a tap puts the note away and the chip goes back to its place in the sky", back);
       }
       ok(!errors.length, tag + "no page errors", errors);
       await ctx.close();

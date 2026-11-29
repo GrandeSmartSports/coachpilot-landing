@@ -3106,6 +3106,10 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         if (keep) { var back = el.querySelector(keep === "*going" ? "[data-shop-going]" : '[data-spot-label="' + keep + '"]'); if (back) back.focus(); }
         shopPinKey = pinKey(pin);
         el.classList.remove("bare");
+        // a new painting brings a new trip chip at its painted place: a welcome
+        // note that is up places itself, and the chip, again (its own guard:
+        // a slip there never takes the painting away)
+        if (welcomeEl) { try { welcomePlace(); } catch (x) { shopWarn("the welcome", x); } }
         return;
       } catch (e) { shopWarn("the painting", e); }
     }
