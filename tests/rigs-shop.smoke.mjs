@@ -170,7 +170,7 @@ const longest = (page) => page.evaluate(() => {
 const timeShown = (page) => page.evaluate(() => {
   const rd = document.querySelector('[data-shop-line="today"] [data-line-text]');
   if (!rd) return { read: null, cut: ["no read"] };
-  const text = rd.textContent, m = /\d{1,2}(?::\d\d)? to \d{1,2}(?::\d\d)? [AP]M/.exec(text);
+  const text = rd.textContent, m = /\d{1,2}(?::\d\d)?(?: [AP]M)? to \d{1,2}(?::\d\d)? [AP]M|until \d{1,2}(?::\d\d)? [AP]M/.exec(text);
   if (!m) return { read: text, cut: ["no time window"] };
   const w = document.createTreeWalker(rd, NodeFilter.SHOW_TEXT);
   let n, pos = 0, start = null, end = null;
@@ -187,6 +187,61 @@ const timeShown = (page) => page.evaluate(() => {
   }
   return { read: text, time: m[0], cut, lines: Math.round(rd.getBoundingClientRect().height / (parseFloat(getComputedStyle(rd).lineHeight) || 19)) };
 });
+// (fix round 3) Today's read as it shows: the words drawn (a word that has
+// stepped down is not drawn; the day's short name is), which of its boxes
+// are cut short, and its step. A box is cut short when its words reach past
+// it by any amount (a box a sliver short draws its dot dot dot), when it
+// reaches past the read, or when the read has a line past its clamp.
+const readNow = (page) => page.evaluate(() => {
+  const rd = document.querySelector('[data-shop-line="today"] [data-line-text]');
+  if (!rd) return { shown: "", cut: ["no read"] };
+  let shown = "";
+  const walk = (n) => {
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) shown += c.data;
+      else if (c.nodeType === 1 && getComputedStyle(c).display !== "none") {
+        const b = getComputedStyle(c, "::before").content;
+        if (b && b !== "none" && b !== "normal") shown += b.replace(/^["']|["']$/g, "");
+        walk(c);
+      }
+    }
+  };
+  walk(rd);
+  const row = rd.getBoundingClientRect(), cut = [];
+  if (rd.scrollHeight > rd.clientHeight + 1) cut.push("the read, a line past its clamp");
+  for (const e of [rd, ...rd.querySelectorAll("*")]) {
+    const b = e.getBoundingClientRect();
+    if (!b.width) continue;
+    const r = document.createRange(); r.selectNodeContents(e);
+    if (!r.getClientRects().length) continue;
+    const t = r.getBoundingClientRect();
+    if (t.right > b.right + 0.005 || t.left < b.left - 0.005 || b.right > row.right + 0.005) cut.push((e.className || e.tagName) + " words " + t.left.toFixed(2) + " to " + t.right.toFixed(2) + " in " + b.left.toFixed(2) + " to " + b.right.toFixed(2));
+  }
+  return { line: rd.textContent, shown: shown.replace(/\s+/g, " ").trim(), cut, step: rd.getAttribute("data-read-step") };
+});
+// Today's line as given (the rest as they are), drawn again.
+const readAs = async (page, v) => {
+  await page.evaluate((v) => {
+    if (!window.__shopLine) window.__shopLine = RIG.shop.line;
+    const L = window.__shopLine;
+    RIG.shop.line = function (k) { return k === "today" ? Object.assign({ href: "#/trips" }, v) : L.apply(this, arguments); };
+    location.hash = "#/learn"; location.hash = "#/";
+  }, v);
+  await page.waitForFunction((t) => { const e = document.querySelector('[data-shop-line="today"] [data-line-text]'); return e && e.textContent === t; }, v.line);
+  await page.waitForTimeout(150);
+};
+// A river pick with no gauge reading for its day: read.js says "No river
+// reading yet, " then its hours (read.js, a river trip with flow unknown).
+// Today's own and another day's, the hours across noon too, and a Go across
+// noon tomorrow. day: the day's words must show (null: none to show, or
+// shown whole where its short name fits).
+const NOREAD = [
+  { name: "today, no river reading", v: { head: "Steelhead, Tokul Creek", line: "No river reading yet, best 5:00 to 6:30 PM", lead: "", when: "Today", day: "2026-11-27" }, say: /^No (river )?reading/, day: null },
+  { name: "today, no river reading, across noon", v: { head: "Steelhead, Tokul Creek", line: "No river reading yet, 10:30 AM to 12:30 PM", lead: "", when: "Today", day: "2026-11-27" }, say: /^No (river )?reading/, day: null },
+  { name: "Wednesday, no river reading", v: { head: "Steelhead, Tokul Creek", line: "Wednesday evening, No river reading yet, best 5:00 to 6:30 PM", lead: "Wednesday evening, ", when: "This week", day: "2026-12-02" }, say: /No (river )?reading/, day: /^Wed/ },
+  { name: "tomorrow, Go across noon", v: { head: "Squid, Redondo", line: "Tomorrow morning, Go, best 10:30 AM to 12:30 PM", lead: "Tomorrow morning, ", when: "This week", day: "2026-11-28" }, say: /\bGo\b/, day: /^(Tomorrow|Sat)\b/ },
+  { name: "Wednesday, no river reading, across noon", v: { head: "Steelhead, Tokul Creek", line: "Wednesday afternoon, No river reading yet, best 10:30 AM to 12:30 PM", lead: "Wednesday afternoon, ", when: "This week", day: "2026-12-02" }, say: /No (river )?reading/, day: null }
+];
 // A trip in progress on this phone: two cards in it (rig.trip.v1).
 const tripGoing = (ctx) => ctx.addInitScript(() => { try { localStorage.setItem("rig.trip.v1", JSON.stringify({ cards: ["squid-gear", "squid-regs"] })); } catch (e) { /* none */ } });
 // The crew server, stubbed, behind the real crew.js: state answers with the
@@ -1286,6 +1341,9 @@ try {
     await page.waitForTimeout(250);
     const real = await timeShown(page);
     ok(/^Thursday evening, Go, best/.test(real.read || "") && !real.cut.length && real.lines === 1, vp.width + "x" + vp.height + ": the real day's read keeps its time window whole on one line (" + real.read + ": " + real.time + ")", real);
+    // (fix round 3) and its day shows too, whole (a day word steps down, never cut)
+    const realNow = await readNow(page);
+    ok(/^Thu/.test(realNow.shown) && !realNow.cut.length && realNow.shown.indexOf(real.time) !== -1, vp.width + "x" + vp.height + ": the real day's read shows its day and its time, no word cut (" + realNow.shown + ")", realNow);
     const head = await longest(page);
     await page.waitForFunction((h) => { const e = document.querySelector('[data-shop-line="today"] [data-line-head]'); return e && e.textContent === h; }, head);
     await page.waitForTimeout(250);
@@ -1301,7 +1359,50 @@ try {
     ok(b.spots.length === 6 && !thin.length, tag + ": with the longest pick every tap area is still at least 44 by 44 (card " + b.lines.h.toFixed(1) + " tall)", thin);
     const long = await timeShown(page);
     ok(!long.cut.length && long.lines === 1, tag + ": and the longest pick's read keeps its time window whole on one line (" + long.read + ")", long);
+    // (fix round 3) a river pick with no gauge reading (read.js: "No river
+    // reading yet, " and its hours), today's own and another day's, and the
+    // hours across noon: the time window whole on one line, no word cut to a
+    // dot dot dot (a word that steps down goes whole), the call's words
+    // there, the day where its short name fits, and on the same card every
+    // tap keeps its 44 px (Get ready still in its long form)
+    for (const c of NOREAD) {
+      await readAs(page, c.v);
+      const t = await timeShown(page), s = await readNow(page), bb = await boxes(page);
+      const thin3 = bb.spots.filter((x) => x.box.w < 44 - 0.01 || x.box.h < 44 - 0.01).map((x) => x.id + " " + x.box.w.toFixed(1) + "x" + x.box.h.toFixed(1));
+      ok(!t.cut.length && t.lines === 1 && !s.cut.length && s.shown.indexOf(t.time) !== -1 && c.say.test(s.shown) && (!c.day || c.day.test(s.shown)),
+        tag + ", " + c.name + ": the time window whole on one line, no word cut" + (c.day ? ", the day shown" : "") + " (" + s.shown + ")", { t, s });
+      ok(bb.spots.length === 6 && !thin3.length && Math.abs(bb.lines.h - b.lines.h) < 0.6, tag + ", " + c.name + ": the card as tall (" + bb.lines.h.toFixed(1) + ") and every tap still at least 44 by 44", { thin3, h: bb.lines.h, was: b.lines.h });
+    }
+    // and a change of width and back (a phone turned; the app fits its other
+    // lines again then) leaves the read's own words and its step as they were
+    {
+      const c = NOREAD[NOREAD.length - 1], before = await readNow(page);
+      await page.setViewportSize({ width: vp.width + 24, height: vp.height });
+      await page.waitForTimeout(200);
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(250);
+      const after = await readNow(page), t = await timeShown(page);
+      ok(after.line === c.v.line && after.shown === before.shown && after.step === before.step && !after.cut.length && !t.cut.length, tag + ": a change of width and back leaves the read as it was (" + after.shown + ")", { before, after, t });
+    }
     ok(!errors.length, tag + ": no page errors with the longest pick", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 3) where the read has room, it is said in full ----
+  // On a tall phone Today's read may take two lines: the longest one there
+  // is said word for word, no step taken; on a narrow one taller than the
+  // short screens its time window is whole within its two lines.
+  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 700 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
+    await page.waitForTimeout(250);
+    const tag = vp.width + "x" + vp.height, worst = NOREAD[NOREAD.length - 1];
+    await readAs(page, worst.v);
+    const t = await timeShown(page), s = await readNow(page);
+    if (vp.width === 390) ok(s.shown === worst.v.line && !s.step && !s.cut.length && !t.cut.length && t.lines <= 2, tag + ": with room the read is said in full, no word stepped down (" + s.shown + ")", { t, s });
+    else ok(!t.cut.length && t.lines <= 2 && !s.cut.length && s.shown.indexOf(t.time) !== -1, tag + ": in its two lines the read keeps its time window whole, no word cut (" + s.shown + ")", { t, s });
+    ok(!errors.length, tag + ": no page errors", errors);
     await ctx.close();
   }
 

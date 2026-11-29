@@ -60,6 +60,43 @@
     try { return M ? M.hours(M.get(M.kindOf(t.planId))) : null; } catch (e) { return null; }
   }
 
+  // Today's read in pieces, for a row with no room for all of it: which
+  // words step down at which step (drop), so the time window never has to.
+  // 1 the part of the day (the time says it), 2 "No river reading yet" to
+  // "No reading", 3 the day's short name (abbr: Wed; tomorrow's is its
+  // weekday's), 4 "best", 5 the day words, whole. The pieces are the line
+  // word for word (abbr is not a word of it). null: nothing to step (no day
+  // words and no time at the end).
+  var WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var HOURS = /(best )?((?:until )?\d{1,2}(?::\d\d)?(?: [AP]M)?(?: to \d{1,2}(?::\d\d)?)? [AP]M)$/;
+  function readParts(line, lead, iso) {
+    line = String(line || "");
+    lead = lead && line.indexOf(lead) === 0 ? String(lead) : "";
+    var call = line.slice(lead.length), m = HOURS.exec(call), say = m ? call.slice(0, m.index) : call;
+    if (!lead && !m) return null;
+    var out = { lead: [], say: [], time: [] };
+    if (lead) {
+      var d = /^(Tomorrow|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)( (?:morning|afternoon|evening))?([,:] )$/.exec(lead);
+      var day = d && d[1] === "Tomorrow" ? dayOf(iso) : null;
+      var abbr = !d ? "" : d[1] !== "Tomorrow" ? d[1].slice(0, 3) : day ? WEEK[plus(day, 0).dow].slice(0, 3) : "";
+      if (!d) out.lead.push({ t: lead });
+      else {
+        out.lead.push(abbr ? { t: d[1], drop: 3 } : { t: d[1] });
+        if (abbr) out.lead.push({ abbr: abbr });
+        if (d[2]) out.lead.push({ t: d[2], drop: 1 });
+        out.lead.push({ t: d[3] });
+      }
+    }
+    var no = /^No river reading yet/.exec(say), rest = no ? say.slice(no[0].length) : say;
+    if (no) out.say.push({ t: "No " }, { t: "river ", drop: 2 }, { t: "reading" }, { t: " yet", drop: 2 });
+    if (rest) out.say.push({ t: rest });
+    if (m) {
+      if (m[1]) out.time.push({ t: m[1], drop: 4 });
+      out.time.push({ t: m[2] });
+    }
+    return out;
+  }
+
   // when: the row's eyebrow. "Today" only over a pick for today; a pick for
   // another day is the week's best, and no pick at all is not today's either,
   // so "This week". day: the pick's day. loading: the forecast is not here
@@ -512,4 +549,6 @@
   // the picture's own: a refit with no repaint, its fit, which picture each
   // sky shows, where its things are, the plates' keyboard order
   RIG.shop.place = place; RIG.shop.fit = fit; RIG.shop.pictures = PICS; RIG.shop.room = ROOM; RIG.shop.order = ORDER;
+  // Today's read in pieces, for a row with no room for all of it
+  RIG.shop.readParts = readParts;
 })(typeof window !== "undefined" ? window : globalThis);

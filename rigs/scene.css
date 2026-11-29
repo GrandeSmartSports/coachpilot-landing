@@ -720,15 +720,25 @@
   .shop-lines{--slpad:9px;--hfs:26px;--sfs:14px}
   .sl-one .tx>b{font-size:14.5px}
 }
+/* Today's read in pieces: on a row with no room for all of it its words
+   step down (data-read-step, set by shopReadFit, lists the steps taken;
+   data-read-drop, the step a word goes at; data-read-abbr, the day's short
+   name, from step 3), and the time window never does. */
+.sl-split[data-read-step~="1"] [data-read-drop="1"],.sl-split[data-read-step~="2"] [data-read-drop="2"],.sl-split[data-read-step~="3"] [data-read-drop="3"],
+.sl-split[data-read-step~="4"] [data-read-drop="4"],.sl-split[data-read-step~="5"] [data-read-drop="5"],.sl-split [data-read-abbr]{display:none}
+.sl-split[data-read-step~="3"] [data-read-abbr]{display:inline}
+.sl-split [data-read-abbr]::before{content:attr(data-read-abbr)}
 /* On a short phone (under 620 px tall) Today's head and its read take one
-   line each, a dot dot dot past it: the card is then as tall for any pick,
-   and the picture over it keeps every tap a thumb's 44 px. The read keeps
-   its time whole: another day's words give way first. */
+   line each, a dot dot dot past the head: the card is then as tall for any
+   pick, and the picture over it keeps every tap a thumb's 44 px. The read's
+   words step down to fit; the time never shrinks. */
 @media (min-height:500px) and (max-height:619px){
   .sl-today .tx>b,.sl-today .tx>span{display:block;white-space:nowrap;text-overflow:ellipsis}
   .sl-today .tx>.sl-split{display:flex}
   .sl-split>.sl-lead{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-right:.3em}
-  .sl-split>.sl-call{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .sl-split>.sl-call{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .sl-split>.sl-time{flex:0 0 auto}
+  .sl-split>.sl-call+.sl-time{margin-left:.3em}
 }
 /* On any screen under 500 px tall (every phone held sideways) the card
    sits below the picture and the page scrolls: the picture keeps the first

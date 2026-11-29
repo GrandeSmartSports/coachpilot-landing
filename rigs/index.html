@@ -3115,10 +3115,12 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       // The eyebrow says Today only over a pick for today (lines().today.when);
       // a pick for another day is the week's best: This week.
       var named = !!v.day, when = '<em class="eyebrow" data-line-when>' + esc(v.when === "Today" ? "Today" : "This week") + "</em>";
-      // Another day's words (lead) and the read in spans of their own, so a
-      // short screen gives the day words way before the time.
-      var lead = named && v.lead && v.line.indexOf(v.lead) === 0 ? v.lead : "";
-      var read = lead ? '<span class="sl-split" data-line-text><span class="sl-lead">' + esc(lead) + '</span><span class="sl-call">' + esc(v.line.slice(lead.length)) + "</span></span>" : "<span data-line-text>" + esc(v.line) + "</span>";
+      // The read in pieces (RIG.shop.readParts): another day's words, the
+      // call and its time, so a row with no room for all of it steps its
+      // words down (shopReadFit) and the time window never.
+      var lead = named && v.lead && v.line.indexOf(v.lead) === 0 ? v.lead : "", parts = null;
+      try { parts = named && RIG.shop && RIG.shop.readParts ? RIG.shop.readParts(v.line, lead, v.day) : null; } catch (e) { shopWarn("the read's words", e); parts = null; }
+      var read = parts ? shopReadHtml(parts) : "<span data-line-text>" + esc(v.line) + "</span>";
       return '<a class="sl sl-today" href="' + href + '" data-shop-line="today"><span class="tx">' + when +
         (named ? "<b data-line-head>" + esc(v.head) + "</b>" + read : "<b data-line-text>" + esc(v.line) + "</b>") +
         "</span>" + IC.chev + "</a>";
@@ -3127,6 +3129,45 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (k === "ready") text = text.replace(/(\d+ things?)$/, '<span class="need">$1</span>');
     return '<a class="sl sl-one sl-' + k + '" href="' + href + '" data-shop-line="' + k + '"><em class="eyebrow" data-line-head>' + esc(v.head || SHOP_HEAD[k]) + "</em>" +
       '<span class="tx"><b data-line-text>' + text + "</b></span>" + IC.chev + "</a>";
+  }
+  // The read's pieces: a word that steps down carries its step
+  // (data-read-drop), the day's short name is drawn from data-read-abbr; the
+  // words are the line's. (Not data-fit: refit() rewrites any [data-fit].)
+  function shopReadHtml(P) {
+    function bits(list) {
+      return list.map(function (p) {
+        return p.abbr ? '<span data-read-abbr="' + esc(p.abbr) + '"></span>' : p.drop ? '<span data-read-drop="' + p.drop + '">' + esc(p.t) + "</span>" : esc(p.t);
+      }).join("");
+    }
+    return '<span class="sl-split" data-line-text>' + (P.lead.length ? '<span class="sl-lead" data-read-drop="5">' + bits(P.lead) + "</span>" : "") +
+      (P.say.length ? '<span class="sl-call">' + bits(P.say) + "</span>" : "") + (P.time.length ? '<span class="sl-time">' + bits(P.time) + "</span>" : "") + "</span>";
+  }
+  // Today's read keeps its time window whole: where its row has no room for
+  // all of it (one line on a short screen, two elsewhere), its words step
+  // down one step at a time until every word that shows is whole.
+  var READ_STEPS = ["", "1", "1 2", "1 2 3", "1 2 3 4", "1 2 3 4 5"];
+  // Whole: no line past the clamp, and no part's words wider than its box by
+  // even a sliver (a box a sliver short already draws its dot dot dot), nor
+  // a box past the row.
+  function shopReadWhole(rd) {
+    if (rd.scrollHeight > rd.clientHeight + 1) return false;
+    var row = rd.getBoundingClientRect(), r = document.createRange();
+    for (var c = rd.firstElementChild; c; c = c.nextElementSibling) {
+      var b = c.getBoundingClientRect();
+      if (!b.width) continue;
+      r.selectNodeContents(c);
+      var t = r.getBoundingClientRect();
+      if (t.right > b.right + 0.01 || t.left < b.left - 0.01 || b.right > row.right + 0.01) return false;
+    }
+    return true;
+  }
+  function shopReadFit() {
+    var rd = app.querySelector('[data-shop-line="today"] .sl-split');
+    if (!rd) return;
+    for (var i = 0; i < READ_STEPS.length; i++) {
+      if (READ_STEPS[i]) rd.setAttribute("data-read-step", READ_STEPS[i]); else rd.removeAttribute("data-read-step");
+      if (shopReadWhole(rd)) return;
+    }
   }
   function shopLinesFill() {
     var host = app.querySelector("[data-shop-lines]");
@@ -3147,6 +3188,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // again, the same nodes moved and nothing drawn again, so a plate with
   // the keyboard keeps it. Painted once, the first time.
   function shopFit() {
+    try { shopReadFit(); } catch (e) { shopWarn("the read's fit", e); }
     var el = app.querySelector("[data-shop]");
     if (!el || el.getAttribute("data-painted") === "bare") return;
     if (!el.getAttribute("data-painted") || !RIG.shop || !RIG.shop.place) { shopPaint(); return; }

@@ -539,5 +539,69 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   }
 }
 
+// ---- Task 3R fix round 3: the read keeps its time, its other words step down ----
+// A short screen holds Today's read on one line. Where all of it does not
+// fit, its words step down, one step at a time, and the time window never:
+// 1 the part of the day (the time says it), 2 "No river reading yet" to "No
+// reading", 3 the day's short name (Wed; tomorrow's own, Sat), 4 "best",
+// 5 the day words themselves. readParts says which words go at which step
+// (drop), and the line is its pieces, word for word.
+{
+  ok(typeof S.readParts === "function", "RIG.shop.readParts exists", Object.keys(S));
+  const parts = (line, lead, day) => (S.readParts ? S.readParts(line, lead, day) : undefined);
+  // the words that show at a step: a piece shows until its own step; the
+  // day's short name from step 3; the day words go whole at step 5
+  const at = (P, n) => {
+    const bit = (p) => (p.abbr ? (n >= 3 ? p.abbr : "") : !p.drop || p.drop > n ? p.t : "");
+    return (n >= 5 ? "" : P.lead.map(bit).join("")) + P.say.map(bit).join("") + P.time.map(bit).join("");
+  };
+  const text = (P) => P.lead.concat(P.say, P.time).map((p) => (p.abbr ? "" : p.t)).join("");
+  const steps = (P) => [0, 1, 2, 3, 4, 5].map((n) => at(P, n));
+  // the real read for a river pick with no gauge reading for its day (read.js)
+  const D = "2026-12-02", wxR = {};
+  for (const s of T.spots) {
+    const hours = [], sun = { [D]: { rise: 7.7, set: 16.3 } };
+    for (let h = 0; h < 24; h++) hours.push({ t: `${D}T${pad(h)}:00`, temp: 45, rain: 0, pop: 0, wind: 3, gust: 6, clouds: 60 });
+    wxR[s.id] = { hours, sun };
+  }
+  const real = T.read({ planId: "steelhead-tokul", iso: D, from: 10.5, to: 12.5, wx: wxR, tides: {}, flow: {}, nowHour: null }).headline;
+  ok(real === "No river reading yet, 10:30 AM to 12:30 PM", "fixture: the read for a river with no reading that day says so, then its time", real);
+  const R = parts(real, "", null);
+  ok(R && text(R) === real && !R.lead.length, "the real read's pieces are its words, word for word (no day words on today's own pick)", R);
+  ok(R && steps(R).join(" | ") === [real, real, "No reading, 10:30 AM to 12:30 PM", "No reading, 10:30 AM to 12:30 PM", "No reading, 10:30 AM to 12:30 PM", "No reading, 10:30 AM to 12:30 PM"].join(" | "),
+    "today's no-reading read steps down to 'No reading', its time whole", R && steps(R));
+  // another day, no reading: every step, the time last to the end
+  const W = "Wednesday evening, No river reading yet, best 5:00 to 6:30 PM";
+  const P = parts(W, "Wednesday evening, ", D);
+  ok(P && text(P) === W, "another day's pieces are its line, word for word", P);
+  ok(P && steps(P).join(" | ") === [W, "Wednesday, No river reading yet, best 5:00 to 6:30 PM", "Wednesday, No reading, best 5:00 to 6:30 PM",
+    "Wed, No reading, best 5:00 to 6:30 PM", "Wed, No reading, 5:00 to 6:30 PM", "No reading, 5:00 to 6:30 PM"].join(" | "),
+    "another day's no-reading read: the part of the day, 'No reading', the day's short name, 'best', then the day, in that order", P && steps(P));
+  // tomorrow's short name is its own weekday (11/28 is a Saturday)
+  const M = "Tomorrow morning, Go, best 10:30 AM to 12:30 PM", Q = parts(M, "Tomorrow morning, ", "2026-11-28");
+  ok(Q && text(Q) === M && steps(Q)[3] === "Sat, Go, best 10:30 AM to 12:30 PM" && steps(Q)[1] === "Tomorrow, Go, best 10:30 AM to 12:30 PM", "tomorrow's day words step down to its weekday's short name (Sat)", Q && steps(Q));
+  // a colon after the day (no clock in the read) keeps its colon
+  const C = parts("Tomorrow evening: Go, best 5:00 to 6:30 PM", "Tomorrow evening: ", "2026-11-28");
+  ok(C && steps(C)[1] === "Tomorrow: Go, best 5:00 to 6:30 PM" && steps(C)[3] === "Sat: Go, best 5:00 to 6:30 PM", "the day's own colon stays with it", C && steps(C));
+  // until: "best until" steps down to "until"; the time is never a drop
+  const U = parts("Go, best until 7:00 PM", "", null);
+  ok(U && steps(U)[4] === "Go, until 7:00 PM" && U.time.filter((p) => !p.drop).map((p) => p.t).join("") === "until 7:00 PM", "'best until 7:00 PM' steps down to 'until 7:00 PM'", U);
+  // the time window is whole at every step, in every shape read.js says it
+  const shapes = ["Go, best 5:00 to 6:30 PM", "Slow, 10:30 AM to 12:30 PM", "Go, until 7:00 PM", "No river reading yet, best 7:48 to 10:00 AM", real];
+  const bad = shapes.filter((l) => { const X = parts(l, "", null); const tm = /\d{1,2}(?::\d\d)?(?: [AP]M)? to \d{1,2}(?::\d\d)? [AP]M|until \d{1,2}(?::\d\d)? [AP]M/.exec(l)[0]; return !X || steps(X).some((s) => s.indexOf(tm) === -1); });
+  ok(!bad.length, "every shape keeps its time window whole at every step", bad);
+  // reads with no time at their end and no day words are left as they are
+  const plain = ["Done for today", "8 to 12: fair, not great", "No, out of season that day", "Checking the water", "No forecast yet"].filter((l) => parts(l, "", null) !== null);
+  ok(S.readParts && !plain.length, "a read with no time at its end and no day words has no pieces (it stays one span)", plain);
+  // day words over a read with no time: the day still steps, the read is kept
+  const N = parts("Wednesday evening: No, out of season that day", "Wednesday evening: ", D);
+  ok(N && !N.time.length && steps(N)[3] === "Wed: No, out of season that day", "day words over a read with no time still step down", N && steps(N));
+  // the real later-day line from lines() parses: its day words and its time
+  const windy = forecast([NIGHT, "2026-11-28", "2026-11-29"]);
+  for (const id of Object.keys(windy)) for (const h of windy[id].hours) if (h.t.startsWith(NIGHT)) { h.wind = 30; h.gust = 40; }
+  const L = S.lines({ ...base, wx: windy, nowHour: 12 }).today, LP = parts(L.line, L.lead, L.day);
+  ok(LP && text(LP) === L.line && LP.lead.length && LP.time.length && steps(LP)[3].indexOf("Sat") === 0, "lines()' own later-day line (" + L.line + ") steps down to Sat, its time kept", LP && steps(LP));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
