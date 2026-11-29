@@ -348,12 +348,15 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   S.paint(el, { glow: null, today: "2026-11-27", top: 70 });
   S.paint(el, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: { id: "t1", dow: "Sat", day: 28 }, top: 70 });
   const h = el.innerHTML;
-  // the far tree line in the sky band over the door is the scene painter's ridge (soft swells,
-  // small rounded crowns), never a row of teeth
-  const W = RIG.water && RIG.water.tools;
-  ok(W && typeof W.ridgeLine === "function", "scene.js shares its far ridge (RIG.water.tools.ridgeLine)", W && Object.keys(W));
-  const far = /class="w-l1" d="([^"]+)"/.exec(h), farD = far ? far[1] : "";
-  ok((farD.match(/Q/g) || []).length >= 20 && (farD.match(/L/g) || []).length <= 3, "the far tree line is a ridge of rounded crowns, never teeth (" + (farD.match(/Q/g) || []).length + " curves, " + (farD.match(/L/g) || []).length + " straight runs)", farD.slice(0, 120));
+  // (fix round 1) the sky band over the door is sky only: its colour, its
+  // light, its stars and its clouds. Drawn shapes (a ridge, firs, mist, an
+  // eave shade) standing on a realistic painting read as clip art, so the
+  // band draws none; the painting's top fades into the sky instead
+  const sky = (/<svg class="shop-sky"[\s\S]*?<\/svg>/.exec(h) || [""])[0];
+  const drawn = ["w-l1", "w-l2", "w-mist", "sh-eave"].filter((c) => sky.indexOf('class="' + c + '"') !== -1 || sky.indexOf('id="' + c + '"') !== -1);
+  ok(sky && /w-stars/.test(sky) && /w-clouds/.test(sky) && /w-glow/.test(sky) && !drawn.length, "the sky band holds sky, light, stars and clouds, and no ridge, firs, mist or eave shade", drawn);
+  // its stars and clouds keep their size on a tall band (the band meets its box, never slices it bigger)
+  ok(/class="shop-sky"[^>]*preserveAspectRatio="xMidYMax meet"/.test(h), "the sky band is never blown up to fill a tall box (xMidYMax meet)", (/class="shop-sky"[^>]*preserveAspectRatio="([^"]+)"/.exec(h) || [])[1]);
   // the shop's CSS keeps the sky palette's own names: --dim is the palette's
   // dim ink colour, never redeclared as a number for the shop
   const css = readFileSync(resolve(ROOT, "rigs", "scene.css"), "utf8"), shopCss = css.slice(css.indexOf("the shop: the first screen"));
@@ -367,12 +370,17 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
 // ---- Task 3R: the shop is a realistic painting of the garage ----------------
 {
   const SKIES8 = ["night", "firstLight", "dawn", "overcast", "rain", "bright", "golden", "dusk"];
-  const WANTPIC = { night: "img/shop-night.webp", firstLight: "img/shop-night.webp", dawn: "img/shop-golden.webp", golden: "img/shop-golden.webp", dusk: "img/shop-golden.webp", bright: "img/shop-bright.webp", overcast: "img/shop-rain.webp", rain: "img/shop-rain.webp" };
+  const WANTPIC = { night: "img/shop-night.webp", firstLight: "img/shop-night.webp", dawn: "img/shop-golden.webp", golden: "img/shop-golden.webp", dusk: "img/shop-night.webp", bright: "img/shop-bright.webp", overcast: "img/shop-rain.webp", rain: "img/shop-rain.webp" };
   // picture per sky: each of the eight skies maps to its file, the file is
   // in the checkout and in the offline shell, and the CSS swaps it by the
   // sky's own flag (no paint, no script, when the sky changes)
   const P = S.pictures || {};
-  ok(SKIES8.every((id) => P[id] === WANTPIC[id]) && Object.keys(P).length === 8, "picture per sky: night (and first light) the night picture, dawn, golden and dusk the golden one, bright its own, overcast and rain the rain one", P);
+  ok(SKIES8.every((id) => P[id] === WANTPIC[id]) && Object.keys(P).length === 8, "picture per sky: night, first light and dusk the night picture, dawn and golden the golden one, bright its own, overcast and rain the rain one", P);
+  // (fix round 1) the picture keeps to the sky's own day or night: a dark sky
+  // (the dock and the card go dark, the lamps come on) shows the lamp-lit
+  // night picture, never a sunlit floor under a starry sky; a light one never does
+  const darkWrong = SKIES8.filter((id) => !!(RIG.sky && RIG.sky.palettes[id] && RIG.sky.palettes[id].dark) !== (P[id] === "img/shop-night.webp"));
+  ok(SKIES8.every((id) => RIG.sky && RIG.sky.palettes[id]) && !darkWrong.length, "every dark sky (night, first light, dusk) shows the night picture, and no light sky does", darkWrong.map((id) => id + " " + P[id]));
   const files = [...new Set(Object.values(WANTPIC))];
   const sw = readFileSync(resolve(ROOT, "rigs", "sw.js"), "utf8"), shell = (/const SHELL = \[([\s\S]*?)\];/.exec(sw) || [])[1] || "";
   ok(files.length === 4 && files.every((f) => existsSync(resolve(ROOT, "rigs", f)) && shell.indexOf('"/rigs/' + f + '"') !== -1), "the four pictures are in rigs/img and in sw.js SHELL", files.map((f) => f + " " + existsSync(resolve(ROOT, "rigs", f)) + " " + (shell.indexOf('"/rigs/' + f + '"') !== -1)));
@@ -405,6 +413,38 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
       if (Math.abs(f.pw - 1080 * f.s) > 0.01 || Math.abs(f.ph - 1920 * f.s) > 0.01) bad.push(tag + ": the picture is stretched");
     }
     ok(!bad.length, "keep region fits at ten sizes and three card heights: inside the box, under the dock, its foot 8 px over the card, at the largest scale, never stretched", bad);
+
+    // (fix round 1) the picture's sides: where a side shows (the picture
+    // narrower than the box, or the box a column on a wider screen) it
+    // feathers into the dark over a few px only, so the rods, the pegboard
+    // and its twelve hooks are never under the fade; where the picture fills
+    // a phone's screen there is no fade at all
+    const featherBad = [];
+    for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, under = vh < 500, bottom = under ? hgt : hgt - card, wide = vw > 430;
+      const f = S.fit({ w, h: hgt, top: 70, bottom, wide }), tag = vw + "x" + vh + " " + card;
+      const shows = wide || f.x > 0.25 || w - (f.x + f.pw) > 0.25;
+      if (shows && !(f.fade > 0 && f.fade <= 4)) featherBad.push(tag + ": a side shows, fade " + f.fade);
+      if (!shows && f.fade !== 0) featherBad.push(tag + ": the picture fills the screen, fade " + f.fade);
+      const hooks = S.paint ? (() => { const e = { clientWidth: w, clientHeight: hgt, innerHTML: "", setAttribute() {} }; return S.paint(e, { top: 70, bottom, wide }).hooks; })() : [];
+      hooks.forEach((k, i) => { const cx = f.x + k.x * f.s, r = 6 * f.s; if (cx - r < f.x + f.fade || cx + r > f.x + f.pw - f.fade) featherBad.push(tag + ": hook " + i + " under the side fade"); });
+      ["rods", "pegboard"].forEach((id) => { const q = S.room.things[id].rect, l = f.x + q[0] * f.s, r = f.x + q[2] * f.s; if (Math.max(0, f.x + f.fade - l) > 4 || Math.max(0, r - (f.x + f.pw - f.fade)) > 4) featherBad.push(tag + ": " + id + ", more than 4 px under the fade"); });
+    }
+    ok(!featherBad.length, "the picture's sides feather into the dark over 4 px at most, only where a side shows; the rods and the pegboard lose no more than that and every hook is clear of it", featherBad.slice(0, 12));
+
+    // (fix round 1) a tall box (a tablet) gets no more than 200 px of sky
+    // under the dock: above that the band's top fades into the shop's dark,
+    // so the garage, not the sky, is the screen; no phone's band is cut
+    const capBad = [];
+    for (const [vw, vh, cut] of [[320, 568, 0], [360, 780, 0], [375, 667, 0], [390, 664, 0], [390, 844, 0], [412, 915, 0], [430, 932, 0], [768, 1024, 1], [1024, 1366, 1], [834, 1194, 1]]) for (const card of [190, 140]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, f = S.fit({ w, h: hgt, top: 70, bottom: hgt - card, wide: vw > 430 }), tag = vw + "x" + vh + " " + card;
+      if (!f.sky || f.sky.length !== 2) { capBad.push(tag + ": no sky place " + JSON.stringify(f.sky)); continue; }
+      const full = f.sky[0] + f.sky[1];
+      if (f.band - Math.max(70, full) > 200.5) capBad.push(tag + ": " + Math.round(f.band - Math.max(70, full)) + " px of sky under the dock");
+      if (!cut && (f.sky[0] !== 0 || f.sky[1] !== 0)) capBad.push(tag + ": a phone's sky is cut " + f.sky);
+      if (cut && !(f.sky[1] > 0)) capBad.push(tag + ": the cut sky does not fade into the dark");
+    }
+    ok(!capBad.length, "the sky band is capped at 200 px under the dock on tablets (its top fading into the dark), and never cut on a phone", capBad);
 
     // tap rects: at 320 by 568 each is at least 44 px each way after growth,
     // each holds its whole thing, none overlaps another, none reaches under

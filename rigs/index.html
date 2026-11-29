@@ -3061,9 +3061,16 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // foot (top) and the lines card's top (bottom; the box's foot when the
   // card sits below the picture, in landscape, or is not there), in CSS px
   // from the box's top. going: the cards in the trip in progress.
+  // The dock is sticky: with the page scrolled (in landscape it scrolls) it
+  // stays at the screen's top while the box goes up, so its foot is read
+  // where it stands in the page, its height under the top of the app it
+  // comes first in, never where it is held now.
   function shopBox(el) {
-    var dock = document.querySelector(".dock"), card = app.querySelector("[data-shop-lines]"), at = el.getBoundingClientRect().top;
-    var top = dock ? dock.getBoundingClientRect().bottom - at : 0, h = el.clientHeight;
+    var dock = document.querySelector(".dock"), card = app.querySelector("[data-shop-lines]"), at = el.getBoundingClientRect().top, top = 0, h = el.clientHeight;
+    if (dock) {
+      var d = dock.getBoundingClientRect(), up = dock.parentNode;
+      top = (up && up.firstElementChild === dock ? up.getBoundingClientRect().top + up.clientTop + (parseFloat(getComputedStyle(up).paddingTop) || 0) + (parseFloat(getComputedStyle(dock).marginTop) || 0) + d.height : d.bottom) - at;
+    }
     var bottom = card && !card.hidden && card.offsetHeight ? Math.min(h, card.getBoundingClientRect().top - at) : h;
     return { glow: null, top: top, bottom: bottom, going: state.cards.length };
   }

@@ -1264,7 +1264,194 @@ try {
     ok(!under.length, tag + ": with the longest pick (" + head + ") no plate or tap area lies under the card (its top " + b.lines.y.toFixed(1) + ")", under);
     const hidden = b.things.filter((t) => t.box.y < b.dock.b - 0.5 || t.box.b > b.lines.y - 7.5).map((t) => t.id);
     ok(!hidden.length && b.sh <= b.vh + 1, tag + ": the six things stay in full view over the card, and the page does not scroll", { hidden, sh: b.sh, vh: b.vh });
+    // (fix round 1) and every tap area still holds a thumb's 44 px: on a short
+    // screen the card never grows past what that leaves (Today's head and its
+    // read take one line each there, so any pick makes the same card)
+    const thin = b.spots.filter((x) => x.box.w < 44 - 0.01 || x.box.h < 44 - 0.01).map((x) => x.id + " " + x.box.w.toFixed(1) + "x" + x.box.h.toFixed(1));
+    ok(b.spots.length === 6 && !thin.length, tag + ": with the longest pick every tap area is still at least 44 by 44 (card " + b.lines.h.toFixed(1) + " tall)", thin);
     ok(!errors.length, tag + ": no page errors with the longest pick", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 1) landscape: scrolled down, a refit keeps the picture ----
+  // The dock is sticky: scrolled down, it stays at the screen's top while
+  // the box goes up with the page. A refit then (a phone's bar folding away
+  // fires resize; the forecast landing) measures the dock where it stands in
+  // the page, so back at the top the picture is as big as before. Under the
+  // picture and the card the page is the shop's own dark, never the water
+  // scene behind the app.
+  for (const vp of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    let release; const gate = new Promise((r) => { release = r; });
+    await ctx.route(/api\.open-meteo\.com/, async (route) => { await gate; await route.fallback(); });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForTimeout(250);
+    const tag = vp.width + "x" + vp.height;
+    const fitNow = () => page.evaluate(() => {
+      const M = document.querySelector('[data-view="shop"] svg.shop-art').getScreenCTM(), t = {};
+      document.querySelectorAll('[data-view="shop"] svg.shop-art rect[data-spot]').forEach((r) => { const b = r.getBoundingClientRect(); t[r.getAttribute("data-spot")] = [+b.width.toFixed(1), +b.height.toFixed(1)]; });
+      return { s: +M.a.toFixed(4), keepTop: +(M.d * RIG.shop.room.keep[1] + M.f).toFixed(1), taps: t, sy: scrollY };
+    });
+    const m0 = await fitNow();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(150);
+    const sy = await page.evaluate(() => scrollY);
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    await page.waitForTimeout(200);
+    release();
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150);
+    const m1 = await fitNow();
+    const moved = Object.keys(m0.taps).filter((id) => !m1.taps[id] || Math.abs(m0.taps[id][0] - m1.taps[id][0]) > 0.5 || Math.abs(m0.taps[id][1] - m1.taps[id][1]) > 0.5);
+    ok(sy > 40 && m0.s > 0.2 && Math.abs(m1.s - m0.s) < 0.002 && Math.abs(m1.keepTop - m0.keepTop) < 0.6 && !moved.length,
+      tag + ": a resize and the forecast landing while scrolled down " + sy + " px leave the picture as it was (scale " + m0.s + " then " + m1.s + "; taps " + Object.keys(m1.taps).map((id) => id + " " + m1.taps[id].join("x")).join(", ") + ")", { m0, m1, moved });
+    if (vp.width === 844) ok(Object.values(m1.taps).every((t) => t[0] >= 44 - 0.01 && t[1] >= 44 - 0.01), tag + ": and every tap area is still at least 44 by 44", m1.taps);
+    // the sky band over the picture is as wide as the picture: its foot never shows beside it as a hard line
+    const band = await page.evaluate(() => { const k = document.querySelector('[data-view="shop"] svg.shop-sky'), M = document.querySelector('[data-view="shop"] svg.shop-art').getScreenCTM(), b = k.getBoundingClientRect(); return { x: b.left, r: b.right, h: b.height, px: Math.max(0, M.e), pr: Math.min(innerWidth, M.e + 1080 * M.a) }; });
+    ok(band.h === 0 || (band.x >= band.px - 0.6 && band.r <= band.pr + 0.6), tag + ": the sky band runs no wider than the picture (band " + Math.round(band.x) + " to " + Math.round(band.r) + ", picture " + Math.round(band.px) + " to " + Math.round(band.pr) + ")", band);
+    // the gap between the picture and the card, and the page under the card,
+    // across the whole column: the shop's own dark (never lighter than it)
+    const g = await page.evaluate(() => {
+      const v = document.querySelector('[data-view="shop"]'), sh = document.querySelector("[data-shop]").getBoundingClientRect(), c = document.querySelector("[data-shop-lines]").getBoundingClientRect(), vb = v.getBoundingClientRect();
+      const cx = document.createElement("canvas").getContext("2d"); cx.fillStyle = "#000"; cx.fillStyle = getComputedStyle(document.querySelector("[data-shop]")).backgroundColor; cx.fillRect(0, 0, 1, 1);
+      return { dark: [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3), shop: { x: sh.left, r: sh.right, b: sh.bottom }, card: { x: c.left, y: c.top, r: c.right, b: c.bottom }, col: { x: vb.left, r: vb.right }, page: document.documentElement.scrollHeight };
+    });
+    const full = decodePng(await page.screenshot({ fullPage: true }));
+    const Ld = L4(g.dark), light = [];
+    for (let y = Math.ceil(g.shop.b) + 1; y < full.h - 1; y++) for (let x = Math.ceil(g.col.x) + 2; x < Math.floor(g.col.r) - 2; x += 2) {
+      if (x >= g.card.x - 1 && x <= g.card.r + 1 && y >= g.card.y - 1 && y <= g.card.b + 1) continue;
+      const i = (y * full.w + x) * full.bpp, L = L4([full.px[i], full.px[i + 1], full.px[i + 2]]);
+      if (L - Ld > 10) light.push(x + "," + y + " L" + Math.round(L));
+    }
+    ok(!light.length, tag + ": under the picture and round the card the page is the shop's dark (L " + Math.round(Ld) + "), no scene showing through (" + light.length + " lighter points" + (light.length ? ", first " + light.slice(0, 4).join(" ") : "") + ")", light.slice(0, 12));
+    ok(!errors.length, tag + ": no page errors refitting while scrolled", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 1) the picture's sides: a feather, never over its things ----
+  // Where a side of the picture shows it feathers into the dark over a few
+  // px; the rods, the pegboard and its twelve hooks show as painted (the
+  // screen with the fade and without it differ only in that feather).
+  for (const vp of [{ width: 320, height: 568 }, { width: 341, height: 568 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await picReady(page);
+    const tag = vp.width + "x" + vp.height;
+    const g = await page.evaluate(() => {
+      const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), room = RIG.shop.room, edge = document.querySelector('[data-view="shop"] .shop-edge');
+      const fade = Math.max(parseFloat(getComputedStyle(a).getPropertyValue("--fade")) || 0, edge ? parseFloat(getComputedStyle(edge).getPropertyValue("--fade")) || 0 : 0);
+      const map = (q) => ({ x: M.a * q[0] + M.e, y: M.d * q[1] + M.f, r: M.a * q[2] + M.e, b: M.d * q[3] + M.f });
+      const hooks = [...a.querySelectorAll("[data-hook]")].map((h) => { const b = h.getBoundingClientRect(); return { x: b.left, r: b.right }; });
+      return { fade, pic: map([0, 0, 1080, 1920]), rods: map(room.things.rods.rect), peg: map(room.things.pegboard.rect), hooks, vw: innerWidth, vh: innerHeight };
+    });
+    const L = Math.max(0, g.pic.x), R = Math.min(g.vw, g.pic.r);
+    const under = g.hooks.filter((h) => h.x < L + g.fade || h.r > R - g.fade).length;
+    ok(g.hooks.length === 12 && !under && g.fade <= 4, tag + ": all twelve pegboard hooks are in plain view, none under the side fade (" + g.fade + " px)", { under, fade: g.fade, L, R, hooks: g.hooks.slice(0, 3) });
+    // the screen as it is, and with the picture's fades taken off
+    const clipOf = (q) => { const x = Math.max(0, Math.floor(q.x)), y = Math.max(0, Math.floor(q.y)); return { x, y, width: Math.max(1, Math.min(g.vw, Math.ceil(q.r)) - x), height: Math.max(1, Math.min(g.vh, Math.ceil(q.b)) - y) }; };
+    const diffOf = async (q) => {
+      const clip = clipOf(q), on = decodePng(await page.screenshot({ clip }));
+      const bare = await page.addStyleTag({ content: '[data-view="shop"] svg.shop-art{-webkit-mask-image:none!important;mask-image:none!important}[data-view="shop"] .shop-edge{display:none!important}' });
+      await page.waitForTimeout(60);
+      const off = decodePng(await page.screenshot({ clip }));
+      await bare.evaluate((n) => n.remove());
+      let worst = 0, at = null;
+      for (let y = 0; y < on.h; y++) for (let x = 0; x < on.w; x++) {
+        const X = clip.x + x + 0.5;
+        if (X < L + 5 || X > R - 5) continue;   // (the feather itself: 4 px at most, and the px it ends on)
+        const i = (y * on.w + x) * on.bpp, d = Math.max(Math.abs(on.px[i] - off.px[i]), Math.abs(on.px[i + 1] - off.px[i + 1]), Math.abs(on.px[i + 2] - off.px[i + 2]));
+        if (d > worst) { worst = d; at = [clip.x + x, clip.y + y]; }
+      }
+      return { worst, at };
+    };
+    const rods = await diffOf(g.rods), peg = await diffOf(g.peg);
+    ok(rods.worst <= 3 && peg.worst <= 3, tag + ": the rods and the pegboard show as painted, the fade on neither (most changed by it: rods " + rods.worst + ", pegboard " + peg.worst + ")", { rods, peg });
+    ok(!errors.length, tag + ": no page errors at the picture's sides", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 1) the picture's edges at 320x568: no raw line past the fade ----
+  // The picture is narrower than the screen there and its sides fall on part
+  // of a px. Under each of the four pictures, the 3 px just past each side
+  // are the plain dark, and the 3 px inside step down into it softly.
+  {
+    const { ctx, page, errors } = await open({ viewport: { width: 320, height: 568 } });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const seen = [];
+    for (const id of ["golden", "bright", "rain", "night"]) {
+      await sky(page, id);
+      await picReady(page);
+      const g = await page.evaluate(() => {
+        const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), K = RIG.shop.room.keep;
+        const plates = [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((p) => { const b = p.getBoundingClientRect(); return [b.left - 3, b.top - 3, b.right + 3, b.bottom + 3]; });
+        const cx = document.createElement("canvas").getContext("2d"); cx.fillStyle = "#000"; cx.fillStyle = getComputedStyle(document.querySelector("[data-shop]")).backgroundColor; cx.fillRect(0, 0, 1, 1);
+        return { x0: M.e, x1: M.e + 1080 * M.a, y0: M.d * K[1] + M.f, y1: M.d * K[3] + M.f, plates, dock: document.querySelector(".dock").getBoundingClientRect().bottom, dark: [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3) };
+      });
+      const img = decodePng(await page.screenshot()), Lx = (x, y) => { const i = (y * img.w + x) * img.bpp; return L4([img.px[i], img.px[i + 1], img.px[i + 2]]); };
+      let rows = 0, worstOut = 0, worstStep = 0, at = null;
+      for (let y = Math.ceil(Math.max(g.y0, g.dock + 2)); y < Math.floor(g.y1); y++) {
+        for (const side of [-1, 1]) {
+          const e = side < 0 ? g.x0 : g.x1;
+          // (a px is past the side when its middle is)
+          // (the dark the margin is painted: the shop's own, under its whisper of tooth)
+          const first = side < 0 ? Math.floor(e - 0.5) : Math.ceil(e - 0.5), ref = L4(g.dark);
+          const xs = [0, 1, 2].map((k) => first + side * k).filter((x) => x >= 0 && x < img.w), ins = [1, 2, 3].map((k) => first - side * k);
+          if (g.plates.some((p) => y >= p[1] && y <= p[3] && Math.min(...xs, ...ins) <= p[2] && Math.max(...xs, ...ins) >= p[0])) continue;
+          rows++;
+          xs.forEach((x) => { const d = Lx(x, y) - ref; if (d > worstOut) { worstOut = d; at = [id, x, y]; } });
+          const line = ins.slice().reverse().concat(xs).map((x) => Lx(x, y));
+          for (let k = 1; k < line.length; k++) worstStep = Math.max(worstStep, Math.abs(line[k] - line[k - 1]));
+        }
+      }
+      seen.push({ id, rows, worstOut: Math.round(worstOut), worstStep: Math.round(worstStep), at });
+    }
+    // (the whisper of tooth over the shop lifts its dark by up to about 10 at night, when the ink is light)
+    const bad = seen.filter((x) => x.rows < 100 || x.worstOut > 14 || x.worstStep > 100);
+    ok(!bad.length, "320x568: under all four pictures the 3 px past each side of the picture are the plain dark (lightest " + Math.max(...seen.map((x) => x.worstOut)) + " over it) and its edge steps down softly (largest step " + Math.max(...seen.map((x) => x.worstStep)) + ")", seen);
+    ok(!errors.length, "no page errors at the picture's edges", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 1) the sky meets the painting softly, and is only sky ----
+  // By day the painting's top (the door's underside) fades into the sky band
+  // over it, never a straight cut; the band draws no ridge or firs. A dark sky
+  // (dusk too) shows the lamp-lit night picture.
+  for (const [vp, ids] of [[{ width: 390, height: 844 }, ["golden", "rain", "bright"]], [{ width: 768, height: 1024 }, ["golden"]]]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const tag = vp.width + "x" + vp.height, seams = [];
+    for (const id of ids) {
+      await sky(page, id);
+      await picReady(page);
+      const g = await page.evaluate(() => {
+        const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), b = a.getBoundingClientRect();
+        return { top: M.f, x0: Math.max(b.left, M.e) + 24, x1: Math.min(b.right, M.e + 1080 * M.a) - 24, drawn: document.querySelectorAll('[data-view="shop"] svg.shop-sky .w-l1, [data-view="shop"] svg.shop-sky .w-l2, [data-view="shop"] svg.shop-sky .w-mist').length };
+      });
+      const img = decodePng(await page.screenshot()), row = (y) => L4(avg(pxs(img, { x: g.x0, y, r: g.x1, b: y + 1 })));
+      let step = 0, at = null;
+      for (let y = Math.max(1, Math.round(g.top) - 10); y < Math.round(g.top) + 44; y++) { const d = Math.abs(row(y) - row(y - 1)); if (d > step) { step = d; at = y; } }
+      seams.push({ id, top: Math.round(g.top), step: +step.toFixed(1), at, drawn: g.drawn, over: Math.round(row(Math.round(g.top) - 12)), under: Math.round(row(Math.round(g.top) + 44)) });
+    }
+    const bad = seams.filter((x) => x.step > 16 || x.drawn);
+    ok(!bad.length, tag + ": the painting's top fades into the sky band, no straight cut (largest step from one px row to the next: " + seams.map((x) => x.id + " " + x.step).join(", ") + "), and the band draws no ridge or firs", seams);
+    ok(!errors.length, tag + ": no page errors at the sky's join", errors);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const got = [];
+    for (const id of ["dusk", "firstLight", "dawn"]) { await sky(page, id); const p = await picNow(page); got.push(id + " " + p.file + (p.file === p.want ? "" : " (wants " + p.want + ")")); }
+    ok(got.join() === "dusk img/shop-night.webp,firstLight img/shop-night.webp,dawn img/shop-golden.webp", "dusk and first light (dark skies, the lamps on) show the night picture; dawn the golden one (" + got.join(", ") + ")", got);
+    ok(!errors.length, "no page errors at dusk", errors);
     await ctx.close();
   }
 

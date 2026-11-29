@@ -157,14 +157,15 @@
   // ===================== the picture ========================================
   // The shop is a painting of Coach's own garage: his picture of 11/27,
   // repainted (the jerseys, the logos, the paddle, the net and the bins left
-  // out), one for each light: golden (dawn, golden hour and dusk), bright (a
-  // blue sky), rain (overcast and rain) and night (night and first light).
+  // out), one for each light: golden (dawn and golden hour), bright (a blue
+  // sky), rain (overcast and rain) and night (night, first light and dusk:
+  // the skies the app goes dark for, the lamps on).
   // scene.css shows the sky's own one by the root's [data-sky], so a change
   // of sky swaps it with no repaint, and a picture is asked for only when
   // its sky comes. This painter places it: the six things fit between the
   // dock and the lines card at the largest size that fits, each with its tap
   // area and a small plate, all in the picture's own pixels; over the door's
-  // top, a band of the live sky in the scene painter's hand.
+  // top, a band of the live sky, the painting's top fading into it.
 
   // What he owns, as data: only what a source says he has, and no brand, no
   // model name, no number. Each entry names its source. (The picture is his
@@ -205,21 +206,22 @@
   // The scene painter's own small tools (rigs/scene.js shares them as
   // RIG.water.tools), so the shop is drawn in the same hand and never
   // drifts from it. Borrowed when the shop is painted: the lines need none.
-  var rnd, n1, conifer, ridge;
+  var rnd, n1;
   function borrow() {
     var t = RIG.water && RIG.water.tools;
     if (!t) throw new Error("the scene painter (rigs/scene.js) is not loaded");
-    rnd = t.rnd; n1 = t.n; conifer = t.conifer; ridge = t.ridgeLine;
+    rnd = t.rnd; n1 = t.n;
   }
-  function P(cls, d, extra) { return '<path class="' + cls + '" d="' + d + '"' + (extra || "") + "/>"; }
   function R(cls, x, y, w, h, extra) { return '<rect class="' + cls + '" x="' + n1(x) + '" y="' + n1(y) + '" width="' + n1(w) + '" height="' + n1(h) + '"' + (extra || "") + "/>"; }
   function E(cls, cx, cy, rx, ry, extra) { return '<ellipse class="' + cls + '" cx="' + n1(cx) + '" cy="' + n1(cy) + '" rx="' + n1(rx) + '" ry="' + n1(ry) + '"' + (extra || "") + "/>"; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   // Which picture each of the eight skies shows (scene.css says the same,
-  // by [data-sky]; the tests hold the two to each other).
+  // by [data-sky]; the tests hold the two to each other). Every sky the app
+  // goes dark for (sky.js: dark) shows the lamp-lit night picture, so dusk
+  // never shows a sunlit floor under its stars.
   var PICS = { night: "img/shop-night.webp", firstLight: "img/shop-night.webp", dawn: "img/shop-golden.webp", golden: "img/shop-golden.webp",
-    dusk: "img/shop-golden.webp", bright: "img/shop-bright.webp", overcast: "img/shop-rain.webp", rain: "img/shop-rain.webp" };
+    dusk: "img/shop-night.webp", bright: "img/shop-bright.webp", overcast: "img/shop-rain.webp", rain: "img/shop-rain.webp" };
 
   // Where things are in the picture, in its own pixels (the masters are 1080
   // by 1920; the webp files are the same picture at 900 by 1600). rect: the
@@ -259,6 +261,11 @@
   var GIVE = 2;     // CSS px a tap area may yield of its own thing's edge to a neighbour's thumb
   var CLEAR = 8;    // CSS px between the six things' foot and the card
   var BANDH = 160;  // the sky band's own height, in its 390-wide units
+  var FEATHER = 3;  // CSS px a side of the picture feathers into the dark, where a side shows (never onto the rods or the pegboard)
+  var JOIN = 36;    // CSS px over which the painting's top (the door's underside) fades into the sky band
+  var TALL = 940;   // a box at least this tall is a tablet's (no phone's is): its sky band is capped
+  var SKYCAP = 200; // CSS px of sky under the dock at most, on a tablet
+  var SKYFADE = 48; // CSS px over which a capped band's top fades into the shop's dark
 
   // The tap areas: each thing's own rect, grown about its middle to a
   // thumb's square where it is smaller on screen. Where two would meet they
@@ -343,8 +350,12 @@
   // it: its top, or 0), taps (each thing's tap area; tapsAt: the same in
   // picture pixels), plates (each plate's box, its width a fair guess from
   // its letters; the page measures its own), fs (the plates' type), fade
-  // (how far the picture's sides fade into the dark: only where it is
-  // narrower than the box) and chip (where the trip chip's middle goes).
+  // (how far the picture's sides feather into the dark: only where a side
+  // shows, the picture narrower than the box or the box a column on a wider
+  // screen, wide), sky (the band's top and how far its top fades into the
+  // dark: 0 and 0 but on a tablet, where the sky under the dock is capped),
+  // join (how far the painting's top fades into the band) and chip (where
+  // the trip chip's middle goes).
   function fit(o) {
     o = o || {};
     var W = o.w > 0 ? o.w : 390, H = o.h > 0 ? o.h : 816, top = o.top >= 0 ? o.top : 70;
@@ -363,13 +374,19 @@
       taps[id] = px(tapsAt[id]);
     });
     var band = Math.max(0, y);
+    // a tablet's tall box: SKYCAP of sky under the dock, its top fading into the dark above
+    var cut = H >= TALL && y - top > SKYCAP ? y - SKYCAP : 0, sky0 = Math.max(0, cut - SKYFADE), lo = Math.max(top, cut);
+    var side = !!o.wide || x > 0.25 || W - (x + ROOM.w * s) > 0.25;
     return { s: s, x: x, y: y, pw: ROOM.w * s, ph: ROOM.h * s, w: W, h: H, top: top, bottom: bot, band: band, keep: px(K), taps: taps, tapsAt: tapsAt, plates: plates, fs: fs,
-      fade: W - ROOM.w * s > 1 ? 24 : 0, chip: band - top >= 44 ? (top + band) / 2 : top + 20 };
+      fade: side ? FEATHER : 0, sky: [sky0, cut ? cut - sky0 : 0], join: JOIN, chip: band - lo >= 44 ? (lo + band) / 2 : top + 20 };
   }
 
-  // The band of sky over the door: the real sky, its light and its stars,
-  // the far ridge and the near firs, in a box 390 wide and BANDH tall whose
-  // foot is the door's top (the page shows as much of its top as there is room for).
+  // The band of sky over the door: the real sky, its light, its stars and
+  // its clouds, and no more (a ridge or firs drawn on top of a realistic
+  // painting read as clip art), in units 390 wide whose foot BANDH is the
+  // horizon, under the painting's fading top. The sky runs on past the units
+  // every way, so a band of any shape is all sky, and it meets its box
+  // (never blown up to fill a tall one), its stars and clouds kept their size.
   function band() {
     var r = rnd(7), s = "", i, b = BANDH;
     var lampStops = function (a, c) { return '<stop offset="0" style="stop-color:var(--lampc);stop-opacity:' + a + '"/><stop offset=".45" style="stop-color:var(--lampc);stop-opacity:' + c + '"/><stop offset="1" style="stop-color:var(--lampc);stop-opacity:0"/>'; };
@@ -378,10 +395,8 @@
       '<radialGradient id="sh-glow"><stop offset="0" style="stop-color:var(--glowc);stop-opacity:1"/><stop offset=".28" style="stop-color:var(--glowc);stop-opacity:.5"/><stop offset="1" style="stop-color:var(--glowc);stop-opacity:0"/></radialGradient>' +
       '<radialGradient id="sh-lamp">' + lampStops("1", ".42") + "</radialGradient>" +
       '<filter id="sh-b6" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="7 2.6"/></filter>' +
-      // the eave's soft shade at the band's foot, running on into the picture's top (scene.css .shop-edge)
-      '<linearGradient id="sh-eave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--shade);stop-opacity:0"/><stop offset="1" style="stop-color:var(--shade);stop-opacity:.46"/></linearGradient>' +
       "</defs>";
-    s += R("sh-skyf", -40, -400, 470, b + 402, ' fill="url(#sh-sky)"');
+    s += R("sh-skyf", -2000, -2400, 4390, b + 2402, ' fill="url(#sh-sky)"');
     s += '<g class="w-lightpos"><circle r="150" fill="url(#sh-glow)" class="w-glow"/></g>';
     var st = "";
     for (i = 0; i < 28; i++) st += '<circle cx="' + n1(r() * 390) + '" cy="' + n1(3 + r() * r() * (b - 24)) + '" r="' + n1(0.35 + r() * r() * 0.75) + '" opacity="' + n1(0.35 + r() * 0.65) + '"/>';
@@ -389,29 +404,32 @@
     var cl = "";
     for (i = 0; i < 5; i++) cl += E(i % 2 ? "w-cl-d" : "w-cl-l", r() * 390, 8 + r() * (b - 30), 60 + r() * 110, 2.5 + r() * 5);
     s += '<g class="w-clouds" filter="url(#sh-b6)">' + cl + "</g>";
-    var fr = rnd(23), near = "";
-    // the far ridge in the scene painter's own hand: soft swells of small rounded crowns
-    s += E("w-skyglow", 195, b + 2, 300, 34, ' fill="url(#sh-lamp)"') + '<path class="w-l1" d="' + ridge(23, -6, 396, b + 2, 15) + '"/>';
-    // the near firs, more of them to the right, none a pair
-    [[10, 24], [27, 18], [214, 20], [236, 30], [258, 42], [281, 34], [305, 50], [329, 38], [352, 46], [377, 40]].forEach(function (c) { near += conifer(fr, c[0] + (fr() - 0.5) * 6, b + 3, c[1] + fr() * 8); });
-    s += E("w-mist", 195, b - 2, 240, 6, ' filter="url(#sh-b6)"') + P("w-l2", near);
-    s += R("sh-eave", -40, b - 12, 470, 14, ' fill="url(#sh-eave)"');
+    // the towns' glow low on the horizon after dark
+    s += E("w-skyglow", 195, b + 2, 300, 34, ' fill="url(#sh-lamp)"');
     return s;
   }
 
   function r1(v) { return Math.round(v * 10) / 10; }
+  // (wide: the box is a column on a wider screen, its sides showing on the dark round it)
   function boxOf(el, o) {
-    return { w: el.clientWidth || 0, h: el.clientHeight || 0, top: o.top, bottom: o.bottom };
+    var w = el.clientWidth || 0;
+    return { w: w, h: el.clientHeight || 0, top: o.top, bottom: o.bottom, wide: o.wide != null ? !!o.wide : (root.innerWidth || 0) > w + 1 };
   }
   // Each part's place, as written into the page (paint) or set on it (place).
+  // The picture's own fades (scene.css .shop-art) are a mask on the same box
+  // as the painting, from its sides (--pl, --pr: --fade px) and its top (--pt:
+  // --join px), so the fade and the picture always end on the same px. The
+  // sky band runs on JOIN px under the painting's fading top, as wide as the
+  // painting (where it is narrower than the box the band's foot never shows
+  // beside it).
   function bits(f) {
-    var vb = [r1(-f.x / f.s), r1(-f.y / f.s), r1(f.w / f.s), r1(f.h / f.s)].join(" ");
+    var vb = [r1(-f.x / f.s), r1(-f.y / f.s), r1(f.w / f.s), r1(f.h / f.s)].join(" "), full = f.sky[0] + f.sky[1];
+    var l = Math.max(0, f.x), across = "left:" + r1(l) + "px;width:" + r1(Math.min(f.w, f.x + f.pw) - l) + "px;";
     return {
       vb: vb,
-      art: "background-position:" + r1(f.x) + "px " + r1(f.y) + "px;background-size:" + r1(f.pw) + "px " + r1(f.ph) + "px",
-      sky: "height:" + r1(f.band + 2) + "px",
-      rain: "top:0;height:" + r1(f.band) + "px",
-      edge: "left:" + r1(f.x) + "px;top:" + r1(f.y) + "px;width:" + r1(f.pw) + "px;height:" + r1(f.ph) + "px;--fade:" + f.fade + "px",
+      art: "background-position:" + r1(f.x) + "px " + r1(f.y) + "px;background-size:" + r1(f.pw) + "px " + r1(f.ph) + "px;--pl:" + r1(f.x) + "px;--pr:" + r1(f.x + f.pw) + "px;--pt:" + r1(f.y) + "px;--fade:" + f.fade + "px;--join:" + f.join + "px",
+      sky: across + "top:" + r1(f.sky[0]) + "px;height:" + r1(Math.max(0, f.y + f.join - f.sky[0])) + "px;--capfade:" + r1(f.sky[1]) + "px",
+      rain: across + "top:" + r1(full) + "px;height:" + r1(Math.max(0, f.band - full)) + "px",
       chip: "top:" + r1(f.chip) + "px",
       plate: function (id) { var p = ROOM.things[id].plate; return "left:" + r1(f.x + p[0] * f.s) + "px;top:" + r1(f.y + p[1] * f.s) + "px;--ax:" + p[2] + ";--ay:" + p[3] + ";--fs:" + f.fs + "px"; }
     };
@@ -438,10 +456,10 @@
     var hooks = HOOKS.map(function (h, i) { return '<circle class="sh-hookpt" data-hook="' + i + '" cx="' + h.x + '" cy="' + h.y + '" r="6"/>'; }).join("");
     var art = '<svg class="shop-art" viewBox="' + b.vb + '" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"' +
       ' aria-hidden="true" focusable="false" style="' + b.art + '">' + taps + hooks + "</svg>";
-    var sky = '<svg class="shop-sky" viewBox="0 0 390 ' + BANDH + '" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="' + b.sky + '">' + band() + "</svg>";
+    // (the sky first: the painting lies over its foot, fading into it)
+    var sky = '<svg class="shop-sky" viewBox="0 0 390 ' + BANDH + '" preserveAspectRatio="xMidYMax meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="' + b.sky + '">' + band() + "</svg>";
     // (rain is the scenes' own grain over the sky band, never inside the garage: the rain picture has its own)
     var rain = '<div class="sc-rain sh-rainband" data-rain style="' + b.rain + '"></div>';
-    var edge = '<i class="shop-edge" aria-hidden="true" style="' + b.edge + '"></i>';
     var going = o.going > 0 ? '<a class="chip shop-going" href="#/trips" data-shop-going style="' + b.chip + '"><i></i><span>' +
       o.going + (o.going === 1 ? " card" : " cards") + " in this trip</span></a>" : "";
     // the plates in the order the eye reads the picture (the trip chip, at its top, first)
@@ -449,7 +467,7 @@
       var x = SPOTS.filter(function (z) { return z.id === id; })[0];
       return '<a class="shop-tag" href="' + x.href + '" data-spot-label="' + id + '" style="' + b.plate(id) + '">' + esc(x.label) + "</a>";
     }).join("");
-    el.innerHTML = art + sky + rain + edge + going + tags;
+    el.innerHTML = sky + art + rain + going + tags;
     el.setAttribute("data-painted", f.w + "x" + f.h);
     return { hooks: HOOKS.slice() };
   }
@@ -469,7 +487,7 @@
       if (e) { e.setAttribute("x", n1(t[0])); e.setAttribute("y", n1(t[1])); e.setAttribute("width", n1(t[2] - t[0])); e.setAttribute("height", n1(t[3] - t[1])); }
       if (p) p.setAttribute("style", b.plate(id));
     });
-    [["svg.shop-sky", b.sky], ["[data-rain]", b.rain], [".shop-edge", b.edge], ["[data-shop-going]", b.chip]].forEach(function (x) { var e = q(x[0]); if (e) e.setAttribute("style", x[1]); });
+    [["svg.shop-sky", b.sky], ["[data-rain]", b.rain], ["[data-shop-going]", b.chip]].forEach(function (x) { var e = q(x[0]); if (e) e.setAttribute("style", x[1]); });
     el.setAttribute("data-painted", f.w + "x" + f.h);
     return { hooks: HOOKS.slice() };
   }
