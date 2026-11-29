@@ -655,23 +655,41 @@
    translucent tag with light words; after dark the lamp-lit warm tag. Its
    type follows the picture's size (--fs, set by shop.js: 10 to 12 px);
    shop.js sets its point (left, top) and which part of the plate is on it
-   (--ax, --ay). The thing and its plate open the same place. */
-.shop-tag{position:absolute;z-index:2;transform:translate(calc(var(--ax,.5)*-100%),calc(var(--ay,0)*-100%));display:inline-flex;align-items:center;padding:.32em .55em .26em;border-radius:3px;
+   (--ax, --ay). The thing and its plate open the same place. (The Get
+   ready tag's words wear the same plate: .shop-ready>b, below.) */
+.shop-tag,.shop-ready>b{position:absolute;z-index:2;transform:translate(calc(var(--ax,.5)*-100%),calc(var(--ay,0)*-100%));display:inline-flex;align-items:center;padding:.32em .55em .26em;border-radius:3px;
   background:color-mix(in srgb,var(--shore) 74%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
   box-shadow:0 1px 3px color-mix(in srgb,var(--shore) 36%,transparent),inset 0 0 0 .5px color-mix(in srgb,var(--paper) 16%,transparent);
   font:700 var(--fs,11px)/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--paper);white-space:nowrap;cursor:pointer}
 /* a press darkens the plate where it is: it never moves, so a press at its
    edge still lands where it started */
-.shop-tag:active{filter:brightness(.9)}
+.shop-tag:active,.shop-ready:active>b{filter:brightness(.9)}
 /* on a painting any value can sit behind it: a ring in two tones, the
    paper's next to the plate and the ink's round it, so one of them always
    stands out from what is painted there, by day and by night */
-.shop-tag:focus-visible{outline:3px solid var(--t1);outline-offset:3px;
+.shop-tag:focus-visible,.shop-ready:focus-visible>b{outline:3px solid var(--t1);outline-offset:3px;
   box-shadow:0 0 0 3px var(--paper),0 1px 1px color-mix(in srgb,var(--shade) 36%,transparent)}
 /* After dark a plate takes the lamps' warmth: the night's dark lifted
    toward the lamps' gold, a warm bronze, never a cool chip, light words on it */
-:root[data-dark="1"] .shop-tag{--face:color-mix(in oklab,var(--lampc) 30%,var(--shore));color:var(--t1);-webkit-backdrop-filter:none;backdrop-filter:none;
+:root[data-dark="1"] .shop-tag,:root[data-dark="1"] .shop-ready>b{--face:color-mix(in oklab,var(--lampc) 30%,var(--shore));color:var(--t1);-webkit-backdrop-filter:none;backdrop-filter:none;
   background:linear-gradient(180deg,color-mix(in oklab,var(--face) 90%,var(--lum)),var(--face) 55%,color-mix(in oklab,var(--face) 93%,var(--shade)))}
+/* The live tags (Task 5), in the plates' own look, nothing drawn on the
+   painting. A plate's second short line (the newest catch, what the next
+   season still needs): one line under its name, cut with a dot dot dot past
+   its room (--subw, set by shop.js), lined up on the plate's own side (--al). */
+.shop-tag[data-sub]{flex-direction:column;align-items:var(--al,flex-start);gap:.3em}
+.shop-sub{display:block;max-width:var(--subw,9em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;letter-spacing:.03em;text-transform:none}
+/* Get ready: the rods' own tag beside their Learn plate. The link is its
+   thumb-sized tap (placed by shop.js); its words, "Get" over "ready", sit
+   in it on the Learn plate's foot (--px: their middle, --pb: their foot) */
+.shop-ready{position:absolute;z-index:2;-webkit-tap-highlight-color:transparent}
+.shop-ready:focus-visible{outline:none}
+.shop-ready>b{left:var(--px);bottom:var(--pb);top:auto;white-space:normal;width:min-content;text-align:center;line-height:1.1}
+/* and the rods' light: a soft round glow in the sky's gold on the wall
+   behind the rack (soft-light: the dark rods stay dark, the wall warms),
+   fading out before its edges (nothing drawn, no edge, takes no tap) */
+.shop-glow{position:absolute;z-index:1;pointer-events:none;mix-blend-mode:soft-light;
+  background:radial-gradient(closest-side at var(--gx,50%) 44%,color-mix(in oklab,var(--gold) 70%,transparent),color-mix(in oklab,var(--gold) 30%,transparent) 55%,transparent)}
 /* without the painter (shop.js did not load): the six ways in, on the plain ground */
 .shop.bare{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:12px;padding:96px 24px 224px;
   background:linear-gradient(180deg,var(--sky1),var(--hz) 40%,var(--bg))}

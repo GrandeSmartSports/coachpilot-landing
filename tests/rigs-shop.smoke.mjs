@@ -98,7 +98,7 @@ const boxes = (page) => page.evaluate(() => {
   const spots = v ? [...v.querySelectorAll("svg.shop-art a rect[data-spot]")].map((e) => ({ id: e.getAttribute("data-spot"), href: e.closest("a").getAttribute("href"), box: r(e) })) : [];
   const room = window.RIG && RIG.shop && RIG.shop.room;
   const things = M && room ? Object.keys(room.things).map((id) => ({ id, box: map(room.things[id].rect), keys: room.things[id].key.map(map) })) : [];
-  const labels = v ? [...v.querySelectorAll("[data-spot-label]")].map((l) => ({ id: l.getAttribute("data-spot-label"), box: r(l), t: l.textContent.trim(), fs: parseFloat(getComputedStyle(l).fontSize) })) : [];
+  const labels = v ? [...v.querySelectorAll("[data-spot-label]")].map((l) => ({ id: l.getAttribute("data-spot-label"), box: r(l), t: l.textContent.trim(), fs: parseFloat(getComputedStyle(l).fontSize), lines: l.querySelector("[data-plate-sub]") ? 2 : 1 })) : [];
   const dock = document.querySelector(".dock"), lines = document.querySelector("[data-shop-lines]"), shop = document.querySelector("[data-shop]");
   return { spots, things, labels, dock: dock ? r(dock) : null, lines: lines ? r(lines) : null, shop: shop ? r(shop) : null, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight };
 });
@@ -301,7 +301,8 @@ try {
         const a = g.closest("a");
         return { id: g.getAttribute("data-spot"), href: a && (a.getAttribute("href") || a.getAttribute("xlink:href")), w: g.getBoundingClientRect().width };
       }) : [];
-      const labels = v ? [...v.querySelectorAll("[data-spot-label]")].map((l) => ({ id: l.getAttribute("data-spot-label"), text: l.textContent.trim(), href: l.getAttribute("href"), tag: l.tagName,
+      // (the plate's own name: Task 5 may put a short second line under it)
+      const labels = v ? [...v.querySelectorAll("[data-spot-label]")].map((l) => ({ id: l.getAttribute("data-spot-label"), text: [...l.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(), href: l.getAttribute("href"), tag: l.tagName,
         vis: !!(l.offsetWidth && l.offsetHeight) && getComputedStyle(l).visibility !== "hidden" })) : [];
       return { view: !!v, pics: pics.length, groups, labels, spots: RIG.shop && RIG.shop.spots };
     });
@@ -573,7 +574,8 @@ try {
     const onKey = [];
     b.labels.forEach((l) => b.things.forEach((t) => t.keys.forEach((k) => { if (over(l.box, k)) onKey.push(l.id + " on the " + t.id); })));
     ok(!onKey.length, tag + ": no label lies on a thing's key shape", onKey);
-    ok(b.labels.every((l) => l.fs >= 10 && l.fs <= 12 && l.box.h <= 22), tag + ": the plates are small: 10 to 12 px type, no taller than 22", b.labels.map((l) => l.id + " " + l.fs + "px " + Math.round(l.box.h)));
+    // (Task 5: the Catches and Gear plates may carry a second short line)
+    ok(b.labels.every((l) => l.fs >= 10 && l.fs <= 12 && l.box.h <= 22 * l.lines), tag + ": the plates are small: 10 to 12 px type, no taller than 22 a line", b.labels.map((l) => l.id + " " + l.fs + "px " + Math.round(l.box.h) + (l.lines > 1 ? " (2 lines)" : "")));
     // the keyboard walks the labels the way the eye reads the picture: top to bottom, left to right
     const order = await page.evaluate(() => {
       const ls = [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((l) => { const b = l.getBoundingClientRect(); return { id: l.getAttribute("data-spot-label"), x: b.left + b.width / 2, y: b.top + b.height / 2, h: b.height }; });
@@ -1189,11 +1191,14 @@ try {
     await page.waitForSelector('[data-view="shop"] [data-shop-going]');
     await page.focus(".dock [data-skymode]");
     const seq = [];
-    for (let i = 0; i < 7; i++) {
+    // (Task 5: with a Get ready line its tag is tabbed too, right after Learn beside it)
+    for (let i = 0; i < 8; i++) {
       await page.keyboard.press("Tab");
-      seq.push(await page.evaluate(() => { const a = document.activeElement, b = a.getBoundingClientRect(); return a.hasAttribute("data-shop-going") ? { id: "going", y: b.top + b.height / 2, x: b.left + b.width / 2 } : a.getAttribute("data-spot-label") ? { id: a.getAttribute("data-spot-label"), y: b.top + b.height / 2, x: b.left + b.width / 2, h: b.height } : { id: a.tagName + (a.getAttribute("data-shop-line") || "") }; }));
+      seq.push(await page.evaluate(() => { const a = document.activeElement, b = a.getBoundingClientRect(); return a.hasAttribute("data-shop-going") ? { id: "going", y: b.top + b.height / 2, x: b.left + b.width / 2 } : a.hasAttribute("data-shop-ready") ? { id: "ready" } : a.getAttribute("data-spot-label") ? { id: a.getAttribute("data-spot-label"), y: b.top + b.height / 2, x: b.left + b.width / 2, h: b.height } : { id: a.tagName + (a.getAttribute("data-shop-line") || "") }; }));
     }
     const tag = vp.width + "x" + vp.height, labels = seq.filter((s) => s.id !== "going" && s.y != null);
+    const ri = seq.findIndex((s) => s.id === "ready");
+    ok(ri > 0 && seq[ri - 1].id === "rods" && seq[ri + 1] && seq[ri + 1].id === "chest", tag + ": the Get ready tag is tabbed beside Learn, before Catches (" + seq.map((s) => s.id).join(", ") + ")", seq);
     const read = labels.slice().sort((a, b) => (Math.abs(a.y - b.y) < a.h ? a.x - b.x : a.y - b.y)).map((l) => l.id);
     ok(seq[0].id === "going", tag + ": the first thing the Tab key lands on in the picture is the trip chip at its top (" + seq.map((s) => s.id).join(", ") + ")", seq);
     ok(labels.length === 6 && labels.map((l) => l.id).join() === read.join() && seq[0].y < Math.min(...labels.map((l) => l.y)), tag + ": then the six plates in the picture's reading order", { got: labels.map((l) => l.id), read });
@@ -1534,7 +1539,7 @@ try {
       await picReady(page);
       const g = await page.evaluate(() => {
         const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), K = RIG.shop.room.keep, k = document.querySelector('[data-view="shop"] svg.shop-sky');
-        const plates = [...document.querySelectorAll('[data-view="shop"] [data-spot-label], [data-view="shop"] [data-shop-going]')].map((p) => { const b = p.getBoundingClientRect(); return [b.left - 3, b.top - 3, b.right + 3, b.bottom + 3]; });
+        const plates = [...document.querySelectorAll('[data-view="shop"] [data-spot-label], [data-view="shop"] [data-shop-going], [data-view="shop"] [data-shop-ready]')].map((p) => { const b = p.getBoundingClientRect(); return [b.left - 3, b.top - 3, b.right + 3, b.bottom + 3]; });
         const cx = document.createElement("canvas").getContext("2d"); cx.fillStyle = "#000"; cx.fillStyle = getComputedStyle(document.querySelector("[data-shop]")).backgroundColor; cx.fillRect(0, 0, 1, 1);
         const kb = k ? k.getBoundingClientRect() : null, c = document.querySelector("[data-shop-lines]").getBoundingClientRect();
         return { x0: M.e, x1: M.e + 1080 * M.a, top: kb && kb.height ? Math.min(kb.top, M.f) : M.f, y1: M.d * K[3] + M.f, card: c.top, plates, dock: document.querySelector(".dock").getBoundingClientRect().bottom, vw: innerWidth, dark: [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3) };
@@ -2068,6 +2073,292 @@ try {
       ok(!errors.length, tag + "no page errors", errors);
       await ctx.close();
     }
+  }
+
+  // ---- Task 5: the live shop, as tags on the picture -------------------------
+  // Nothing new is drawn on the painting. With a Get ready line the rods glow
+  // (a soft light in the sky's gold) and carry a Get ready tag beside their
+  // Learn plate: its own thumb-sized tap, to the Get ready line's own link.
+  // The Catches plate names the newest catch this phone holds; the Gear plate
+  // counts what the next season still needs, the number the Gear screen's
+  // first section shows. Each tag is worked out under its own guard, again
+  // whenever the shop is drawn and when the sky changes, and the picture is
+  // never painted again for them. No tag covers the welcome note or the chip.
+  const DEC2 = new Date("2026-12-02T12:00:00-08:00");
+  const DEC2_DAYS = ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08"];
+  // the tags as drawn now (screen px)
+  const tagsNow = (page) => page.evaluate(() => {
+    const R = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+    const v = document.querySelector('[data-view="shop"]'), shop = v && v.querySelector("[data-shop]");
+    const ready = v && v.querySelector("[data-shop-ready]"), pill = ready && ready.querySelector("b");
+    const sub = (id) => { const s = v && v.querySelector('[data-spot-label="' + id + '"] [data-plate-sub]'); if (!s) return null; const lh = parseFloat(getComputedStyle(s).fontSize); return { t: s.textContent, box: R(s), one: s.getBoundingClientRect().height < lh * 1.7, cut: s.scrollWidth > s.clientWidth + 0.5, ell: getComputedStyle(s).textOverflow, plate: R(s.parentElement) }; };
+    const line = document.querySelector('[data-shop-line="ready"]'), light = v && v.querySelector(".shop-glow");
+    return { glow: shop ? shop.getAttribute("data-glow") : null, light: light ? R(light) : null, lightPe: light ? getComputedStyle(light).pointerEvents : null,
+      ready: ready ? { href: ready.getAttribute("href"), t: ready.textContent.replace(/\s+/g, " ").trim(), box: R(ready), pill: pill ? R(pill) : null } : null,
+      line: line ? line.getAttribute("href") : null, chest: sub("chest"), gear: sub("pegboard"), painted: shop ? shop.getAttribute("data-painted") : null };
+  });
+  // every way in, its largest thumb square (every 2 px of the screen asked what a tap there opens)
+  const thumbs = (page) => page.evaluate(() => {
+    const step = 2, W = Math.ceil(innerWidth / step), H = Math.ceil(innerHeight / step), out = {};
+    const key = (e) => { const a = e && e.closest("a"); if (!a) return ""; const h = a.getAttribute("href") || a.getAttribute("xlink:href"); return a.matches("[data-shop-ready]") ? "ready" : a.closest("svg.shop-art") || a.matches("[data-spot-label]") ? h + "@shop" : ""; };
+    const map = [];
+    for (let j = 0; j < H; j++) { const row = []; for (let i = 0; i < W; i++) row.push(key(document.elementFromPoint(i * step + 1, j * step + 1))); map.push(row); }
+    for (const want of ["ready", "#/trips@shop", "#/learn@shop", "#/crew@shop", "#/gear@shop", "#/catches@shop", "#/learn/guides/year@shop"]) {
+      let best = 0, prev = new Array(W).fill(0);
+      for (let j = 0; j < H; j++) { const cur = new Array(W).fill(0); for (let i = 0; i < W; i++) if (map[j][i] === want) { cur[i] = 1 + (i ? Math.min(prev[i], cur[i - 1], prev[i - 1]) : 0); if (cur[i] > best) best = cur[i]; } prev = cur; }
+      out[want] = best * step;
+    }
+    return out;
+  });
+  const shopAgain = async (page) => { await goHash(page, "#/"); await page.waitForSelector('[data-view="shop"] [data-spot-label]'); await page.waitForTimeout(250); };
+
+  // get ready glow and tag: a Get ready line (Nov 27) lights the rods and tags them; none (Dec 2), neither
+  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
+    await page.waitForTimeout(300);
+    const t = await tagsNow(page), tag = vp.width + "x" + vp.height + " Nov 27 (Get ready: steelhead): ";
+    ok(t.glow === "rods" && !!t.light && t.lightPe === "none", tag + "the shop carries data-glow=\"rods\" and the rods' soft light, which takes no tap", t);
+    ok(t.ready && t.ready.t === "Get ready" && t.line && t.ready.href === t.line && t.ready.href === "#/trips/~steelhead-tokul/gear", tag + "and a Get ready tag to the Get ready line's own link (" + (t.ready && t.ready.href) + ")", t);
+    // the light shows behind the rack and is soft: with and without it, it lifts the middle of its
+    // box and has died away at the box's edges (no edge where it ends), the plates hidden both times
+    const gb = await page.evaluate(() => { const b = document.querySelector('[data-view="shop"] .shop-glow').getBoundingClientRect(); return { x: Math.max(0, b.left), y: b.top, width: Math.min(innerWidth, b.right) - Math.max(0, b.left), height: b.height }; });
+    await picReady(page);
+    const quiet = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-ready]{visibility:hidden!important}' });
+    const lit = decodePng(await page.screenshot({ clip: gb }));
+    const off = await page.addStyleTag({ content: ".shop-glow{visibility:hidden!important}" });
+    const dark = decodePng(await page.screenshot({ clip: gb }));
+    await off.evaluate((n) => n.remove()); await quiet.evaluate((n) => n.remove());
+    const lift = (x0, y0, x1, y1) => { let t = 0, n = 0; for (let y = Math.max(0, y0); y < Math.min(lit.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(lit.w, x1); x++) { const i = (y * lit.w + x) * lit.bpp; t += L4([lit.px[i], lit.px[i + 1], lit.px[i + 2]]) - L4([dark.px[i], dark.px[i + 1], dark.px[i + 2]]); n++; } return n ? t / n : 0; };
+    const mid = lift(Math.round(lit.w * 0.3), Math.round(lit.h * 0.3), Math.round(lit.w * 0.7), Math.round(lit.h * 0.55));
+    const rim = Math.max(lift(0, 0, lit.w, 2), lift(0, lit.h - 2, lit.w, lit.h), lift(lit.w - 2, 0, lit.w, lit.h), gb.x > 0 ? lift(0, 0, 2, lit.h) : 0);
+    ok(mid >= 2 && Math.abs(rim) <= 1.5, tag + "the light warms the wall behind the rack (by " + mid.toFixed(1) + " in its middle) and has died away at its edges (" + rim.toFixed(2) + ")", { mid, rim, gb });
+    // a tap at the tag's middle opens the Get ready line's link
+    if (t.ready && t.ready.pill) {
+      await page.mouse.click((t.ready.pill.x + t.ready.pill.r) / 2, (t.ready.pill.y + t.ready.pill.b) / 2);
+      await page.waitForFunction((h) => location.hash === h, t.ready.href, { timeout: 4000 }).catch(() => {});
+    }
+    ok(!!t.ready && await page.evaluate(() => location.hash) === t.ready.href, tag + "a tap on the tag opens it", await page.evaluate(() => location.hash));
+    ok(!errors.length, tag + "no page errors", errors);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await open({ now: DEC2, days: DEC2_DAYS });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-lines]');
+    await page.waitForTimeout(500);
+    const t = await tagsNow(page);
+    ok(!t.line && t.glow === null && !t.light && !t.ready && !(await page.evaluate(() => document.querySelector("[data-glow]"))), "Dec 2 (no Get ready line): no glow, no tag, no data-glow anywhere", t);
+    ok(!errors.length, "Dec 2: no page errors", errors);
+    await ctx.close();
+  }
+
+  // chest names the newest catch: the crew's trips held here (Squid, Nov 26 the newest); an empty cache or signed out, one line
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    ok(!(await tagsNow(page)).chest, "signed out: the Catches plate is one line");
+    await page.evaluate(CREW_STUB);
+    await shopAgain(page);
+    const t = await tagsNow(page);
+    ok(t.chest && t.chest.t === "Squid, Nov 26" && t.chest.one, "the crew's trips held here: the Catches plate's second line names the newest catch (" + (t.chest && t.chest.t) + "), one line", t.chest);
+    ok(t.chest && !/Coach|Russell|Heidi|lb|in\b/.test(t.chest.t), "no name and no size on it", t.chest && t.chest.t);
+    await goHash(page, "#/catches");
+    await page.waitForSelector('[data-view="catches"] [data-catch]');
+    const first = await page.evaluate(() => document.querySelector('[data-view="catches"] [data-catch]').textContent.replace(/\s+/g, " ").trim());
+    ok(/^Squid/.test(first) && /Nov 26/.test(first), "and it is the Catches screen's first row (" + first + ")", first);
+    // a long name: cut with an ellipsis, still one line
+    await page.evaluate(() => { const c = RIG.crew.cached; RIG.crew.cachedTrip = ((t) => (id) => { const d = t(id); return id === "t2" && d ? Object.assign({}, d, { catches: [Object.assign({}, d.catches[0], { species: "Cutthroat trout of the lower Puyallup" })] }) : d; })(RIG.crew.cachedTrip); RIG.crew.cached = c; });
+    await shopAgain(page);
+    const l = await tagsNow(page);
+    ok(l.chest && l.chest.t === "Cutthroat trout of the lower Puyallup, Nov 26" && l.chest.one && l.chest.cut && l.chest.ell === "ellipsis" && l.chest.plate.r <= 390, "a long one is one line, cut with an ellipsis, inside the screen", l.chest);
+    await page.evaluate(() => { const c = RIG.crew.cached(); RIG.crew.cached = () => Object.assign({}, c, { trips: [] }); });
+    await shopAgain(page);
+    ok(!(await tagsNow(page)).chest, "an empty cache: the Catches plate is one line");
+    await page.evaluate(() => { RIG.crew.session = () => null; });
+    await shopAgain(page);
+    ok(!(await tagsNow(page)).chest, "signed out again: one line");
+    ok(!errors.length, "no page errors naming the newest catch", errors);
+    await ctx.close();
+  }
+
+  // pegboard count matches gear: the plate's number is the Gear screen's first section's need + check, the same day
+  for (const [label, now, days] of [["Nov 27", NOW, DAYS], ["Dec 2", DEC2, DEC2_DAYS]]) {
+    const { ctx, page, errors } = await open({ now, days });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForTimeout(300);
+    const t = await tagsNow(page);
+    await goHash(page, "#/gear");
+    await page.waitForSelector('[data-view="gear"] [data-gear-n]');
+    const n = await page.evaluate(() => +document.querySelector('[data-view="gear"] [data-gear-season] [data-gear-n]').firstChild.textContent.replace(/\D/g, ""));
+    ok(n > 0 && t.gear && t.gear.t === n + " to get" && t.gear.one, label + ": the Gear plate's second line (" + (t.gear && t.gear.t) + ") is the Gear screen's first count (" + n + ")", { plate: t.gear, gear: n });
+    ok(!errors.length, label + ": no page errors counting the gear", errors);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.evaluate(() => { const N = RIG.shop.nextSeason; RIG.shop.nextSeason = function (o, a) { const b = N(o, a); return b && Object.assign({}, b, { run: Object.assign({}, b.run, { gear: b.run.gear.map((g) => Object.assign({}, g, { s: "have" })) }) }); }; });
+    await shopAgain(page);
+    ok(!(await tagsNow(page)).gear, "nothing left to get or check: the Gear plate is one line");
+    await page.evaluate(() => { RIG.shop.nextSeason = () => null; });
+    await shopAgain(page);
+    ok(!(await tagsNow(page)).gear, "no season ahead: the Gear plate is one line");
+    ok(!errors.length, "no page errors with no count", errors);
+    await ctx.close();
+  }
+
+  // a throw while working out one tag hides only that tag, said through shopWarn; the shop stands
+  {
+    const { ctx, page, errors } = await open();
+    const warns = []; page.on("console", (m) => { if (m.type() === "warning") warns.push(m.text()); });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.evaluate(CREW_STUB);
+    await shopAgain(page);
+    const all = await tagsNow(page);
+    ok(all.ready && all.chest && all.gear && all.glow === "rods", "fixture: all three tags show", all);
+    const cases = [
+      ["the newest catch", () => { window.__c = RIG.crew.cached; RIG.crew.cached = () => { throw new Error("cache gone"); }; }, () => { RIG.crew.cached = window.__c; }, (t) => !t.chest && t.gear && t.ready],
+      ["the gear count", () => { window.__n = RIG.shop.nextSeason; RIG.shop.nextSeason = (o, a) => (a === 366 ? { run: {} } : window.__n(o, a)); }, () => { RIG.shop.nextSeason = window.__n; }, (t) => !t.gear && t.chest && t.ready],
+      ["Get ready", () => { window.__l = RIG.shop.line; RIG.shop.line = function (k) { if (k === "ready") throw new Error("no season"); return window.__l.apply(this, arguments); }; }, () => { RIG.shop.line = window.__l; }, (t) => !t.ready && !t.glow && !t.light && t.chest && t.gear]];
+    for (const [what, br, fix, want] of cases) {
+      warns.length = 0;
+      await page.evaluate(br);
+      await shopAgain(page);
+      const t = await tagsNow(page), six = await page.evaluate(() => document.querySelectorAll('[data-view="shop"] svg.shop-art rect[data-spot]').length + document.querySelectorAll('[data-view="shop"] [data-spot-label]').length);
+      ok(want(t) && six === 12 && t.painted !== "bare" && warns.some((w) => /^shop: /.test(w) && w.indexOf(what === "Get ready" ? "Get ready" : what) !== -1), "a throw working out " + what + " hides only that tag, said as a warning (" + warns.filter((w) => /^shop: /.test(w)).join("; ") + "); the picture, its six ways in and the other tags stand", { t, six, warns });
+      await page.evaluate(fix);
+    }
+    ok(!errors.length, "no page errors from a throwing tag", errors);
+    await ctx.close();
+  }
+
+  // live: worked out again when the sky changes, the picture never painted again
+  {
+    const { ctx, page, errors } = await open();
+    await ctx.addInitScript(() => {
+      window.__paints = 0;
+      const R = (window.RIG = window.RIG || {}); let s;
+      Object.defineProperty(R, "shop", { configurable: true, get() { return s; }, set(v) { if (v && v.paint) { const p = v.paint; v.paint = function () { window.__paints++; return p.apply(this, arguments); }; } s = v; } });
+    });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { window.__p0 = window.__paints; window.__pic = document.querySelector('[data-view="shop"] svg.shop-art'); });
+    ok(!(await tagsNow(page)).chest, "fixture: signed out, the Catches plate is one line");
+    // a catch arrives on this phone (signed in, the crew's trips held), then the sky changes
+    await page.evaluate(CREW_STUB);
+    await page.evaluate(() => { const p = RIG.sky.palettes.night; RIG.sky.resolve = () => ({ id: "night", forced: false, p, skyName: p.name }); });
+    await page.click(".dock [data-skymode]");
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-sky") === "night", null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(200);
+    const t = await tagsNow(page), p = await page.evaluate(() => ({ paints: window.__paints - window.__p0, same: document.querySelector('[data-view="shop"] svg.shop-art') === window.__pic }));
+    ok(t.chest && t.chest.t === "Squid, Nov 26" && t.glow === "rods" && t.ready && t.gear, "the sky changes: the tags are worked out again (the newest catch shows: " + (t.chest && t.chest.t) + ")", t);
+    ok(p.paints === 0 && p.same, "and the picture is not painted again (" + p.paints + " paints, the same picture)", p);
+    ok(!errors.length, "no page errors as the sky changes", errors);
+    await ctx.close();
+  }
+
+  // tags legible and tappable: every word at 4.5 to 1 under all eight skies, with all three tags up
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.evaluate(CREW_STUB);
+    await shopAgain(page);
+    const shown = {};
+    for (const id of SKIES) {
+      await sky(page, id);
+      await picReady(page);
+      shown[id] = (await picNow(page)).file;
+      const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true });
+      const seen = ["Get ready", "Squid, Nov 26", "5 to get"].filter((w) => u.seen.some((x) => x.t === w));
+      ok(seen.length === 3 && !u.bad.length, id + " (" + shown[id] + "): the Get ready tag and both second lines are measured (" + seen.length + " of 3) and every plate and tag reads", u.bad.length ? u.bad : seen);
+    }
+    ok(!errors.length, "no page errors reading the tags", errors);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await open({ viewport: { width: 320, height: 568 } });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.evaluate(CREW_STUB);
+    await shopAgain(page);
+    for (const id of ["night", "golden", "bright", "rain"]) {
+      await sky(page, id);
+      await picReady(page);
+      const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true, width: 320, height: 568 });
+      ok(["Get ready", "Squid, Nov 26", "5 to get"].every((w) => u.seen.some((x) => x.t === w)) && !u.bad.length, "320x568 " + id + ": the tags read at the smallest size", u.bad);
+    }
+    ok(!errors.length, "no page errors reading the tags at 320", errors);
+    await ctx.close();
+  }
+  // 44 px taps and no overlaps, the first screen whole
+  for (const vp of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.evaluate(CREW_STUB);
+    await shopAgain(page);
+    const tag = vp.width + "x" + vp.height + ": ", land = vp.height < 500;
+    const t = await tagsNow(page), b = await boxes(page);
+    ok(t.ready && t.chest && t.gear, tag + "all three tags show", t);
+    const none = { x: 0, y: 0, r: 0, b: 0, w: 0, h: 0 }, rb = t.ready ? t.ready.box : none, pl = t.ready && t.ready.pill ? t.ready.pill : none;
+    ok(rb.w >= 44 - 0.01 && rb.h >= 44 - 0.01, tag + "the Get ready tag's tap is at least 44 by 44 (" + rb.w.toFixed(1) + "x" + rb.h.toFixed(1) + ")", rb);
+    const onOther = b.spots.filter((s) => over(rb, s.box)).map((s) => "tap " + s.id).concat(b.labels.filter((l) => over(rb, l.box)).map((l) => "plate " + l.id));
+    ok(!onOther.length, tag + "and it lies on no other tap area or plate", onOther);
+    ok(pl.x >= rb.x - 0.5 && pl.r <= rb.r + 0.5 && pl.y >= rb.y - 0.5 && pl.b <= rb.b + 0.5, tag + "the tag's words sit inside its own tap", { pl, rb });
+    const learn = b.labels.find((l) => l.id === "rods").box;
+    ok(Math.abs(pl.b - learn.b) <= 2.5 && Math.max(learn.x - pl.r, pl.x - learn.r) <= 30, tag + "beside the Learn plate (" + Math.round(pl.x) + " to " + Math.round(pl.r) + "; Learn " + Math.round(learn.x) + " to " + Math.round(learn.r) + ")", { pl, learn });
+    ok(b.spots.every((s) => s.box.w >= 44 - 0.01 && s.box.h >= 44 - 0.01) || land, tag + "every tap area is still at least 44 by 44", b.spots.map((s) => s.id + " " + s.box.w.toFixed(1)));
+    const share = [];
+    for (let i = 0; i < b.spots.length; i++) for (let j = i + 1; j < b.spots.length; j++) if (over(b.spots[i].box, b.spots[j].box)) share.push(b.spots[i].id + "/" + b.spots[j].id);
+    const clash = [];
+    for (let i = 0; i < b.labels.length; i++) for (let j = i + 1; j < b.labels.length; j++) if (over(b.labels[i].box, b.labels[j].box)) clash.push(b.labels[i].id + "/" + b.labels[j].id);
+    ok(!share.length && !clash.length, tag + "no two tap areas share ground and no plate covers another, with the second lines up", { share, clash });
+    const onKey = [];
+    b.labels.concat([{ id: "ready", box: pl }]).forEach((l) => b.things.forEach((th) => th.keys.forEach((k) => { if (over(l.box, k)) onKey.push(l.id + " on the " + th.id); })));
+    ok(!onKey.length, tag + "no plate or tag lies on a thing's key shape", onKey);
+    ok([t.chest, t.gear].every((s) => s && s.one) && b.labels.concat([{ box: pl }]).every((l) => l.box.y >= b.dock.b - 0.5 && l.box.b <= b.lines.y + 0.5 && l.box.x >= 0 && l.box.r <= b.vw), tag + "the second lines are one line, and every plate and tag sits under the dock, over the lines, on the screen", { chest: t.chest, gear: t.gear });
+    const sq = await thumbs(page);
+    ok(Object.entries(sq).every(([k, v]) => v >= 44 || (land && k !== "ready" && vp.width !== 844)), tag + "each way in has a thumb's square, the Get ready tag too (" + Object.entries(sq).map(([k, v]) => k.replace("@shop", "") + " " + v).join(", ") + ")", sq);
+    if (!land) ok(b.sh <= b.vh, tag + "the first screen does not scroll", [b.sh, b.vh]);
+    ok(!errors.length, tag + "no page errors", errors);
+    await ctx.close();
+  }
+
+  // tags never cover the welcome note or the trip chip: Join with a trip going, the crew's catches held,
+  // the tags worked out again under the note (the sky changes) while the picture is refitted for it
+  for (const [vw, vh] of [[320, 568], [341, 568], [360, 640], [390, 844], [844, 390]]) {
+    const { ctx, page, errors } = await welcomeJoin(vw, vh, "ZZTEST crew", true, false, false);
+    await page.evaluate(() => { const real = RIG.crew.session; const cr = { me: { id: "u", name: "Coach" }, crew: { id: "c", name: "ZZTEST crew" }, members: [], sms: true, trips: [{ id: "t2", date: "2026-11-26", status: "done", title: "Squid at Redondo", going: [], counts: { catches: 1 } }] };
+      RIG.crew.cached = () => cr; RIG.crew.cachedTrip = (id) => (id === "t2" ? { trip: cr.trips[0], catches: [{ id: "k3", species: "Squid", by: { id: "x", name: "Coach" }, at: "2026-11-26T21:10:00-08:00" }] } : null); RIG.crew.session = real; });
+    await page.evaluate(() => { const p = RIG.sky.palettes.golden; RIG.sky.resolve = () => ({ id: "golden", forced: false, p, skyName: p.name }); });
+    await page.click(".dock [data-skymode]");
+    await page.waitForTimeout(300);
+    const w = await welcomeNow(page), t = await tagsNow(page), tag = vw + "x" + vh + " the note up: ";
+    const hit = (a, b) => !!a && !!b && a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
+    // (where the picture is fitted smaller for the note, 320 and 341 wide, the floor between the rack and the chest
+    // is narrower than a thumb: the Get ready tag waits for the note to go, the light and the Get ready line stay)
+    const waits = vw <= 341 && w.s < w.sFull - 0.002;
+    ok(w.text && w.chip && t.chest && t.gear && t.glow === "rods" && (waits ? !t.ready : !!t.ready), tag + "the note, the chip, the light and the second lines are up, and the Get ready tag" + (waits ? " waits (the picture at " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + ")" : ""), { note: w.text, chip: w.chip, t });
+    const tagBoxes = [["Get ready", t.ready && t.ready.box], ["Get ready's words", t.ready && t.ready.pill], ["Catches", t.chest && t.chest.plate], ["Gear", t.gear && t.gear.plate]];
+    const hits = tagBoxes.filter(([, x]) => hit(x, w.box) || hit(x, w.chipBox)).map(([k]) => k);
+    ok(!hits.length && !w.chipCovered && w.chipHit, tag + "no tag covers the note or the chip (the picture at " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + "; the Get ready tap " + (t.ready ? t.ready.box.w.toFixed(1) + "x" + t.ready.box.h.toFixed(1) : "none") + ")", { hits, note: w.box, chip: w.chipBox });
+    // (refitted smaller for the note, the floor between the rack and the chest may be narrower than a thumb: the tag still lies on nothing else)
+    const b5 = await boxes(page), on5 = t.ready ? b5.spots.filter((x) => over(t.ready.box, x.box) || over(t.ready.pill, x.box)).map((x) => "tap " + x.id).concat(b5.labels.filter((l) => over(t.ready.box, l.box) || over(t.ready.pill, l.box)).map((l) => "plate " + l.id)) : [];
+    ok(!on5.length && (!t.ready || (t.ready.box.w >= 44 - 0.01 && t.ready.box.h >= 44 - 0.01)), tag + "a Get ready tag that shows is a thumb's tap on no other tap area or plate", { on5, ready: t.ready && t.ready.box });
+    await welcomeAway(page, tag, true);
+    const t2 = await tagsNow(page);
+    ok(t2.ready && t2.ready.box.w >= 44 - 0.01 && t2.ready.box.h >= 44 - 0.01, tag + "the note gone: the Get ready tap is a thumb's square again (" + (t2.ready ? t2.ready.box.w.toFixed(1) + "x" + t2.ready.box.h.toFixed(1) : "none") + ")", t2.ready);
+    ok(!errors.length, tag + "no page errors", errors);
+    await ctx.close();
   }
 } catch (e) {
   fail++;

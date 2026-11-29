@@ -304,7 +304,8 @@
   // Catches on the floor. The Tab key walks them in this order.
   var ORDER = ["board", "kayaks", "calendar", "pegboard", "rods", "chest"];
   // Twelve points over the pegboard (three across, four down), in the
-  // picture's pixels: where Task 5 puts the count of his lures.
+  // picture's pixels (Task 5 hangs no lure count there: the app keeps no
+  // list of owned lures; the Gear plate counts what the next season needs).
   var HOOKS = [];
   (function () {
     var p = ROOM.things.pegboard.rect, i, j;
@@ -321,6 +322,14 @@
   var TALL = 940;   // a box at least this tall is a tablet's (no phone's is): its sky band is capped
   var SKYCAP = 200; // CSS px of sky under the dock at most, on a tablet
   var SKYFADE = 48; // CSS px over which a capped band's top fades into the shop's dark
+  // The live tags (Task 5). The Get ready tag's words, "Get" over "ready",
+  // in em of the plates' type (measured: 3.82 by 2.78); the Learn plate as
+  // it draws (3.85 em; fit's plate guess, 4.2, is a generous one); a plate's
+  // second line makes it 2.82 em tall (2.9 kept), its words about .5 em a letter.
+  var TAGW = 3.85, TAGH = 2.85, LEARNW = 3.9, SUBH = 2.9, SUBEM = 0.56;
+  // How far a plate's second line may run, in picture px from its point:
+  // Catches out to the picture's right edge, Gear in toward the chest's face.
+  var SUBROOM = { chest: 330, pegboard: 216 };
 
   // The tap areas: each thing's own rect, grown about its middle to a
   // thumb's square where it is smaller on screen. Where two would meet they
@@ -334,22 +343,32 @@
   // the largest, up to NEED, at which none meet, each holding all of its
   // thing; only where that is under 44 may they yield an edge, and only as
   // far as 44 needs.
-  function grow(s, B) {
-    var ids = ORDER, pairs = [], g = 0, i, j;
-    for (i = 0; i < ids.length; i++) for (j = i + 1; j < ids.length; j++) {
-      var p = ROOM.things[ids[i]].rect, q = ROOM.things[ids[j]].rect;
-      // (they are kept apart along the way their things stand apart most)
-      var gx = Math.max(q[0] - p[2], p[0] - q[2]), gy = Math.max(q[1] - p[3], p[1] - q[3]), k = gx >= gy ? 0 : 1, first = p[k] < q[k];
-      pairs.push([first ? ids[i] : ids[j], first ? ids[j] : ids[i], k]);
+  // extra (Task 5): the Get ready tag ({ r: its rect, min: the least its
+  // tap's left and top may be, past the Learn plate }), its tap placed after
+  // the six: they keep the size they get without it (T6), it takes the
+  // largest up to NEED, the same rules round it.
+  function grow(s, B, extra) {
+    var ids = ORDER.slice(), pairs = [], g = 0, T6 = -1, i, j;
+    function rectOf(id) { return id === "ready" ? extra.r : ROOM.things[id].rect; }
+    function pairUp() {
+      pairs = [];
+      for (i = 0; i < ids.length; i++) for (j = i + 1; j < ids.length; j++) {
+        var p = rectOf(ids[i]), q = rectOf(ids[j]);
+        // (they are kept apart along the way their things stand apart most)
+        var gx = Math.max(q[0] - p[2], p[0] - q[2]), gy = Math.max(q[1] - p[3], p[1] - q[3]), k = gx >= gy ? 0 : 1, first = p[k] < q[k];
+        pairs.push([first ? ids[i] : ids[j], first ? ids[j] : ids[i], k]);
+      }
     }
+    pairUp();
     function meet(A, C, o) { return A[o].lo < C[o].lo + C[o].S - 1e-6 && C[o].lo < A[o].lo + A[o].S - 1e-6; }
     function place(T) {
       var r = {};
       ids.forEach(function (id) {
-        var o = ROOM.things[id].rect, a = [], k;
+        var o = rectOf(id), a = [], k, t = T6 >= 0 && id !== "ready" ? T6 : T;
         for (k = 0; k < 2; k++) {
-          var lo = o[k], hi = o[k + 2], S = Math.min(Math.max(hi - lo, T / s), B[k + 2] - B[k]);
-          var mn = Math.max(B[k], hi - g - S), mx = Math.min(lo + g, B[k + 2] - S);
+          // (the Get ready tag is a thumb tall wherever the room allows, however narrow its floor)
+          var lo = o[k], hi = o[k + 2], S = Math.min(Math.max(hi - lo, (id === "ready" && k ? Math.max(t, 44.25) : t) / s), B[k + 2] - B[k]);
+          var mn = Math.max(B[k], hi - g - S, id === "ready" && extra.min ? extra.min[k] : -Infinity), mx = Math.min(lo + g, B[k + 2] - S);
           a.push({ lo: Math.max(mn, Math.min(mx, (lo + hi - S) / 2)), S: S, min: mn, max: mx, o0: lo, o1: hi });
         }
         r[id] = a;
@@ -381,6 +400,11 @@
     }
     var got = solve(NEED);
     if (got.T < 44) { g = GIVE / s; got = solve(44.25); }
+    if (extra) {
+      T6 = got.T; ids.push("ready"); pairUp();
+      got = solve(NEED);
+      if (got.T < 44 && !g) { g = GIVE / s; got = solve(44.25); }
+    }
     var best = got.r;
     // the last word: whatever still meets gives way at the line between them
     pairs.forEach(function (pr) {
@@ -392,6 +416,21 @@
     var out = {};
     ids.forEach(function (id) { var a = best[id]; out[id] = [a[0].lo, a[1].lo, a[0].lo + a[0].S, a[1].lo + a[1].S]; });
     return out;
+  }
+
+  // Where the Get ready tag stands (Task 5), in picture px: its words on two
+  // lines, their foot on the Learn plate's, on the floor between the rack
+  // (its right edge 163) and the chest (307), where a thumb's tap fits
+  // between them (each may yield GIVE of its edge). Where it cannot (a
+  // picture this small: phone landscape) and the box has room past the
+  // picture's left (x, CSS px), beside the rack there, clear of its edge.
+  // learn: the Learn plate's left edge, CSS px (the tag and its tap keep a
+  // px right of it as it draws).
+  function readySlot(s, fs, x, learn) {
+    var w = (TAGW * fs) / s, h = (TAGH * fs) / s, foot = ROOM.things.rods.plate[1], R = ROOM.things.rods.rect[2], C = ROOM.things.chest.rect[0];
+    var past = (learn + LEARNW * fs + 1 - x) / s, l = Math.max((R + C - w) / 2, past);
+    if ((C - R) * s + 2 * GIVE >= 44.25 || x < 44.25 + 6) return { side: "right", r: [l, foot - h, l + w, foot], min: [past, -Infinity] };
+    return { side: "left", r: [-6 / s - w, foot - h, -6 / s, foot] };
   }
 
   // fit({ w, h, top, bottom }): where the picture goes in a box w by h (CSS
@@ -421,20 +460,45 @@
     if (!(s > 0.05)) s = 0.05;   // (a box with no room left: as small as it goes, never upside down)
     var x = (W - kw * s) / 2 - K[0] * s, y = bot - CLEAR - K[3] * s;
     var px = function (q) { return [x + q[0] * s, y + q[1] * s, x + q[2] * s, y + q[3] * s]; };
-    var tapsAt = grow(s, [-x / s, (top - y) / s, (W - x) / s, K[3]]), taps = {};
     var fs = Math.round(Math.max(10, Math.min(12, (11 * s * kw) / 390)) * 10) / 10, plates = {};
+    var subs = {}, subw = {};
     ORDER.forEach(function (id) {
-      var p = ROOM.things[id].plate, label = SPOTS.filter(function (z) { return z.id === id; })[0].label;
-      var w = (label.length * 0.62 + 1.1) * fs, h = 1.58 * fs, l = x + p[0] * s - p[2] * w, t = y + p[1] * s - p[3] * h;
+      var p = ROOM.things[id].plate, label = SPOTS.filter(function (z) { return z.id === id; })[0].label, sub = o.subs && o.subs[id] && SUBROOM[id] ? String(o.subs[id]) : "";
+      var w = (label.length * 0.62 + 1.1) * fs, h = 1.58 * fs;
+      // a second line: as wide as its words up to its room, one line (cut with a dot dot dot past it)
+      if (sub) { subs[id] = sub; subw[id] = Math.max(0, SUBROOM[id] * s - 1.1 * fs); w = Math.max(w, Math.min(sub.length * SUBEM * fs, subw[id]) + 1.1 * fs); h = SUBH * fs; }
+      var l = x + p[0] * s - p[2] * w, t = y + p[1] * s - p[3] * h;
       plates[id] = [l, t, l + w, t + h];
-      taps[id] = px(tapsAt[id]);
     });
+    // (Task 5: the Get ready tag beside the Learn plate, with a Get ready line to open; a throw there loses only it)
+    var slot = null;
+    try { slot = o.ready && o.glow === "rods" ? readySlot(s, fs, x, plates.rods[0]) : null; } catch (e) { warn("the Get ready tag's place", e); slot = null; }
+    var room = [-x / s, (top - y) / s, (W - x) / s, K[3]], tapsAt = grow(s, room, slot), taps = {};
+    ORDER.forEach(function (id) { taps[id] = px(tapsAt[id]); });
+    var ready = slot && tapsAt.ready ? { href: String(o.ready), side: slot.side, tap: px(tapsAt.ready), tapAt: tapsAt.ready, pill: px(slot.r) } : null;
+    // The tag shows where its tap holds a thumb (or, where the picture's own
+    // taps are smaller, as big as they are) and its words lie inside it, clear
+    // of the Learn plate and the chest. Where they do not (the picture fitted
+    // smaller under a welcome note on the narrowest phones) it waits, the
+    // light stays, and the six taps are as they are without it.
+    if (ready) {
+      var tp = ready.tap, pl = ready.pill, least = Infinity;
+      ORDER.forEach(function (id) { least = Math.min(least, taps[id][2] - taps[id][0], taps[id][3] - taps[id][1]); });
+      if (Math.min(tp[2] - tp[0], tp[3] - tp[1]) < Math.min(44, least) - 0.01 || pl[0] < tp[0] - 0.01 || pl[2] > tp[2] + 0.01 || pl[1] < tp[1] - 0.01 || pl[3] > tp[3] + 0.01) {
+        ready = null; tapsAt = grow(s, room); ORDER.forEach(function (id) { taps[id] = px(tapsAt[id]); });
+      }
+    }
+    // the glow: a soft light over its thing (the rack), never past its top or
+    // foot, its sides at most 20% past the thing's and never past the picture's
+    var gl = null, gid = o.glow && ROOM.things[o.glow] ? o.glow : null;
+    if (gid) { var gq = ROOM.things[gid].rect, gw = (gq[2] - gq[0]) * 0.2; gl = px([Math.max(0, gq[0] - gw), gq[1], Math.min(ROOM.w, gq[2] + gw), gq[3]]); }
     var band = Math.max(0, y);
     // a tablet's tall box: SKYCAP of sky under the dock, its top fading into the dark above
     var cut = H >= TALL && y - top > SKYCAP ? y - SKYCAP : 0, sky0 = Math.max(0, cut - SKYFADE), lo = Math.max(top, cut);
     var side = !!o.wide || x > 0.25 || W - (x + ROOM.w * s) > 0.25;
     return { s: s, x: x, y: y, pw: ROOM.w * s, ph: ROOM.h * s, w: W, h: H, top: top, bottom: bot, band: band, keep: px(K), taps: taps, tapsAt: tapsAt, plates: plates, fs: fs,
-      fade: side ? FEATHER : 0, halo: side ? HALO : 0, sky: [sky0, cut ? cut - sky0 : 0], join: JOIN, chip: band - lo >= 44 ? (lo + band) / 2 : top + 20 };
+      fade: side ? FEATHER : 0, halo: side ? HALO : 0, sky: [sky0, cut ? cut - sky0 : 0], join: JOIN, chip: band - lo >= 44 ? (lo + band) / 2 : top + 20,
+      subs: subs, subw: subw, ready: ready, glow: gl, glowId: gl ? gid : null, glowX: gl ? x + ((gq[0] + gq[2]) / 2) * s - gl[0] : 0 };
   }
 
   // The band of sky over the door: the real sky, its light, its stars and
@@ -469,7 +533,7 @@
   // (wide: the box is a column on a wider screen, its sides showing on the dark round it)
   function boxOf(el, o) {
     var w = el.clientWidth || 0;
-    return { w: w, h: el.clientHeight || 0, top: o.top, bottom: o.bottom, wide: o.wide != null ? !!o.wide : (root.innerWidth || 0) > w + 1 };
+    return { w: w, h: el.clientHeight || 0, top: o.top, bottom: o.bottom, wide: o.wide != null ? !!o.wide : (root.innerWidth || 0) > w + 1, glow: o.glow, ready: o.ready, subs: o.subs };
   }
   // Each part's place, as written into the page (paint) or set on it (place).
   // The picture's own fades (scene.css .shop-art) are a mask on the same box
@@ -496,15 +560,29 @@
       sky: across + "top:" + r1(f.sky[0]) + "px;height:" + r1(bh) + "px;--capfade:" + r1(f.sky[1]) + "px;--fade:" + f.fade + "px",
       rain: across + "top:" + r1(full) + "px;height:" + r1(Math.max(0, f.band - full)) + "px",
       chip: "top:" + r1(f.chip) + "px",
-      plate: function (id) { var p = ROOM.things[id].plate; return "left:" + r1(f.x + p[0] * f.s) + "px;top:" + r1(f.y + p[1] * f.s) + "px;--ax:" + p[2] + ";--ay:" + p[3] + ";--fs:" + f.fs + "px"; }
+      plate: function (id) { var p = ROOM.things[id].plate; return "left:" + r1(f.x + p[0] * f.s) + "px;top:" + r1(f.y + p[1] * f.s) + "px;--ax:" + p[2] + ";--ay:" + p[3] + ";--fs:" + f.fs + "px" +
+        (f.subs && f.subs[id] ? ";--subw:" + r1(f.subw[id]) + "px;--al:" + (p[2] === 1 ? "flex-end" : p[2] === 0 ? "flex-start" : "center") : ""); },
+      // (Task 5) the rack's light: its box, the light's middle across it (--gx)
+      glow: f.glow ? "left:" + r1(f.glow[0]) + "px;top:" + r1(f.glow[1]) + "px;width:" + r1(f.glow[2] - f.glow[0]) + "px;height:" + r1(f.glow[3] - f.glow[1]) + "px;--gx:" + r1(f.glowX) + "px" : "",
+      // the Get ready tag: its tap's box; its words' middle (--px) and foot (--pb) in it
+      ready: f.ready ? "left:" + r1(f.ready.tap[0]) + "px;top:" + r1(f.ready.tap[1]) + "px;width:" + r1(f.ready.tap[2] - f.ready.tap[0]) + "px;height:" + r1(f.ready.tap[3] - f.ready.tap[1]) +
+        "px;--fs:" + f.fs + "px;--px:" + r1((f.ready.pill[0] + f.ready.pill[2]) / 2 - f.ready.tap[0]) + "px;--pb:" + r1(f.ready.tap[3] - f.ready.pill[3]) + "px" : ""
     };
   }
 
-  // paint(el, { glow, top, bottom, going }): the shop into el, fitted to
-  // el's own box. top: where the dock's foot is, in CSS px from el's top;
-  // bottom: where the lines card's top is (el's foot when the card sits
-  // below the picture). glow: a spot's id, marked for Task 5's Get ready
-  // glow. going: the cards in the trip in progress (0 or none: no trip),
+  // The live tags' markup (Task 5): the rack's light, a plate's second
+  // line, the Get ready tag (its words in a plate's look, its tap round them).
+  function glowHtml(b) { return '<i class="shop-glow" aria-hidden="true" style="' + b.glow + '"></i>'; }
+  function subHtml(t) { return '<span class="shop-sub" data-plate-sub>' + esc(t) + "</span>"; }
+  function readyHtml(f, b) { return '<a class="shop-ready" href="' + esc(f.ready.href) + '" data-shop-ready style="' + b.ready + '"><b>Get ready</b></a>'; }
+
+  // paint(el, { glow, ready, subs, top, bottom, going }): the shop into el,
+  // fitted to el's own box. top: where the dock's foot is, in CSS px from
+  // el's top; bottom: where the lines card's top is (el's foot when the card
+  // sits below the picture). glow: a spot's id that glows (Task 5: "rods",
+  // with a Get ready line), el marked data-glow; ready: that line's link,
+  // for the Get ready tag beside the rods' plate; subs: a plate's second
+  // line by spot id (chest, pegboard). going: the cards in the trip in progress (0 or none: no trip),
   // which says so in a few words over the picture's top, a way to Hot
   // Trips. Day or night is not asked: scene.css shows the sky's picture.
   // Returns { hooks }: twelve points over the pegboard, in picture pixels.
@@ -530,13 +608,47 @@
     var going = o.going > 0 ? '<a class="chip shop-going" href="#/trips" data-shop-going style="' + b.chip + '"><i></i><span>' +
       o.going + (o.going === 1 ? " card" : " cards") + " in this trip</span></a>" : "";
     // the plates in the order the eye reads the picture (the trip chip, at its top, first)
+    // (the Get ready tag read beside the rods' plate: after it on the floor, before it where it stands left of the rack)
     var tags = ORDER.map(function (id) {
-      var x = SPOTS.filter(function (z) { return z.id === id; })[0];
-      return '<a class="shop-tag" href="' + x.href + '" data-spot-label="' + id + '" style="' + b.plate(id) + '">' + esc(x.label) + "</a>";
+      var x = SPOTS.filter(function (z) { return z.id === id; })[0], sub = f.subs[id], tg = f.ready && id === "rods" ? readyHtml(f, b) : "";
+      var plate = '<a class="shop-tag" href="' + x.href + '" data-spot-label="' + id + '" style="' + b.plate(id) + '"' + (sub ? " data-sub" : "") + ">" + esc(x.label) + (sub ? subHtml(sub) : "") + "</a>";
+      return tg && f.ready.side === "left" ? tg + plate : plate + tg;
     }).join("");
-    el.innerHTML = halo + sky + art + rain + going + tags;
+    el.innerHTML = halo + sky + art + (f.glow ? glowHtml(b) : "") + rain + going + tags;
     el.setAttribute("data-painted", f.w + "x" + f.h);
+    if (f.glowId) el.setAttribute("data-glow", f.glowId); else if (el.removeAttribute) el.removeAttribute("data-glow");
     return { hooks: HOOKS.slice() };
+  }
+
+  // The live tags on a painted shop, made, moved or taken away to match f,
+  // the nodes that stay kept (a tag with the keyboard keeps it). Each under
+  // its own guard: a slip hides only that tag.
+  function tagsPlace(el, f, b) {
+    var q = function (sel) { return el.querySelector(sel); };
+    try {
+      var gl = q("i.shop-glow");
+      if (f.glow) { if (gl) gl.setAttribute("style", b.glow); else q("svg.shop-art").insertAdjacentHTML("afterend", glowHtml(b)); el.setAttribute("data-glow", f.glowId); }
+      else { if (gl) gl.parentNode.removeChild(gl); el.removeAttribute("data-glow"); }
+      ORDER.forEach(function (id) { var r = q('svg.shop-art rect[data-spot="' + id + '"]'), a = r && r.parentNode; if (a) { if (f.glowId === id) a.setAttribute("data-glow", ""); else a.removeAttribute("data-glow"); } });
+    } catch (e) { warn("the glow", e); }
+    ORDER.forEach(function (id) {
+      try {
+        var p = q('[data-spot-label="' + id + '"]'), sp = p && p.querySelector("[data-plate-sub]"), t = f.subs[id];
+        if (!p) return;
+        if (t) { if (!sp) p.insertAdjacentHTML("beforeend", subHtml(t)); else if (sp.textContent !== t) sp.textContent = t; p.setAttribute("data-sub", ""); }
+        else { if (sp) p.removeChild(sp); p.removeAttribute("data-sub"); }
+      } catch (e) { warn("the " + id + " plate's second line", e); }
+    });
+    try {
+      var rt = q("[data-shop-ready]"), L = q('[data-spot-label="rods"]');
+      if (!f.ready || !L) { if (rt) rt.parentNode.removeChild(rt); return; }
+      var left = f.ready.side === "left";
+      if (!rt) { L.insertAdjacentHTML(left ? "beforebegin" : "afterend", readyHtml(f, b)); return; }
+      if (rt.getAttribute("href") !== f.ready.href) rt.setAttribute("href", f.ready.href);
+      rt.setAttribute("style", b.ready);
+      // (read beside the rods' plate, on the side it stands)
+      if (left ? rt.nextElementSibling !== L : rt.previousElementSibling !== L) L.parentNode.insertBefore(rt, left ? L : L.nextSibling);
+    } catch (e) { warn("the Get ready tag", e); }
   }
 
   // place(el, { top, bottom }): fit what paint drew to el's box and the
@@ -555,6 +667,7 @@
       if (p) p.setAttribute("style", b.plate(id));
     });
     [["i.shop-halo", b.halo], ["svg.shop-sky", b.sky], ["[data-rain]", b.rain], ["[data-shop-going]", b.chip]].forEach(function (x) { var e = q(x[0]); if (e) e.setAttribute("style", x[1]); });
+    tagsPlace(el, f, b);
     el.setAttribute("data-painted", f.w + "x" + f.h);
     return { hooks: HOOKS.slice() };
   }

@@ -603,5 +603,136 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(LP && text(LP) === L.line && LP.lead.length && LP.time.length && steps(LP)[3].indexOf("Sat") === 0, "lines()' own later-day line (" + L.line + ") steps down to Sat, its time kept", LP && steps(LP));
 }
 
+// ---- Task 5: the live shop, as tags on the picture ---------------------------
+// Nothing new is drawn on the painting: the rods glow and carry a Get ready
+// tag when there is a Get ready line, the Catches plate names the newest
+// catch on this phone, and the Gear plate counts what the next season still
+// needs, the same number the Gear screen shows.
+{
+  const html = readFileSync(resolve(ROOT, "rigs", "index.html"), "utf8");
+  // a function in index.html, whole (its braces matched)
+  const fn = (name) => {
+    const i = html.indexOf("\n  function " + name + "(");
+    if (i < 0) return "";
+    let d = 0, j = html.indexOf("{", i);
+    for (; j < html.length; j++) { if (html[j] === "{") d++; else if (html[j] === "}" && --d === 0) break; }
+    return html.slice(i + 1, j + 1);
+  };
+  const DAY3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const parts = ["isoDay", "dayDate", "tripDay", "crewSt", "catchesNewest", "newestCatch"].map(fn);
+  ok(parts.every(Boolean), "newestCatch, catchesNewest and tripDay are functions in index.html", ["isoDay", "dayDate", "tripDay", "crewSt", "catchesNewest", "newestCatch"].filter((n, i) => !parts[i]));
+  const make = (session, cr, whole) => {
+    const R = { crew: { session: () => session, cached: () => cr, cachedTrip: (id) => whole[id] || null } };
+    try { return new Function("RIG", "DAY3", "MON3", parts.join("\n") + "\nreturn { newestCatch: newestCatch, catchesNewest: catchesNewest };")(R, DAY3, MON3); }
+    catch (e) { return { newestCatch: () => "threw: " + e.message, catchesNewest: () => [] }; }
+  };
+  const ses = { token: "t", userId: "u" };
+  const tA = { id: "tA", date: "2026-11-20", title: "Coho on the Green" }, tB = { id: "tB", date: "2026-11-24", title: "Chum at Kennedy Creek" };
+  const a1 = { id: "a1", species: "coho", at: "2026-11-21T10:00:00-08:00", lengthIn: 22 }, b1 = { id: "b1", species: "chum", at: null };
+  // a catch with no time counts on its trip's day: Nov 24 is after Nov 21
+  const A = parts.every(Boolean) ? make(ses, { trips: [tA, tB] }, { tA: { trip: tA, catches: [a1] }, tB: { trip: tB, catches: [b1] } }).newestCatch() : null;
+  ok(A && A.species === "Chum" && A.tripId === "tB" && A.at === null && A.day === "Nov 24", "newest catch picks by at, then trip date: a catch with no time counts on its trip's day (Chum, Nov 24 beats a coho logged Nov 21)", A);
+  const tB2 = Object.assign({}, tB, { date: "2026-11-19" });
+  const B = parts.every(Boolean) ? make(ses, { trips: [tB2, tA] }, { tA: { trip: tA, catches: [a1] }, tB: { trip: tB2, catches: [b1] } }).newestCatch() : null;
+  ok(B && B.species === "Coho" && B.tripId === "tA" && B.at === a1.at && B.day === "Nov 21", "and a catch's own time beats an older trip's day (Coho, Nov 21 over a Nov 19 trip's chum)", B);
+  // within a trip, the later time wins
+  const a2 = { id: "a2", species: "pink", at: "2026-11-21T15:30:00-08:00" };
+  const C = parts.every(Boolean) ? make(ses, { trips: [tA] }, { tA: { trip: tA, catches: [a2, a1] } }).catchesNewest({ trips: [tA] }) : [];
+  ok(C.length === 2 && C[0].c.id === "a2" && C[1].c.id === "a1", "catchesNewest lists every held catch, newest first", C.map((x) => x.c && x.c.id));
+  // nothing to name: signed out, nothing held, no catches, a trip never opened on this phone
+  const none = parts.every(Boolean) ? [make(null, { trips: [tA] }, { tA: { trip: tA, catches: [a1] } }), make(ses, { trips: [] }, {}), make(ses, { trips: [tA] }, { tA: { trip: tA, catches: [] } }), make(ses, { trips: [tA] }, {})].map((m) => m.newestCatch()) : ["missing"];
+  ok(none.every((x) => x === null), "no newest catch when signed out, with nothing held, with no catches, or with only a trip never opened here", none);
+  // one rule, written once: the Catches screen's order is catchesNewest's
+  const rc = fn("renderCatches");
+  // (a catch's time read as its key: the comments' own times are another thing)
+  const KEY = /c\.at \? Date\.parse\(c\.at\) : NaN/g;
+  const key1 = new RegExp(KEY.source);
+  ok(/catchesNewest\(/.test(rc) && !key1.test(rc) && (html.match(KEY) || []).length === 1 && /catchesNewest\(/.test(fn("newestCatch")) && key1.test(fn("catchesNewest")),
+    "the Catches screen's order and the shop's newest catch are one rule (catchesNewest), written once", { renderCatches: /catchesNewest\(/.test(rc), copies: (html.match(KEY) || []).length });
+  // the pegboard's count: the Gear screen's own path (nextSeason with no 30 day limit, then gearSum), written once
+  const sg = fn("seasonGear");
+  ok(/nextSeason\(\{ today: todayIso\(\) \}, 366\)/.test(sg) && /gearSum\(/.test(sg) && /seasonGear\(/.test(fn("gearDraw")) && /seasonGear\(/.test(fn("shopTagsWork")) && (html.match(/nextSeason\(/g) || []).length === 1,
+    "the Gear plate's number and the Gear screen's first section are one path (seasonGear: nextSeason for a year, then gearSum), written once", { seasonGear: sg.slice(0, 200), calls: (html.match(/nextSeason\(/g) || []).length });
+  // each tag under its own guard, logged through shopWarn
+  const tw = fn("shopTagsWork");
+  ok((tw.match(/try \{/g) || []).length >= 3 && (tw.match(/shopWarn\(/g) || []).length >= 3, "each tag is worked out under its own guard, a throw said through shopWarn", tw.slice(0, 300));
+
+  // the picture's own part: fit places the tags with everything else
+  const TAGS = { glow: "rods", ready: "#/trips/~steelhead-tokul/gear", subs: { chest: "Cutthroat trout, Nov 22", pegboard: "9 to get" } };
+  const over = (a, b) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01;
+  const sizes = [[320, 568], [341, 568], [360, 640], [375, 667], [390, 664], [390, 844], [430, 932], [768, 1024], [1280, 800], [844, 390], [568, 320]];
+  const bad = [], small = [], moved = [];
+  for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+    const under = vh < 500, w = Math.min(vw, 430), hgt = vh - 28, bottom = under ? hgt : hgt - card, wide = vw > 430, tag = vw + "x" + vh + (under ? "" : " " + card);
+    // (the longest card is real only where Today has two lines: short phones hold it to one)
+    if (card === 255 && vh < 620) continue;
+    const f0 = S.fit({ w, h: hgt, top: 70, bottom, wide }), f = S.fit(Object.assign({ w, h: hgt, top: 70, bottom, wide }, TAGS));
+    if (!f.ready || !f.ready.tap || !f.ready.pill) { bad.push(tag + ": no Get ready tag"); continue; }
+    const t = f.ready.tap, p = f.ready.pill;
+    // a thumb's square where the picture's own taps hold one (landscape at 568x320 is under 44 for all of them: Task 3R)
+    const own = Math.min(...Object.values(f0.taps).map((q) => Math.min(q[2] - q[0], q[3] - q[1])));
+    if (Math.min(t[2] - t[0], t[3] - t[1]) < Math.min(44, own) - 0.01) small.push(tag + " " + (t[2] - t[0]).toFixed(1) + "x" + (t[3] - t[1]).toFixed(1) + " (own " + own.toFixed(1) + ")");
+    Object.keys(f.taps).forEach((id) => { if (over(t, f.taps[id])) bad.push(tag + ": the Get ready tap on " + id + "'s"); });
+    // (the Learn plate as it draws, 3.85 em measured: fit's plate guess, 4.2 em, is a generous one; the smoke measures the page)
+    const drawn = (id) => (id === "rods" ? [f.plates.rods[0], f.plates.rods[1], f.plates.rods[0] + 3.9 * f.fs, f.plates.rods[3]] : f.plates[id]);
+    Object.keys(f.plates).forEach((id) => { if (over(t, drawn(id))) bad.push(tag + ": the Get ready tap on the " + id + " plate"); if (over(p, drawn(id))) bad.push(tag + ": the Get ready tag on the " + id + " plate"); });
+    if (p[0] < t[0] - 0.01 || p[1] < t[1] - 0.01 || p[2] > t[2] + 0.01 || p[3] > t[3] + 0.01) bad.push(tag + ": the tag is not inside its own tap " + p.map(Math.round) + " in " + t.map(Math.round));
+    if (t[3] > bottom - 8 + 0.01 || t[1] < 70 - 0.01 || t[0] < -0.01 || t[2] > w + 0.01) bad.push(tag + ": the Get ready tap leaves the room " + t.map(Math.round));
+    Object.keys(S.room.things).forEach((id) => S.room.things[id].key.forEach((k) => { const kk = [f.x + k[0] * f.s, f.y + k[1] * f.s, f.x + k[2] * f.s, f.y + k[3] * f.s]; if (over(p, kk)) bad.push(tag + ": the Get ready tag on the " + id + "'s key shape"); }));
+    // beside the Learn plate: on its row (feet within a px or two), never further than a thumb from it
+    const L = f.plates.rods;
+    if (Math.abs(p[3] - L[3]) > 2 || Math.max(L[0] - p[2], p[0] - L[2]) > 30) bad.push(tag + ": the tag is not beside the Learn plate " + p.map(Math.round) + " / " + L.map(Math.round));
+    // the six keep their thumbs: none overlaps another, each holds its thing within 2 px, each as big as its own fit gives it
+    Object.keys(f.taps).forEach((id, i, ids) => {
+      const q = f.taps[id], r = S.room.things[id].rect, th = [f.x + r[0] * f.s, f.y + r[1] * f.s, f.x + r[2] * f.s, f.y + r[3] * f.s], q0 = f0.taps[id];
+      if (q[0] > th[0] + 2.01 || q[1] > th[1] + 2.01 || q[2] < th[2] - 2.01 || q[3] < th[3] - 2.01) bad.push(tag + ": " + id + " no longer holds its thing");
+      if (Math.min(q[2] - q[0], q[3] - q[1]) < Math.min(44, q0[2] - q0[0], q0[3] - q0[1]) - 0.01) bad.push(tag + ": " + id + " shrank under its thumb " + (q[2] - q[0]).toFixed(1));
+      ids.slice(i + 1).forEach((j) => { if (over(q, f.taps[j])) bad.push(tag + ": " + id + " overlaps " + j); });
+      if (vw >= 390 && vh >= 620 && card === 190 && q.some((v, k) => Math.abs(v - q0[k]) > 0.01)) moved.push(tag + " " + id);
+    });
+    // plates with a second line: none on a key shape or another plate, all between the dock and the card, inside the box
+    Object.keys(f.plates).forEach((id, i, ids) => {
+      const q = f.plates[id];
+      Object.keys(S.room.things).forEach((th) => S.room.things[th].key.forEach((k) => { const kk = [f.x + k[0] * f.s, f.y + k[1] * f.s, f.x + k[2] * f.s, f.y + k[3] * f.s]; if (over(q, kk)) bad.push(tag + ": the " + id + " plate on the " + th + "'s key shape"); }));
+      ids.slice(i + 1).forEach((j) => { if (over(q, f.plates[j])) bad.push(tag + ": " + id + " plate on " + j + "'s"); });
+      if (q[3] > bottom - 0.01 || q[1] < 70 || q[0] < 4 - 0.01 || q[2] > w - 4 + 0.01) bad.push(tag + ": " + id + " plate out of the room " + q.map(Math.round));
+    });
+    ["chest", "pegboard"].forEach((id) => { if (!(f.plates[id][3] - f.plates[id][1] > f0.plates[id][3] - f0.plates[id][1] + 0.9 * f.fs)) bad.push(tag + ": the " + id + " plate has no room for its second line"); if (!(f.subw && f.subw[id] >= 3.5 * f.fs)) bad.push(tag + ": the " + id + " plate's second line has no width (" + (f.subw && f.subw[id]) + ")"); });
+    // the glow lies over the rod rack, no higher than its top (never under a note above the six things)
+    const g = f.glow, r = S.room.things.rods.rect, rr = [f.x + r[0] * f.s, f.y + r[1] * f.s, f.x + r[2] * f.s, f.y + r[3] * f.s];
+    if (!g || g[0] > rr[0] + 0.01 || g[2] < rr[2] - 0.01 || g[1] < rr[1] - 0.01 || g[3] > rr[3] + 0.01 || g[1] > rr[1] + (rr[3] - rr[1]) * 0.2) bad.push(tag + ": the glow is not over the rod rack " + (g || []).map(Math.round) + " / " + rr.map(Math.round));
+    // no tags: nothing of them, and the picture's own fit unchanged
+    if (f0.ready || f0.glow) bad.push(tag + ": a tag with nothing to say");
+  }
+  ok(!small.length, "the Get ready tag is a thumb's tap: at least 44 by 44 at every phone size (as big as the picture's own taps where those are smaller)", small);
+  ok(!bad.length, "tags at every size: the Get ready tag beside the Learn plate, inside its own tap, on no other tap, plate or key shape; the six taps keep their thumbs; plates with a second line clear of every key shape and plate; the glow over the rack", bad.slice(0, 14));
+  ok(!moved.length, "where there is room (390 wide and up, upright) the tags move none of the six taps", moved);
+  // where the floor between the rack and the chest cannot hold a thumb (320 wide with the picture fitted
+  // about 10% smaller under a welcome note: the dock's foot 28 px lower) the tag waits, the light stays,
+  // and the six taps are what they are without it
+  const fw0 = S.fit({ w: 320, h: 540, top: 98, bottom: 350 }), fw = S.fit(Object.assign({ w: 320, h: 540, top: 98, bottom: 350 }, TAGS));
+  ok(fw.s < 0.27 && fw.ready === null && !!fw.glow && JSON.stringify(fw.taps) === JSON.stringify(fw0.taps) && fw.subs.chest && fw.subs.pegboard,
+    "too narrow a floor for a thumb (scale " + fw.s.toFixed(3) + "): no Get ready tag, the light and the second lines stay, the six taps as without it", { s: fw.s, ready: fw.ready });
+  const e5 = { clientWidth: 390, clientHeight: 816, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+  S.paint(e5, Object.assign({ top: 70, bottom: 626 }, TAGS));
+  const m5 = e5.innerHTML, rt = (/<a [^>]*data-shop-ready[^>]*>[\s\S]*?<\/a>/.exec(m5) || [""])[0];
+  ok(e5.attrs["data-glow"] === "rods" && /class="shop-glow"/.test(m5) && /href="#\/trips\/~steelhead-tokul\/gear"/.test(rt) && />Get ready</.test(rt), "paint: the shop carries data-glow=\"rods\", the glow and a Get ready tag to the Get ready line's own link", { attrs: e5.attrs, tag: rt });
+  const sub = (id) => (new RegExp('data-spot-label="' + id + '"[^>]*>[^<]*<span class="shop-sub" data-plate-sub>([^<]*)<').exec(m5) || [])[1];
+  ok(sub("chest") === "Cutthroat trout, Nov 22" && sub("pegboard") === "9 to get" && ["board", "kayaks", "calendar", "rods"].every((id) => sub(id) === undefined), "paint: the Catches and Gear plates carry their second lines, the others none", { chest: sub("chest"), pegboard: sub("pegboard") });
+  const dom5 = [...m5.matchAll(/data-spot-label="([a-z]+)"|data-shop-ready/g)].map((x) => x[1] || "ready");
+  ok(dom5.join() === "board,kayaks,calendar,pegboard,rods,ready,chest", "the Get ready tag is read (and tabbed) after Learn, before Catches", dom5);
+  const e6 = { clientWidth: 390, clientHeight: 816, innerHTML: "", attrs: { "data-glow": "rods" }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+  S.paint(e6, { top: 70, bottom: 626, glow: null, ready: null, subs: {} });
+  ok(!("data-glow" in e6.attrs) && !/shop-glow|data-shop-ready|data-plate-sub/.test(e6.innerHTML), "with nothing to say: no glow, no attribute, no tag, one-line plates", { attrs: e6.attrs });
+  // the light is the sky's own gold, soft and round, nothing drawn: no edge, no outline
+  const css5 = readFileSync(resolve(ROOT, "rigs", "scene.css"), "utf8"), gl = (/\.shop-glow\{([^}]*)\}/.exec(css5) || [])[1] || "";
+  ok(/radial-gradient\([^;]*var\(--gold\)/.test(gl) && /pointer-events:none/.test(gl) && !/border|outline|box-shadow|url\(/.test(gl), "the glow is a radial light in the sky's gold, untappable, with no edge or outline", gl);
+  const sb = (/\.shop-sub\{([^}]*)\}/.exec(css5) || [])[1] || "";
+  ok(/white-space:nowrap/.test(sb) && /overflow:hidden/.test(sb) && /text-overflow:ellipsis/.test(sb) && /max-width:var\(--subw/.test(sb), "a second line is one line, cut with an ellipsis when long", sb);
+  // the browser files stay ES5 and say no em dash
+  const shopSrc = readFileSync(resolve(ROOT, "rigs", "shop.js"), "utf8");
+  ok(!/=>|\blet |\bconst |\?\.|\(\?<[=!]|—/.test(shopSrc), "shop.js stays ES5 (no arrow, let, const, optional chaining or lookbehind) and has no em dash", (/=>|\blet |\bconst |\?\.|\(\?<[=!]|—/.exec(shopSrc) || [""])[0]);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

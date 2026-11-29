@@ -3065,6 +3065,28 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (!RIG.crew || !RIG.crew.session()) return;
     RIG.crew.state().then(null, function () { /* the saved state stands */ });
   }
+  // The live tags on the picture (Task 5): the rods glow with a Get ready
+  // tag to the Get ready line's own link when there is one (shopReady, the
+  // line as last drawn), the Catches plate names the newest catch on this
+  // phone, the Gear plate counts what the next season still needs (the Gear
+  // screen's own count). Each is worked out under its own guard: one that
+  // throws is said and hides only itself. shopBox hands them to the
+  // picture, so every paint and refit places them with it.
+  var shopReady = null, shopTags = { glow: null, ready: null, subs: {} };
+  function shopTagsWork() {
+    var t = { glow: null, ready: null, subs: {} };
+    try { if (shopReady && shopReady.line && shopReady.href) { t.ready = String(shopReady.href); t.glow = "rods"; } } catch (e) { shopWarn("the Get ready tag", e); }
+    try { var k = newestCatch(); if (k && k.species) t.subs.chest = k.species + (k.day ? ", " + k.day : ""); } catch (e) { shopWarn("the newest catch", e); }
+    try { var g = seasonGear(); if (g && g.n > 0) t.subs.pegboard = g.n + " to get"; } catch (e) { shopWarn("the gear count", e); }
+    shopTags = t;
+  }
+  // The tags worked out again and placed with the picture (a refit: nothing
+  // is painted again), when the sky or the crew's saved state changes.
+  function shopTagsLive() {
+    if (!onShop()) return;
+    shopTagsWork();
+    shopFit();
+  }
   // Where the picture may go in its box, as shop.js wants it: the dock's
   // foot (top) and the lines card's top (bottom; the box's foot when the
   // card sits below the picture, in landscape, or is not there), in CSS px
@@ -3082,7 +3104,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       top = (up && up.firstElementChild === dock ? up.getBoundingClientRect().top + up.clientTop + (parseFloat(getComputedStyle(up).paddingTop) || 0) + (parseFloat(getComputedStyle(dock).marginTop) || 0) + d.height : d.bottom) - at;
     }
     var bottom = card && !card.hidden && card.offsetHeight ? Math.min(h, card.getBoundingClientRect().top - at) : h;
-    var o = { glow: null, top: top, bottom: bottom, going: state.cards.length };
+    var o = { glow: shopTags.glow, ready: shopTags.ready, subs: shopTags.subs, top: top, bottom: bottom, going: state.cards.length };
     if (welcomeEl) { try { o.top = welcomeRoom(el, o, !!card && !card.hidden && card.offsetHeight > 0 && card.getBoundingClientRect().top - at >= h - 0.5); } catch (x) { shopWarn("the welcome's room", x); } }
     return o;
   }
@@ -3097,9 +3119,9 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         // a trip in progress says so over its top (its bar stays on Hot Trips).
         // a plate that has the keyboard keeps it through a new paint
         // (the trip chip too: it has no label, so it is kept by its own mark)
-        var had = document.activeElement, keep = had && had !== el && el.contains(had) ? (had.getAttribute("data-spot-label") || (had.hasAttribute("data-shop-going") ? "*going" : null)) : null;
+        var had = document.activeElement, keep = had && had !== el && el.contains(had) ? (had.getAttribute("data-spot-label") || (had.hasAttribute("data-shop-going") ? "*going" : had.hasAttribute("data-shop-ready") ? "*ready" : null)) : null;
         RIG.shop.paint(el, shopBox(el));
-        if (keep) { var back = el.querySelector(keep === "*going" ? "[data-shop-going]" : '[data-spot-label="' + keep + '"]'); if (back) back.focus(); }
+        if (keep) { var back = el.querySelector(keep === "*going" ? "[data-shop-going]" : keep === "*ready" ? "[data-shop-ready]" : '[data-spot-label="' + keep + '"]'); if (back) back.focus(); }
         el.classList.remove("bare");
         // a new painting brings a new trip chip at its painted place: a welcome
         // note that is up places itself, and the chip, again (its own guard:
@@ -3195,8 +3217,11 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var today = shopLineOf("today", o);
     // Nothing saved and nothing coming: say so, never "checking" forever.
     if (today && today.loading && (shopFailed || !plannerReady())) today = { head: "Today", line: "The forecast did not load", href: "#/trips", when: "This week" };
-    host.innerHTML = shopLineHtml("today", today) + shopLineHtml("learn", shopLineOf("learn", o)) + shopLineHtml("ready", shopLineOf("ready", o));
+    shopReady = shopLineOf("ready", o);
+    host.innerHTML = shopLineHtml("today", today) + shopLineHtml("learn", shopLineOf("learn", o)) + shopLineHtml("ready", shopReady);
     host.hidden = !host.innerHTML;
+    // (the tags with the lines: the picture places them in the same fit)
+    shopTagsWork();
     shopFit();
   }
   // The picture sits between the dock and the card: when either moves (the
@@ -3249,7 +3274,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     // three lines and the shop stays the whole first screen.
     app.innerHTML = topHtml("home", "", "sound") +
       '<div data-view="shop"><div class="shop" data-shop></div><div class="float shop-lines" data-shop-lines></div></div>';
-    shopFailed = false;
+    shopFailed = false; shopReady = null; shopTags = { glow: null, ready: null, subs: {} };
     // Each step has its own guard: whatever throws, the rest still draws and
     // the boot goes on.
     // the lines first (shopLinesFill paints the picture once they are in)
@@ -3283,11 +3308,21 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var n = s.need + s.check;
     return n ? n + (n === 1 ? " thing" : " things") : "You have the gear";
   }
+  // The next season's gear, counted once for the Gear screen's first
+  // section and the shop's Gear plate (the shop's own pick, RIG.shop.
+  // nextSeason with no 30 day limit, then gearSum): { first, gs, n (to get
+  // or check) }, or null when no season is ahead.
+  function seasonGear() {
+    var first = RIG.shop && RIG.shop.nextSeason ? RIG.shop.nextSeason({ today: todayIso() }, 366) : null;
+    if (!first) return null;
+    var gs = gearSum(first.run);
+    return { first: first, gs: gs, n: gs.need + gs.check };
+  }
   function gearDraw() {
     var host = app.querySelector("[data-gear-body]");
     if (!host) return;
-    var runs = (RIG.trips && RIG.trips.runs) || {}, html = "", first = null, lead = true, also = [];
-    try { first = RIG.shop && RIG.shop.nextSeason ? RIG.shop.nextSeason({ today: todayIso() }, 366) : null; } catch (e) { first = null; shopWarn("gear: next season", e); }
+    var runs = (RIG.trips && RIG.trips.runs) || {}, html = "", first = null, sg = null, lead = true, also = [];
+    try { sg = seasonGear(); first = sg && sg.first; } catch (e) { first = sg = null; shopWarn("gear: next season", e); }
     function card(inner) { var c = lead ? "float list" : "panel list"; lead = false; return '<div class="' + c + '">' + inner + "</div>"; }
     // The week, one section a plan: the plan's days in its heading.
     var plans = [], byPlan = {};
@@ -3305,7 +3340,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       });
     } catch (e) { shopWarn("gear: the week", e); plans = []; }
     if (first) {
-      var href = "#/trips/" + encodeURIComponent("~" + first.plan.id) + "/gear", gs = gearSum(first.run), n = gs.need + gs.check;
+      var href = "#/trips/" + encodeURIComponent("~" + first.plan.id) + "/gear", gs = sg.gs, n = sg.n;
       var sp = findSpecies(first.plan.species), plate = sp ? fishHtml(sp.id, "art", true) : "";
       var sub = [gs.need ? gs.need + " to get" : "", gs.check ? gs.check + " to check" : "", gs.have ? gs.have + " you own" : ""].filter(Boolean).join(", ");
       if (also.length) sub += (sub ? ". " : "") + "Also on your week: " + also.join(", ");
@@ -3340,6 +3375,37 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       try { lastPlan = planFrom(data); gearDraw(); } catch (e) { shopWarn("gear: drawing the week", e); }
     }, function () { /* the list stands without the week */ });
   }
+  // Every catch in the crew trips this phone holds, newest first: by the
+  // time it was logged (at), or its trip's date when it has none. The
+  // Catches screen lists them in this order and the shop's Catches plate
+  // names the first (newestCatch), so the two never disagree. st: the saved
+  // crew state; each trip's catches come from the copy saved on the phone.
+  // Each: { c, t, trip, key, when (a Date, or null), day ("Nov 22" or ""),
+  // name (its fish, said with a capital) }.
+  function catchesNewest(st) {
+    var out = [];
+    ((st && st.trips) || []).forEach(function (t) {
+      var d = null;
+      try { d = RIG.crew.cachedTrip ? RIG.crew.cachedTrip(t.id) : null; } catch (e) { d = null; }
+      if (!d || !d.catches) return;
+      var trip = d.trip || t;
+      d.catches.forEach(function (c) {
+        var at = c.at ? Date.parse(c.at) : NaN, when = isNaN(at) ? null : new Date(at), sp = String(c.species || "Fish");
+        out.push({ c: c, t: t, trip: trip, key: isNaN(at) ? (Date.parse(trip.date) || 0) : at, when: when, day: when ? MON3[when.getMonth()] + " " + when.getDate() : tripDay(trip),
+          name: sp.charAt(0).toUpperCase() + sp.slice(1) });
+      });
+    });
+    out.sort(function (a, b) { return b.key - a.key; });
+    return out;
+  }
+  // The newest catch on this phone, for the shop's Catches plate:
+  // { species, at, tripId, day }, or null (signed out, nothing held, none).
+  function newestCatch() {
+    var x = catchesNewest(crewSt())[0];
+    return x ? { species: x.name, at: x.c.at || null, tripId: x.t.id, day: x.day } : null;
+  }
+  // A crew trip's day, short: "Nov 22" (or "" with no date).
+  function tripDay(t) { var d = dayDate(t && t.date); return d ? d.replace(/^\w+ /, "") : ""; }
   // Catches: every catch in the crew trips this phone holds, newest first,
   // each as the crew trip page draws it (the trip's water under the sky of
   // the hour, the person's face). A trip this phone has not opened shows its
@@ -3349,29 +3415,28 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   function renderCatches() {
     var st = crewSt(), items = [], sky = skyReader(), lead = true;
     function cls() { var c = lead ? "float cw-catch" : "panel cw-catch"; lead = false; return c; }
-    function dayOfTrip(t) { var d = dayDate(t && t.date); return d ? d.replace(/^\w+ /, "") : ""; }
+    catchesNewest(st).forEach(function (x) {
+      var c = x.c, t = x.t, trip = x.trip, when = x.when, day = x.day;
+      items.push({ key: x.key, make: function () {
+        // a size only when it is a real one: zero is not a recorded size
+        var size = sizeWords({ lengthIn: c.lengthIn > 0 ? c.lengthIn : null, weightLb: c.weightLb > 0 ? c.weightLb : null }), who = c.by ? firstName(c.by.name) : "Someone";
+        return '<li><a class="' + cls() + '" href="#/crew/trip/' + encodeURIComponent(t.id) + '" data-catch="' + esc(c.id) + '"><span class="cw-thumb nopic">' + catchPic(trip, { at: when ? c.at : undefined }, sky) + "</span>" +
+          '<span class="cw-catch-t"><span class="cw-catch-h"><b>' + esc(x.name) + "</b>" + (size ? "<span>" + esc(size) + "</span>" : "") + "</span>" +
+          '<span class="cw-catch-m"><span class="cw-cwho">' + faceOf(c.by && c.by.id, who, "sm") + "<span>" + esc(who) + "</span></span>" + (day ? "<span>" + esc(day) + "</span>" : "") + "</span>" +
+          '<span class="cw-catch-m">' + esc(trip.title || "Crew trip") + "</span></span></a></li>";
+      } });
+    });
+    // a trip this phone has not opened: its count, by its date
     ((st && st.trips) || []).forEach(function (t) {
       var d = null;
       try { d = RIG.crew.cachedTrip ? RIG.crew.cachedTrip(t.id) : null; } catch (e) { d = null; }
       var tripKey = Date.parse(t.date) || 0;
-      if (d && d.catches) d.catches.forEach(function (c) {
-        var at = c.at ? Date.parse(c.at) : NaN, trip = d.trip || t;
-        items.push({ key: isNaN(at) ? (Date.parse(trip.date) || 0) : at, make: function () {
-          var when = isNaN(at) ? null : new Date(at), day = when ? MON3[when.getMonth()] + " " + when.getDate() : dayOfTrip(trip), sp = String(c.species || "Fish");
-          // a size only when it is a real one: zero is not a recorded size
-          var size = sizeWords({ lengthIn: c.lengthIn > 0 ? c.lengthIn : null, weightLb: c.weightLb > 0 ? c.weightLb : null }), who = c.by ? firstName(c.by.name) : "Someone";
-          return '<li><a class="' + cls() + '" href="#/crew/trip/' + encodeURIComponent(t.id) + '" data-catch="' + esc(c.id) + '"><span class="cw-thumb nopic">' + catchPic(trip, { at: when ? c.at : undefined }, sky) + "</span>" +
-            '<span class="cw-catch-t"><span class="cw-catch-h"><b>' + esc(sp.charAt(0).toUpperCase() + sp.slice(1)) + "</b>" + (size ? "<span>" + esc(size) + "</span>" : "") + "</span>" +
-            '<span class="cw-catch-m"><span class="cw-cwho">' + faceOf(c.by && c.by.id, who, "sm") + "<span>" + esc(who) + "</span></span>" + (day ? "<span>" + esc(day) + "</span>" : "") + "</span>" +
-            '<span class="cw-catch-m">' + esc(trip.title || "Crew trip") + "</span></span></a></li>";
-        } });
-      });
-      else if (!d && t.counts && t.counts.catches > 0) {
+      if (!d && t.counts && t.counts.catches > 0) {
         var n = t.counts.catches;
         items.push({ key: tripKey, make: function () {
           return '<li><a class="' + cls() + '" href="#/crew/trip/' + encodeURIComponent(t.id) + '" data-catches-count><span class="cw-thumb nopic">' + miniHtml("sound", skyId(), "", null) + "</span>" +
             '<span class="cw-catch-t"><span class="cw-catch-h"><b>' + n + (n === 1 ? " catch" : " catches") + "</b></span>" +
-            '<span class="cw-catch-m">' + esc(t.title || "Crew trip") + (dayOfTrip(t) ? " · " + esc(dayOfTrip(t)) : "") + "</span></span></a></li>";
+            '<span class="cw-catch-m">' + esc(t.title || "Crew trip") + (tripDay(t) ? " · " + esc(tripDay(t)) : "") + "</span></span></a></li>";
         } });
       }
     });
@@ -4655,7 +4720,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   function welcomeRoom(el, o, below) {
     var n = welcomeEl, S = RIG.shop;
     if (!n || !n.isConnected || !S || !S.fit || !S.order) return o.top;
-    var box = { w: el.clientWidth, h: el.clientHeight, top: o.top, bottom: o.bottom, wide: window.innerWidth > el.clientWidth + 1 };
+    var box = { w: el.clientWidth, h: el.clientHeight, top: o.top, bottom: o.bottom, wide: window.innerWidth > el.clientWidth + 1, glow: o.glow, ready: o.ready, subs: o.subs };
     // (the highest of what it must not cover, with the picture fitted under t)
     var first = function (t) {
       box.top = t;
@@ -7280,8 +7345,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       // saying it is waiting.
       if (/^#\/?crew\/?$/.test(h) && (w.kind === "state" || (w.kind === "queue" && "dropped" in w))) { nameLanded(); return; }
       if (/^#\/?crew\/trip\//.test(h)) { tripRedraw(); return; }
-      // the shop shows nothing of the crew's (its corkboard is part of the painting)
-      if (onShop()) return;
+      // the shop shows one thing of the crew's: the newest catch on its Catches plate
+      if (onShop()) { try { shopTagsLive(); } catch (e) { shopWarn("the tags", e); } return; }
       if (/^#\/?trips\/?$/.test(h)) crewTripsDraw();
     });
   }
@@ -7439,6 +7504,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       skyKey = key;
       RIG.sky.apply(root, r);
       if (RIG.water) RIG.water.dress(root, r.p);
+      // the shop's tags are worked out again under a new sky (the picture is not painted again)
+      try { shopTagsLive(); } catch (e) { shopWarn("the tags", e); }
     }
     // The top of the page is sky now, so that is the colour the phone's own
     // bar takes.
