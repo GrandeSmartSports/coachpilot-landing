@@ -3085,11 +3085,16 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         // (scene.css), so the Sky button and a phone waking into daylight
         // need no repaint. top: where the dock's foot is, so sky shows under it.
         // going: a trip in progress says so on the picture's sky (its bar stays on Hot Trips).
+        // under: how far up the picture the card usually reaches (--cardh), most: at its tallest
+        // (--cardmax), never what it says now: the floor runs on under its top edge, every way
+        // in stays clear of it, and the picture never waits on the card.
         var kit = RIG.shop.kit || {}, dock = document.querySelector(".dock"), top = dock ? dock.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0, pin = shopPin();
+        var view = el.parentNode, vs = view && view.getAttribute && view.getAttribute("data-view") === "shop" ? getComputedStyle(view) : null;
+        var under = vs ? parseFloat(vs.getPropertyValue("--cardh")) || 0 : 0, most = vs ? parseFloat(vs.getPropertyValue("--cardmax")) || 0 : 0;
         // a plate that has the keyboard keeps it through a new paint
         // (the trip chip too: it has no label, so it is kept by its own mark)
         var had = document.activeElement, keep = had && had !== el && el.contains(had) ? (had.getAttribute("data-spot-label") || (had.hasAttribute("data-shop-going") ? "*going" : null)) : null;
-        RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, glow: null, today: todayIso(), pin: pin, top: top, going: state.cards.length });
+        RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, glow: null, today: todayIso(), pin: pin, top: top, under: under, most: most, going: state.cards.length });
         if (keep) { var back = el.querySelector(keep === "*going" ? "[data-shop-going]" : '[data-spot-label="' + keep + '"]'); if (back) back.focus(); }
         shopPinKey = pinKey(pin);
         el.classList.remove("bare");
@@ -3142,8 +3147,9 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     host.hidden = !host.innerHTML;
     shopFit();
   }
-  // The picture is painted to its own box. When the box changes (the lines
-  // took another line, the phone turned, the window moved), it is painted again.
+  // The picture is painted to its own box: the whole screen under the dock,
+  // the card lying over its foot (so the lines never change it). When the
+  // box changes (the phone turned, the window moved), it is painted again.
   function shopFit() {
     var el = app.querySelector("[data-shop]");
     if (el && el.getAttribute("data-painted") !== "bare" && el.getAttribute("data-painted") !== el.clientWidth + "x" + el.clientHeight) shopPaint();
@@ -3187,9 +3193,9 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     shopFailed = false;
     // Each step has its own guard: whatever throws, the rest still draws and
     // the boot goes on.
-    // the lines first, so the picture is painted to the box they leave it
+    // the lines first (shopLinesFill paints the picture once they are in)
     try { shopLinesFill(); } catch (e) { shopWarn("the lines", e); }
-    // (the lines paint the picture to the box they leave; if they threw, it is still drawn)
+    // (if they threw, the picture is still drawn)
     if (!app.querySelector("[data-shop][data-painted]")) { try { shopPaint(); } catch (e) { shopWarn("the picture", e); } }
     try { shopCrewLoad(); } catch (e) { shopWarn("the crew", e); }
     shopForecast();

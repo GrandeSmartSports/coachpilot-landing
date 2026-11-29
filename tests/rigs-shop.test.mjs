@@ -334,16 +334,59 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(!dead.length && !/\[data-on\]/.test(shopCss), "every shop rule in scene.css paints something shop.js draws (no dead rules, no [data-on])", dead);
 }
 
-// ---- review round 4 (behaviour): the kit is what the inventory states ----
+// ---- review round 5: the kit answers to the records, not to its own notes ----
 {
-  // The nine rods the inventory and the run cards state, written here on their
-  // own (not read back from the kit): a rod added to the kit with no source,
-  // or one dropped, is caught.
-  const STATED = ["surf-1", "surf-2", "river-1", "river-2", "salmon-86", "micro", "fly-4", "baitcaster", "spin-7"];
-  const ids = S.kit.rods.map((r) => r.id).sort();
-  ok(ids.join() === STATED.slice().sort().join(), "the kit holds exactly the nine rods the inventory states (an entry with no source is caught)", ids);
+  // Each rod is found in the records by what they call it, written here on
+  // their own (never read from the kit or its comments): the run cards and
+  // the guides (runs.js, content.js) and, on this Mac, the garage inventory
+  // (~/Workspace/ops/FISHING-INVENTORY.md, the system of record for what he
+  // owns). Every sentence about a rod is read: where one names a reel, the
+  // kit must draw it; where one gives a length, the kit's length must be it.
+  const WHO = { "fly-4": /\bfly rod\b|\b4 weight\b|\byour combo\b/i, baitcaster: /\bbaitcaster\b/i, "surf-1": /\bsurf rods?\b/i, "surf-2": /\bsurf rods?\b/i,
+    micro: /\bmicro rod\b/i, "river-1": /\briver (?:rod|reel)s?\b/i, "river-2": /\briver (?:rod|reel)s?\b/i, "spin-7": /\bvalor\b|\b7 ft medium heavy\b/i, "salmon-86": /\bscimitar\b/i };
+  const REEL = /\breels?\b|\bspooled\b|\barbor\b/i;
+  // (a rod the records have no name for matches nothing: it is caught as unsourced below)
+  const who = (id) => WHO[id] || /(?!)/;
+  const lengths = (t) => [...t.matchAll(/(\d+(?:\.\d+)?)\s*(?:ft|foot|feet)\b(?:\s*(\d+)\s*in\b)?|(\d+)'(\d+)"/gi)].map((m) => m[3] ? +m[3] + m[4] / 12 : +m[1] + (m[2] ? m[2] / 12 : 0));
+  const repo = (readFileSync(resolve(ROOT, "rigs", "runs.js"), "utf8") + "\n" + readFileSync(resolve(ROOT, "rigs", "content.js"), "utf8")).replace(/<[^>]+>/g, " ");
+  const said = repo.split(/(?<=[.!?])\s+|\n/).map((x) => x.trim()).filter(Boolean);
+  const INV = resolve(process.env.HOME || "/nonexistent", "Workspace", "ops", "FISHING-INVENTORY.md");
+  let inv = null;
+  try { inv = readFileSync(INV, "utf8"); } catch (e) { inv = null; }
+  // the inventory's Rods table: one row per item, "x2" for two; a length marked "~" or "I think" is not a record
+  const invRows = inv ? ((/## Rods\n([\s\S]*?)\n## /.exec(inv) || [])[1] || "").split("\n").filter((l) => /^\|/.test(l) && !/^\|\s*(Item|---)/.test(l)) : [];
+  const wrong = [];
+  S.kit.rods.forEach((r) => {
+    const mine = said.filter((x) => who(r.id).test(x)), rows = invRows.filter((x) => who(r.id).test(x));
+    const reelSaid = mine.concat(rows).filter((x) => REEL.test(x));
+    if (reelSaid.length && !r.reel) wrong.push(r.id + ": a record names its reel (\"" + reelSaid[0].slice(0, 90) + "\") but the kit draws none");
+    mine.concat(rows.filter((x) => !/~|I think/.test(x))).forEach((x) => lengths(x).forEach((ft) => { if (Math.abs(ft - r.ft) > 0.01) wrong.push(r.id + ": a record says " + ft + " ft (\"" + x.slice(0, 90) + "\") but the kit draws " + r.ft + " ft"); }));
+  });
+  ok(!wrong.length, "each rod is drawn as the records say it is: its reel where any record names one, its length where any states it", wrong);
+  // the rods in the kit are the rods on record: each one named in the run
+  // cards (one he has) or the inventory, and each rod on record in the kit
+  const have = repo.split("\n").filter((l) => /s: "have"/.test(l));
+  const count = (x) => (/x(\d+)\b/.exec(x) ? +/x(\d+)\b/.exec(x)[1] : /\btwo\b/i.test(x) ? 2 : 1);
+  const unsourced = S.kit.rods.filter((r) => !have.some((l) => who(r.id).test(l)) && !invRows.some((l) => who(r.id).test(l))).map((r) => r.id);
+  const short = invRows.map((row) => { const ids = Object.keys(WHO).filter((id) => WHO[id].test(row) && id.replace(/-\d+$/, "") === Object.keys(WHO).filter((k) => WHO[k].test(row))[0].replace(/-\d+$/, "")); return { row: row.split("|")[1].trim(), want: count(row), got: S.kit.rods.filter((r) => ids.indexOf(r.id) !== -1).length }; }).filter((x) => x.got < x.want || x.want === 0);
+  const unmatched = invRows.filter((row) => !Object.keys(WHO).some((id) => WHO[id].test(row))).map((row) => row.split("|")[1].trim());
+  // (on a machine without the inventory, a rod on record only there cannot be told from one with no record: the run cards are checked, the rest is said)
+  ok((!inv || !unsourced.length) && !short.length && !unmatched.length, "the kit holds the rods on record: each named by a run card or the inventory, and each inventory rod in the kit" + (inv ? "" : " (inventory not on this machine: not named by a run card, unchecked: " + unsourced.join(", ") + ")"), { unsourced, short, unmatched, inventory: !!inv });
   const kinds = S.kit.rods.reduce((m, r) => { m[r.kind] = (m[r.kind] || 0) + 1; return m; }, {});
   ok(kinds.surf === 2 && kinds.fly === 1 && kinds.cast === 1 && kinds.spin === 5, "two surf rods, one fly rod, one baitcaster and five spinning rods", kinds);
+  // and the drawing follows the kit: each rod is drawn as long as the kit says
+  const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} };
+  S.paint(el, { owned: { kayaks: 2, rods: 9 }, today: "2026-11-27", pin: null });
+  const drawnFt = {};
+  (el.innerHTML.match(/<g data-rod="[^"]+">[\s\S]*?<\/g>/g) || []).forEach((g) => {
+    const d = (/class="sh-blank" d="([^"]+)"/.exec(g) || [])[1] || "", ys = [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => +m[2]);
+    drawnFt[/data-rod="([^"]+)"/.exec(g)[1]] = ys.length ? +((Math.max(...ys) - Math.min(...ys)) / 22).toFixed(2) : 0;
+  });
+  const off = S.kit.rods.filter((r) => Math.abs((drawnFt[r.id] || 0) - r.ft) > 0.05).map((r) => r.id + " " + drawnFt[r.id] + " vs " + r.ft);
+  ok(!off.length, "each rod is drawn its own length on record (" + Object.keys(drawnFt).map((k) => k + " " + drawnFt[k]).join(", ") + ")", off);
+  // a fly rod with its reel on record wears a fly reel: a round reel at its butt, never a spinning or casting reel
+  const fly = (el.innerHTML.match(/<g data-rod="fly-4">[\s\S]*?<\/g>/) || [""])[0], flyKit = S.kit.rods.filter((r) => r.id === "fly-4")[0];
+  ok(!flyKit.reel || (/data-reel="fly"/.test(fly) && /class="sh-reel"/.test(fly)), "the fly rod with its large arbor reel on record is drawn wearing a fly reel", fly.slice(0, 200));
 }
 
 // ---- review round 1 (behaviour): the crew's next trip is worked out once ----
