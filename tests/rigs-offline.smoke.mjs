@@ -96,14 +96,14 @@ try {
     await page.reload({ waitUntil: "load" });
     ok((await page.locator("h1").innerText()).trim() === "Hot Trips", "renders with the network cut");
     // The first screen too: the bare address is the shop, and with the
-    // network cut it opens whole: the picture, its six ways in, the lines.
+    // network cut it opens whole: the picture, its four cards, the hot trip.
     await page.goto("about:blank");
     await page.goto(BASE, { waitUntil: "load" }).catch(() => {});
-    await page.waitForSelector('[data-view="shop"] [data-spot-label]', { timeout: 8000 }).catch(() => {});
+    await page.waitForSelector('[data-view="shop"] [data-home-card]', { timeout: 8000 }).catch(() => {});
     await page.waitForFunction(() => !/Checking/.test((document.querySelector('[data-shop-line="today"]') || {}).textContent || "Checking"), null, { timeout: 15000 }).catch(() => {});
-    const shop = await page.evaluate(() => ({ svg: !!document.querySelector('[data-view="shop"] [data-shop] svg'), labels: document.querySelectorAll('[data-view="shop"] [data-spot-label]').length,
-      today: (document.querySelector('[data-shop-line="today"]') || {}).textContent || "", learn: !!document.querySelector('[data-shop-line="learn"]'), worker: !!navigator.serviceWorker.controller })).catch(() => null);
-    ok(shop && shop.worker && shop.svg && shop.labels === 6 && shop.learn && shop.today && !/Checking/.test(shop.today), "the shop renders with the network cut: the picture, six ways in, Today saying something true", JSON.stringify(shop));
+    const shop = await page.evaluate(() => ({ svg: document.querySelectorAll('[data-view="shop"] [data-home-card] svg').length === 4 && getComputedStyle(document.querySelector(".shop-pic")).backgroundImage.indexOf("shop-") !== -1, labels: document.querySelectorAll('[data-view="shop"] [data-home-card]').length,
+      today: (document.querySelector('[data-shop-line="today"]') || {}).textContent || "", learn: !!document.querySelector('[data-sheet-row="learn"]'), worker: !!navigator.serviceWorker.controller })).catch(() => null);
+    ok(shop && shop.worker && shop.svg && shop.labels === 4 && shop.learn && shop.today && !/Checking/.test(shop.today), "the shop renders with the network cut: the picture, four cards with their art, the hot trip saying something true", JSON.stringify(shop));
     // The worker owns /rigs/, but other pages under it are their own pages.
     // Serving the app shell for them makes a link Coach taps show the app.
     await ctx.setOffline(false);
@@ -192,8 +192,8 @@ try {
     const h1 = await page.locator("h1").innerText().catch(() => "");
     ok(h1.trim() === "Hot Trips" && new URL(page.url()).pathname === "/rigs/", "/rigs with no slash opens with the network cut", h1 + " " + page.url());
     await page.goto(origin + "/rigs", { waitUntil: "load" }).catch(() => {});
-    await page.waitForSelector('[data-view="shop"] [data-spot-label]', { timeout: 8000 }).catch(() => {});
-    ok(await page.locator('[data-view="shop"] [data-spot-label]').count() === 6 && new URL(page.url()).pathname === "/rigs/", "and /rigs alone, as typed or texted, opens the shop with the network cut", page.url());
+    await page.waitForSelector('[data-view="shop"] [data-home-card]', { timeout: 8000 }).catch(() => {});
+    ok(await page.locator('[data-view="shop"] [data-home-card]').count() === 4 && new URL(page.url()).pathname === "/rigs/", "and /rigs alone, as typed or texted, opens the shop with the network cut", page.url());
     await page.goto(origin + "/rigs#/learn", { waitUntil: "load" }).catch(() => {});
     await page.waitForFunction(() => document.querySelector('.top [data-tab="learn"]')?.getAttribute("aria-selected") === "true", null, { timeout: 5000 }).catch(() => {});
     ok(new URL(page.url()).pathname === "/rigs/" && await page.evaluate(() => location.hash) === "#/learn", "and a link into the app through /rigs keeps where it was going", page.url());
