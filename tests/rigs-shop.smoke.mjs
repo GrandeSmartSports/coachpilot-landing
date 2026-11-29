@@ -1983,7 +1983,9 @@ try {
           .concat([...document.querySelectorAll("[data-shop-going],.dock,[data-shop-lines],[data-shop-line],[data-spot-label]")].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => [e.className || e.tagName, R(e)])).filter((x) => x[1].r - x[1].x > 0);
         const band = document.querySelector("[data-rain]"), chip = document.querySelector("[data-shop-going]");
         const chipBox = chip ? R(chip) : null, chipShown = !!chip && getComputedStyle(chip).visibility !== "hidden";
-        return { text: t.textContent.replace(/\s+/g, " ").trim(), hash: location.hash, box: tb, bandB: band ? R(band).b : null, h: tb.b - tb.y, chip: !!chip, chipShown, chipBox,
+        const nb = t.querySelector("b"), cx = chipBox ? (chipBox.x + chipBox.r) / 2 : 0, cy = chipBox ? (chipBox.y + chipBox.b) / 2 : 0, atChip = chipBox ? document.elementFromPoint(cx, cy) : null;
+        return { noClip: nb.scrollHeight <= nb.clientHeight + 1 && nb.scrollWidth <= nb.clientWidth + 1, chipOnLabel: !!chipBox && [...document.querySelectorAll("[data-spot-label]")].some((l) => hit(chipBox, R(l))), chipHit: !!(atChip && atChip.closest("[data-shop-going]")), chipInView: !!chipBox && chipBox.y >= 0 && chipBox.b <= innerHeight,
+          text: t.textContent.replace(/\s+/g, " ").trim(), hash: location.hash, box: tb, bandB: band ? R(band).b : null, h: tb.b - tb.y, chip: !!chip, chipShown, chipBox,
           chipCovered: !!chip && chipShown && hit(tb, chipBox), covers: things.filter((x) => hit(tb, x[1])).map((x) => x[0]), sy: scrollY, sh: document.documentElement.scrollHeight, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth,
           inView: tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, face: !!t.querySelector(".av") };
       });
@@ -1993,7 +1995,8 @@ try {
       ok(!/crew's week/.test(w.text), tag + "never the crew's week on the shop");
       ok(w.covers.length === 0 && w.inView, tag + "the note covers no plate, tap spot, trip chip, dock or line", w);
       ok(w.bandB && w.box.b <= w.bandB + 0.5 && w.box.y >= 0, tag + "the note sits inside the sky band (bottom " + Math.round(w.box.b) + " of " + Math.round(w.bandB) + "), one line (" + Math.round(w.h) + "px)", w);
-      ok(!going || (w.chip && !w.chipCovered), tag + "a trip going: the chip is drawn and the note does not cover it", w);
+      ok(!going || (w.chip && w.chipShown && w.chipHit && w.chipInView && !w.chipOnLabel && !w.chipCovered), tag + "a trip going: the chip stays visible, in view, and a tap at its centre lands on it (the note does not cover it)", w);
+      ok(crewName === LONG || w.noClip, tag + "the crew's name is shown whole, not cut by an ellipsis", w);
       ok(w.sh <= w.vh && w.sw <= w.vw, tag + "the first screen still does not scroll", w);
       if (vw === 390 && !crewName) {
         await page.click("[data-welcome]");

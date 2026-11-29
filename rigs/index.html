@@ -4564,12 +4564,17 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var el = document.createElement("button");
     el.type = "button"; el.className = "toast"; el.setAttribute("data-welcome", ""); el.setAttribute("role", "status");
     el.innerHTML = (lead || "") + "<b>" + esc(text) + "</b>";
-    var gone = function () { clearTimeout(welcomeT); if (el.parentNode) el.remove(); if (welcomeEl === el) { welcomeEl = null; document.documentElement.removeAttribute("data-welcome-up"); } };
+    var gone = function () { clearTimeout(welcomeT); if (el.parentNode) el.remove(); if (welcomeEl === el) { welcomeEl = null; document.documentElement.removeAttribute("data-welcome-up"); welcomeChipBack(); } };
     el.addEventListener("click", gone);
     (document.querySelector(".phone") || document.body).appendChild(el);
     welcomeEl = el;
     welcomeT = setTimeout(gone, 7000);
     welcomePlace();
+  }
+  // The trip chip back where the shop painted it.
+  function welcomeChipBack() {
+    var chip = app.querySelector("[data-shop-going][data-top0]");
+    if (chip) { chip.style.top = chip.getAttribute("data-top0"); chip.removeAttribute("data-top0"); }
   }
   function welcomePlace() {
     var el = welcomeEl;
@@ -4580,15 +4585,21 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     el.classList.toggle("shopnote", !!shop);
     if (shop) document.documentElement.setAttribute("data-welcome-up", ""); else document.documentElement.removeAttribute("data-welcome-up");
     if (shop) {
-      // One line, no taller than the sky band: it is placed from the band as
-      // painted (the rain strip is as tall as the sky), centred in it. The trip
-      // chip rides the middle of that band, so it steps aside while the note
-      // is up (data-welcome-up hides it, then it is back).
-      var band = shop.querySelector("[data-rain]");
+      // Two lines at most, no taller than the sky band: placed from the band as
+      // painted (the rain strip is as tall as the sky). The trip chip rides the
+      // middle of that band, so while the note is up the chip drops just under
+      // it (still seen, still tapped) and goes back when the note goes.
+      var band = shop.querySelector("[data-rain]"), chip = shop.querySelector("[data-shop-going]");
       if (!dock || !band) { el.style.top = ""; return; }
       var sy = window.scrollY || 0, sh = el.offsetParent ? el.offsetParent.getBoundingClientRect().top + sy : 0;
       var from = dock.getBoundingClientRect().bottom, to = band.getBoundingClientRect().bottom, h = el.offsetHeight;
-      el.style.top = Math.round(from + Math.max(2, (to - from - h) / 2) + sy - sh) + "px";
+      var at = from + Math.max(2, (to - from - h) / 2);
+      el.style.top = Math.round(at + sy - sh) + "px";
+      if (chip && chip.offsetParent) {
+        if (chip.getAttribute("data-top0") === null) chip.setAttribute("data-top0", chip.style.top);
+        var ph = chip.offsetParent.getBoundingClientRect().top, ch = chip.offsetHeight;
+        chip.style.top = Math.round(at + h + 4 + ch / 2 - ph) + "px";
+      }
       return;
     }
     var hero = app.querySelector("[data-view] > .hero"), card = hero && hero.nextElementSibling;
