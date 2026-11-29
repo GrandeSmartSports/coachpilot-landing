@@ -591,33 +591,36 @@
 @media (min-width:431px){
   /* on a wide screen the column stands in the shop's own sky, not the water's */
   html:has([data-view="shop"]){background:linear-gradient(180deg,var(--sky1) 0,var(--hz) 140px,color-mix(in oklab,var(--hz) 40%,var(--bg)) 190px,var(--bg) 260px) no-repeat var(--bg)}
-  .shop>svg{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent)}
+  .shop>svg{-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent)}
 }
-/* A label by each thing, never on it, made as a thing of the room: on the
-   walls a small enamel plate screwed flat under what it names (two screw
-   heads, a bevel); on the floor a paper tag tied to the rack's foot and to
-   the chest's hasp (its eyelet, its cord: --cord, set by the painter). Its
+/* A plate by each thing, small and part of the room: on the back wall a
+   small enamel plate screwed flat under what it names (two screw heads, a
+   bevel); Gear's tag hangs by its cord from the hook under the pegboard;
+   the floor things wear a paper tag tied to the rack's foot and to the
+   chest's lid (its eyelet, its cord: --cord, set by the painter). Its type
+   is the room's size (--fs, set by the painter: 10 to 12 px). By day its
    face is the paper's mixed toward the surface it is on, a step under the
    gear's own light, so the eye lands on the gear first; its shadow falls
    the way the room's props cast theirs (--csx, --csy). The thing and its
    plate are one tap (the painting's own link takes both in). */
-.shop-tag{--face:color-mix(in oklab,var(--paper) 50%,var(--wallc));position:absolute;z-index:2;transform:translate(-50%,0);display:inline-flex;align-items:center;min-height:22px;padding:5px 9px 4px;border-radius:2px;
-  background:radial-gradient(circle at 4px 50%,color-mix(in srgb,var(--shade) 48%,transparent) 0 1.1px,transparent 1.5px),
-    radial-gradient(circle at calc(100% - 4px) 50%,color-mix(in srgb,var(--shade) 48%,transparent) 0 1.1px,transparent 1.5px),
+.shop-tag{--face:color-mix(in oklab,var(--paper) 32%,var(--wallc));position:absolute;z-index:2;transform:translate(-50%,0);display:inline-flex;align-items:center;padding:.32em .62em .26em;border-radius:2px;
+  background:radial-gradient(circle at .34em 50%,color-mix(in srgb,var(--shade) 48%,transparent) 0 1.1px,transparent 1.5px),
+    radial-gradient(circle at calc(100% - .34em) 50%,color-mix(in srgb,var(--shade) 48%,transparent) 0 1.1px,transparent 1.5px),
     linear-gradient(180deg,color-mix(in oklab,var(--face) 90%,var(--lum)),var(--face) 55%,color-mix(in oklab,var(--face) 93%,var(--shade)));
   box-shadow:0 0 0 .5px color-mix(in srgb,var(--shade) 24%,transparent),calc(var(--csx)*.4) calc(var(--csy)*.4) 1px color-mix(in srgb,var(--shade) 30%,transparent),
     calc(var(--csx)*1.6) calc(var(--csy)*1.6) 5px -1px color-mix(in srgb,var(--shade) 28%,transparent),
     inset 0 1px 0 color-mix(in srgb,var(--lum) 40%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--shade) 20%,transparent);
-  font:700 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--t1);white-space:nowrap;cursor:pointer}
+  font:700 var(--fs,12px)/1 "Barlow Condensed",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--t1);white-space:nowrap;cursor:pointer}
 /* the right wall's plate takes that wall's tone */
-.shop-tag[data-spot-label="pegboard"]{--face:color-mix(in oklab,var(--paper) 50%,var(--sidec))}
+.shop-tag[data-spot-label="pegboard"]{--face:color-mix(in oklab,var(--paper) 32%,var(--sidec))}
 /* a tag on the floor: kraft paper with its top corners cut, an eyelet, and
    its cord up to the thing it is tied to */
-.shop-tag[data-hang]{--face:color-mix(in oklab,color-mix(in oklab,var(--paper) 72%,var(--wood)) 74%,var(--wallc));padding:8px 9px 2px;border-radius:1px 1px 3px 3px;
-  background:radial-gradient(circle at 50% 4px,color-mix(in srgb,var(--shade) 72%,transparent) 0 1.2px,color-mix(in oklab,var(--gold) 56%,var(--lum)) 1.3px 2.2px,transparent 2.5px),
-    linear-gradient(135deg,transparent 4px,var(--face) 4.6px) left/51% 100% no-repeat,
-    linear-gradient(225deg,transparent 4px,var(--face) 4.6px) right/51% 100% no-repeat}
-.shop-tag[data-hang]::before{content:"";position:absolute;left:50%;bottom:calc(100% - 4px);width:1.2px;height:calc(var(--cord,8px) + 4px);margin-left:-.6px;
+.shop-tag[data-hang]{--face:color-mix(in oklab,color-mix(in oklab,var(--paper) 66%,var(--wood)) 62%,var(--wallc));padding:.56em .62em .26em;border-radius:1px 1px 3px 3px;
+  background:radial-gradient(circle at 50% .34em,color-mix(in srgb,var(--shade) 72%,transparent) 0 1.2px,color-mix(in oklab,var(--gold) 56%,var(--lum)) 1.3px 2.2px,transparent 2.5px),
+    linear-gradient(135deg,transparent .34em,var(--face) calc(.34em + .6px)) left/51% 100% no-repeat,
+    linear-gradient(225deg,transparent .34em,var(--face) calc(.34em + .6px)) right/51% 100% no-repeat}
+.shop-tag[data-spot-label="pegboard"][data-hang]{--face:color-mix(in oklab,color-mix(in oklab,var(--paper) 66%,var(--wood)) 62%,var(--sidec))}
+.shop-tag[data-hang]::before{content:"";position:absolute;left:50%;bottom:calc(100% - .34em);width:1.2px;height:calc(var(--cord,8px) + .34em);margin-left:-.6px;
   background:color-mix(in oklab,var(--wood) 42%,var(--lum))}
 /* a thumb-sized tap round the plate, cut back by the painter (--rt, --rr,
    --rb, --rl) where it would reach a neighbour's thing or plate */
@@ -625,10 +628,18 @@
 /* a press darkens the plate where it is: it never moves, so a press at its
    edge still lands where it started */
 .shop-tag:active{filter:brightness(.93)}
-/* on a painting any colour can sit behind it: a gold ring with a dark halo */
-.shop-tag:focus-visible{outline:3px solid var(--gold);outline-offset:2px;
-  box-shadow:0 0 0 5px color-mix(in srgb,var(--shore) 78%,transparent),0 1px 1px color-mix(in srgb,var(--shade) 36%,transparent)}
-:root[data-dark="1"] .shop-tag{color:var(--t2)}
+/* on a painting any value can sit behind it: a ring in two tones, the
+   paper's next to the plate and the ink's round it, so one of them always
+   stands out from what is painted there, by day and by night */
+.shop-tag:focus-visible{outline:3px solid var(--t1);outline-offset:3px;
+  box-shadow:0 0 0 3px var(--paper),0 1px 1px color-mix(in srgb,var(--shade) 36%,transparent)}
+/* After dark a plate takes the room's light where it hangs: the wall's own
+   colour lifted toward the lamps' (data-lit, from the painter: hi where a
+   strip's light falls, lo elsewhere), warm, never a cool chip; its words
+   light on the dim ones, dark on the lit one. */
+:root[data-dark="1"] .shop-tag{--face:color-mix(in oklab,var(--lampc) 24%,var(--wallc));color:var(--t1)}
+:root[data-dark="1"] .shop-tag[data-spot-label="pegboard"]{--face:color-mix(in oklab,var(--lampc) 24%,var(--sidec))}
+:root[data-dark="1"] .shop-tag[data-lit="hi"]{--face:color-mix(in oklab,var(--lampc) 88%,var(--wallc));color:var(--bg)}
 /* without the painter (shop.js did not load): the six ways in, on the plain ground */
 .shop.bare{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:12px;padding:96px 24px 60px;
   background:linear-gradient(180deg,var(--sky1),var(--hz) 40%,var(--bg))}
@@ -688,17 +699,18 @@
 /* The light, per sky. --shaft: how strong the sun lies through the door;
    --shwall: how far up the back wall it climbs (the lower the sun, the
    higher); --csx, --csy: which way the soft shadows fall (away from the
-   door by day, down from the lamps after dark); --dim: a grey day's dimmer
-   room. The wood is gold warmed toward the red of the --no pair. */
-.shop{--wood:color-mix(in oklab,var(--gold) 58%,var(--no));--shaft:.12;--shwall:.3;--csx:0px;--csy:-1.6px;--dim:.05;
+   door by day, down from the lamps after dark); --roomdim: a grey day's
+   dimmer room (rain's is cooler and darker still: --rain, scene.css's
+   own). The wood is gold warmed toward the red of the --no pair. */
+.shop{--wood:color-mix(in oklab,var(--gold) 58%,var(--no));--shaft:.12;--shwall:.3;--csx:0px;--csy:-1.6px;--roomdim:.2;
   --wallc:color-mix(in oklab,var(--bg) 30%,color-mix(in oklab,var(--r2) 54%,var(--gold)));--sidec:color-mix(in oklab,var(--bg) 22%,color-mix(in oklab,var(--r3) 70%,var(--gold)))}
 /* after dark the walls take the lamps' warmth (the plates on them follow) */
-:root[data-dark="1"] .shop{--wallc:color-mix(in oklab,var(--r2) 84%,var(--lampc));--sidec:color-mix(in oklab,var(--r3) 92%,var(--lampc))}
-:root[data-sky="bright"] .shop{--shaft:.6;--shwall:.45;--csx:-2.4px;--csy:-2.2px;--dim:0}
-:root[data-sky="golden"] .shop{--shaft:.72;--shwall:.8;--csx:-1.6px;--csy:-3.4px;--dim:0}
-:root[data-sky="dawn"] .shop{--shaft:.26;--shwall:.85;--csx:-1.4px;--csy:-3px;--dim:.04}
-:root[data-sky="rain"] .shop{--shaft:0;--shwall:0;--csx:0px;--csy:-1px;--dim:.06}
-:root[data-sky="night"] .shop,:root[data-sky="firstLight"] .shop,:root[data-sky="dusk"] .shop{--shaft:0;--csx:.6px;--csy:3.2px;--dim:0}
+:root[data-dark="1"] .shop{--wallc:color-mix(in oklab,var(--r4) 84%,var(--lampc));--sidec:color-mix(in oklab,var(--r4) 94%,var(--lampc))}
+:root[data-sky="bright"] .shop{--shaft:.6;--shwall:.45;--csx:-2.4px;--csy:-2.2px;--roomdim:0}
+:root[data-sky="golden"] .shop{--shaft:.72;--shwall:.8;--csx:-1.6px;--csy:-3.4px;--roomdim:0}
+:root[data-sky="dawn"] .shop{--shaft:.26;--shwall:.85;--csx:-1.4px;--csy:-3px;--roomdim:.1}
+:root[data-sky="rain"] .shop{--shaft:0;--shwall:0;--csx:0px;--csy:-1px;--roomdim:.1}
+:root[data-sky="night"] .shop,:root[data-sky="firstLight"] .shop,:root[data-sky="dusk"] .shop{--shaft:0;--csx:.6px;--csy:3.2px;--roomdim:0}
 .sh-hit{fill:transparent}
 /* by day the door's light, after dark the lamps': both follow the sky, never the paint */
 .sh-day{opacity:calc(1 - var(--lamps));pointer-events:none}
@@ -707,36 +719,43 @@
 .sh-shaftf,.sh-shaftw{fill:color-mix(in oklab,var(--glowc) 76%,var(--gold))}
 .sh-onprops{opacity:calc(var(--shaft)*.26)}
 .sh-shaftw{transform:scaleY(var(--shwall));transform-box:fill-box;transform-origin:50% 100%}
-.sh-dim{fill:var(--shade);opacity:var(--dim);pointer-events:none}
+.sh-dim{opacity:var(--roomdim);pointer-events:none}
+/* rain: a cooler, darker room; the rain falling past the opening; the lip
+   and the near floor wet, the sky in them */
+.sh-raindim{opacity:calc(var(--rain)*.34);pointer-events:none}
+.sh-rain{fill:none;stroke:color-mix(in oklab,var(--hz) 35%,var(--lum));stroke-linecap:round;opacity:var(--rain);pointer-events:none}
+.sh-wet{opacity:var(--rain);pointer-events:none}
+.sh-wetsheen{opacity:.75}
+.sh-wetglint{fill:color-mix(in oklab,var(--sky2) 45%,var(--lum));opacity:.55}
 .sh-haze{fill:var(--hz);opacity:calc(.08 * (1 - var(--lamps)));pointer-events:none}
 .sh-stripglow{opacity:calc(.9 + var(--lamps)*.1);pointer-events:none;mix-blend-mode:screen}
-/* nearest: the header over the door and the frame down its side, the
-   house's front in the eave's shade, the day picture's dark anchor (as the
-   near pilings are on the water); the driveway outside, lit by the sky */
-.sh-header{fill:color-mix(in oklab,var(--r5) 90%,var(--r4))}
-.sh-siding{fill:var(--lum);opacity:.07}
-.sh-sidingsh{fill:var(--shade);opacity:.2}
+/* nearest: the thin header over the door (the eave's shade over it, its
+   trim lit at its foot) and the narrow jamb down its side, near and dark
+   (as the near pilings are on the water); the threshold's dark lip and the
+   driveway past it */
+/* (the frame is not a way in: a tap at the jamb lands on the room behind it) */
+.sh-near{pointer-events:none}
+.sh-header{fill:color-mix(in oklab,var(--r4) 62%,var(--r5))}
+.sh-siding{fill:var(--lum);opacity:.12}
 /* the seal line at the header's foot faces the driveway: lit by the day, not by the night */
 .sh-seallit{fill:color-mix(in oklab,var(--hz) 50%,var(--lum));opacity:calc(.85 - var(--lamps)*.6)}
 .sh-frame2{fill:color-mix(in oklab,var(--r5) 84%,var(--r4))}
 .sh-jamblit{opacity:calc(1 - var(--lamps)*.6)}
 .sh-jambedge{fill:color-mix(in oklab,var(--hz) 40%,var(--lum));opacity:calc(.6 - var(--lamps)*.45)}
-.sh-jtrack{fill:var(--r5)}
-.sh-apron{fill:color-mix(in oklab,var(--r2) 34%,var(--bg))}
-.sh-apronlit{fill:var(--sky2);opacity:.3}
-.sh-lip{fill:var(--r5);opacity:.6}
-/* overhead: the door rolled up, its metal a step under the sky by day, lit
-   by the driveway near the opening and falling into shade deeper in; the
-   ceiling past it in the room's shade */
-.sh-ceil{fill:color-mix(in oklab,var(--r5) 64%,var(--r4))}
-.sh-door{fill:color-mix(in oklab,var(--hz) 72%,var(--r1))}
-/* each panel: a lit face and lit near edge, its far side and the recess round it in shade */
-.sh-doorrec{fill:var(--shade);opacity:.3}
-.sh-doorpan{fill:color-mix(in oklab,var(--hz) 62%,var(--lum));opacity:.85}
-.sh-doorpl{fill:var(--lum);opacity:.55}
-.sh-doorpf{fill:var(--shade);opacity:.45}
+.sh-apron{fill:color-mix(in oklab,var(--r4) 50%,var(--r2))}
+.sh-apronlit{fill:var(--sky2);opacity:.16}
+.sh-lip{fill:var(--r5);opacity:.85}
+/* overhead: only the door's leading edge and first sections, rolled up.
+   Its underside is in shade (a step under the wall by day), its leading
+   edge lit by the driveway; the ceiling past it deep in the room's shade */
+.sh-ceil{fill:color-mix(in oklab,var(--wallc) 30%,var(--r4))}
+.sh-door{fill:color-mix(in oklab,var(--r4) 46%,var(--r3))}
+/* each panel: a face a little lighter than the section, its near edge catching the light, the recess round it in shade */
+.sh-doorrec{fill:var(--shade);opacity:.26}
+.sh-doorpan{fill:color-mix(in oklab,var(--r2) 64%,var(--hz));opacity:.6}
+.sh-doorpl{fill:var(--lum);opacity:.3}
 .sh-doorseam{fill:var(--r5)}
-.sh-doorlip{fill:var(--lum);opacity:.45}
+.sh-doorlit{fill:color-mix(in oklab,var(--hz) 40%,var(--lum));opacity:calc(.85 - var(--lamps)*.65)}
 .sh-roller{fill:var(--r5)}
 .sh-hinge{fill:var(--r5);opacity:.9}
 .sh-doorseal{fill:var(--r5)}
@@ -745,13 +764,12 @@
 /* the room: a warm back wall, the right wall a step darker, the concrete */
 .sh-wall{fill:var(--wallc)}
 .sh-sidew{fill:var(--sidec)}
-.sh-sidel{fill:color-mix(in oklab,var(--r5) 84%,var(--r4))}
 .sh-seam{fill:var(--shade);opacity:.05}
 .sh-ao{fill:var(--shade);opacity:.34}
 .sh-curb{fill:color-mix(in oklab,var(--r2) 52%,var(--bg))}
 .sh-curblit{fill:var(--lum);opacity:.4}
 .sh-floor{fill:color-mix(in oklab,var(--r3) 66%,var(--bg))}
-.sh-joint{fill:var(--shade);opacity:.13}
+.sh-joint{fill:var(--shade);opacity:.2}
 .sh-stain{fill:var(--shade);opacity:.06}
 .sh-mat{fill:color-mix(in oklab,var(--r4) 82%,var(--bg))}
 .sh-matb{fill:color-mix(in oklab,var(--r4) 70%,var(--bg))}
@@ -764,12 +782,20 @@
 .sh-touch{fill:var(--shade);opacity:.34;pointer-events:none}
 .sh-cast{fill:var(--shade);opacity:.3;transform:translate(var(--csx),var(--csy));pointer-events:none}
 [data-kayak] .sh-cast{opacity:.46}
-/* the kayaks: the grey one and the white one, the sheen on their shoulders */
-.sh-k1{fill:color-mix(in oklab,var(--r4) 80%,var(--bg))}
-.sh-k2{fill:color-mix(in oklab,var(--bg) 50%,var(--lum))}
-.sh-klit{fill:var(--lum);opacity:.3}
-.sh-seat{fill:var(--r5)}
-.sh-seatb{fill:color-mix(in oklab,var(--r4) 80%,var(--r5))}
+/* the kayaks, deck out: the grey one and the white one. The hull's side in
+   shade under the sheer line, the deck over it in the light with a sheen
+   along its crown, the dark cockpit in its rim, the seat back in it */
+.sh-k1{fill:color-mix(in oklab,var(--r4) 86%,var(--r5))}
+.sh-k2{fill:color-mix(in oklab,var(--bg) 58%,var(--r2))}
+[data-kayak="grey"] .sh-deck{fill:color-mix(in oklab,var(--r4) 58%,var(--bg))}
+[data-kayak="white"] .sh-deck{fill:color-mix(in oklab,var(--bg) 26%,var(--lum))}
+.sh-decklit{fill:var(--lum);opacity:.42}
+.sh-sheer{fill:var(--shade);opacity:.4}
+.sh-keel{fill:var(--shade);opacity:.3}
+.sh-klit{fill:var(--lum);opacity:.22}
+.sh-coaming{fill:color-mix(in oklab,var(--r5) 52%,var(--r3))}
+.sh-cockpit{fill:var(--r5)}
+.sh-seatb{fill:color-mix(in oklab,var(--r4) 70%,var(--r5))}
 .sh-iron{fill:var(--r5)}
 .sh-ironlit{fill:var(--lum);opacity:.3}
 .sh-pad{fill:var(--r4)}
@@ -785,7 +811,7 @@
 .sh-shade{fill:var(--r5)}
 .sh-shadelit{fill:var(--lum);opacity:.24}
 .sh-bulb{fill:color-mix(in oklab,color-mix(in oklab,var(--lampc) 38%,var(--lum)) calc(var(--lamps)*100%),var(--r4))}
-.sh-wash{opacity:.62}
+.sh-wash{opacity:.72}
 .sh-pool{opacity:.72}
 .sh-refl{opacity:.8}
 .sh-underhot{opacity:1}
@@ -796,6 +822,7 @@
 .sh-doorwash{fill:var(--lampc);opacity:.16}
 /* the rods: dark blanks with a lit side, cork grips, reels that read as reels, the rack */
 .sh-blank{fill:var(--r5)}
+.sh-rodsh{fill:var(--shade);opacity:.2;transform:translate(var(--csx),var(--csy));pointer-events:none}
 .sh-bllit{fill:var(--lum);opacity:.3}
 .sh-cork{fill:color-mix(in oklab,color-mix(in oklab,var(--r3) 50%,var(--gold)) 70%,var(--bg))}
 .sh-reel{fill:color-mix(in oklab,var(--r5) 74%,var(--r3))}
@@ -810,7 +837,7 @@
 .sh-calhill{fill:color-mix(in oklab,var(--accent) 85%,var(--ink))}
 .sh-calwater{fill:color-mix(in oklab,var(--accent) 52%,var(--paper))}
 .sh-calband{fill:color-mix(in oklab,var(--accent) 46%,var(--paper))}
-.sh-pinband{fill:var(--accent)}
+.sh-pinband{fill:color-mix(in oklab,var(--accent) 86%,var(--ink))}
 /* the month in dark print on a light band: the sun's patch lifts both, and it still reads */
 .sh-caltext{fill:var(--ink);font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:1.2px}
 .sh-calday{fill:var(--shade);opacity:.14}
@@ -828,20 +855,18 @@
 .sh-hole{fill:var(--r5);opacity:.45}
 .sh-pin{fill:color-mix(in oklab,var(--no) 80%,var(--gold))}
 .sh-pinlit{fill:var(--lum);opacity:.7}
-/* the pegboard on the right wall: a wooden frame, the board, its holes and bare hooks */
+/* the pegboard on the right wall: a wooden frame, the warm hardboard (never
+   a white sheet by day, never a black slab after dark), its holes and bare hooks */
 .sh-pegf{fill:color-mix(in oklab,var(--r3) 46%,var(--wood))}
-.sh-peg{fill:color-mix(in oklab,var(--r4) 74%,var(--wood))}
+.sh-peg{fill:color-mix(in oklab,color-mix(in oklab,var(--wood) 52%,var(--r3)) 82%,var(--bg))}
 .sh-pegdot{fill:var(--r5);opacity:.7}
 .sh-hook{fill:color-mix(in oklab,var(--r2) 45%,var(--lum))}
 .sh-hookb{fill:var(--r5)}
-/* bare shelves */
-.sh-post{fill:var(--r4)}
-.sh-shelf{fill:color-mix(in oklab,var(--r2) 56%,var(--bg))}
-.sh-shelfe{fill:color-mix(in oklab,var(--r3) 64%,var(--bg))}
 /* the old chest: dark wood, its lit top, its left end in shade, straps and iron, a brass latch, worn edges */
 .sh-chest{fill:color-mix(in oklab,var(--r5) 82%,var(--wood))}
 .sh-chlid{fill:color-mix(in oklab,var(--r5) 68%,var(--wood))}
 .sh-chtop{fill:color-mix(in oklab,var(--r3) 54%,var(--wood))}
+.sh-chtoplit{fill:var(--lum);opacity:.16}
 .sh-chside{fill:color-mix(in oklab,var(--r5) 72%,var(--wood))}
 .sh-chdark{fill:var(--r5);opacity:.6}
 .sh-grain{fill:var(--r5);opacity:.22}
@@ -851,30 +876,33 @@
 /* After dark the door side goes dark and the room is lit by its own lamps
    and strips: every surface takes their warmth where it falls, the rest
    sits in the night's shade. The outside stays the night's. */
-:root[data-dark="1"] .sh-sidel{fill:var(--r4)}
 :root[data-dark="1"] .sh-floor{fill:color-mix(in oklab,var(--r3) 88%,var(--lampc))}
 :root[data-dark="1"] .sh-curb{fill:color-mix(in oklab,var(--r3) 84%,var(--lampc))}
 :root[data-dark="1"] .sh-ceil{fill:var(--r5)}
 :root[data-dark="1"] .sh-door{fill:color-mix(in oklab,var(--r3) 88%,var(--lampc))}
 :root[data-dark="1"] .sh-doorpan{fill:color-mix(in oklab,var(--r2) 80%,var(--lampc));opacity:.5}
-:root[data-dark="1"] :is(.sh-doorpl,.sh-doorlip){fill:var(--lampc);opacity:.2}
+:root[data-dark="1"] .sh-doorpl{fill:var(--lampc);opacity:.2}
 :root[data-dark="1"] .sh-apron{fill:var(--r4)}
 :root[data-dark="1"] .sh-apronlit{opacity:0}
 :root[data-dark="1"] .sh-mat{fill:color-mix(in oklab,var(--r4) 80%,var(--lampc))}
 :root[data-dark="1"] .sh-matb{fill:color-mix(in oklab,var(--r3) 84%,var(--lampc))}
 :root[data-dark="1"] .sh-matw{opacity:.07}
 :root[data-dark="1"] .sh-propl{fill:var(--lampc);opacity:.5}
-:root[data-dark="1"] .sh-k1{fill:color-mix(in oklab,var(--r4) 76%,var(--lampc))}
-:root[data-dark="1"] .sh-k2{fill:color-mix(in oklab,var(--ink2) 52%,var(--lampc))}
-:root[data-dark="1"] .sh-klit{fill:var(--lampc);opacity:.3}
+:root[data-dark="1"] .sh-k1{fill:color-mix(in oklab,var(--r5) 70%,var(--lampc))}
+:root[data-dark="1"] .sh-k2{fill:color-mix(in oklab,color-mix(in oklab,var(--ink2) 52%,var(--lampc)) 70%,var(--r3))}
+:root[data-dark="1"] [data-kayak="grey"] .sh-deck{fill:color-mix(in oklab,var(--r4) 76%,var(--lampc))}
+:root[data-dark="1"] [data-kayak="white"] .sh-deck{fill:color-mix(in oklab,var(--ink2) 52%,var(--lampc))}
+:root[data-dark="1"] :is(.sh-klit,.sh-decklit){fill:var(--lampc);opacity:.3}
 :root[data-dark="1"] .sh-bllit{fill:var(--lampc)}
 :root[data-dark="1"] .sh-paper{fill:color-mix(in oklab,color-mix(in oklab,var(--ink2) 56%,var(--r3)) 78%,var(--lampc))}
 :root[data-dark="1"] .sh-pinday{fill:var(--shore)}
+/* the month: dark print on a lamp-lit band, never brighter than the bulbs */
+:root[data-dark="1"] .sh-calband{fill:color-mix(in oklab,var(--lampc) 66%,var(--paper))}
+:root[data-dark="1"] .sh-caltext{fill:var(--bg)}
 :root[data-dark="1"] .sh-corkb{fill:color-mix(in oklab,var(--r2) 60%,var(--lampc))}
 :root[data-dark="1"] .sh-frame{fill:color-mix(in oklab,var(--r3) 62%,var(--wood))}
 :root[data-dark="1"] .sh-pegf{fill:color-mix(in oklab,var(--r2) 50%,var(--wood))}
 :root[data-dark="1"] .sh-peg{fill:color-mix(in oklab,var(--r3) 84%,var(--lampc))}
-:root[data-dark="1"] .sh-shelf{fill:color-mix(in oklab,var(--r2) 80%,var(--lampc))}
 :root[data-dark="1"] .sh-chest{fill:color-mix(in oklab,var(--r4) 60%,var(--wood))}
 :root[data-dark="1"] .sh-chlid{fill:color-mix(in oklab,var(--r4) 54%,var(--wood))}
 :root[data-dark="1"] .sh-chtop{fill:color-mix(in oklab,var(--r3) 44%,var(--lampc))}

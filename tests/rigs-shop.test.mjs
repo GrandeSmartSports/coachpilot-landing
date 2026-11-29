@@ -285,10 +285,11 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   const props = ["kayaks", "rods", "calendar", "board", "pegboard", "chest"].map((id) => ({ id, lit: /class="sh-propl"/.test(spot(id)), fold: /class="sh-propf"/.test(spot(id)), touch: /class="sh-touch"/.test(spot(id)), cast: /class="sh-cast"/.test(spot(id)) }));
   ok(props.every((p) => p.lit && p.fold && p.touch && p.cast), "the kayaks, rods, calendar, corkboard, pegboard and chest each have a lit edge, a shaded fold, a contact shadow and a soft one", props);
 
-  // never mirrored: seen in three quarters from left of the door's middle,
-  // the right wall angling toward you, and the two lamps not a pair
+  // never mirrored: seen from the door line a step left of its middle (round
+  // 4's art direction), the right wall angling toward you, and the two lamps
+  // not a pair
   const eye = /data-eye="([\d.-]+),([\d.-]+)"/.exec(h);
-  ok(eye && 195 - +eye[1] >= 90, "the room is seen in three quarters: the eye stands well left of the middle (" + (eye && eye[1]) + ")", eye && eye[0]);
+  ok(eye && 195 - +eye[1] >= 20, "the room is never seen mirrored: the eye stands left of the middle (" + (eye && eye[1]) + ")", eye && eye[0]);
   ok(/class="sh-sidew"/.test(h) && /data-wall="right"/.test(h) && /<g data-spot="pegboard"[^>]*data-on-wall="right"/.test(h), "the right wall angles toward you and holds the pegboard", /data-on-wall="[a-z]+"/.exec(h));
   const lamps = [...h.matchAll(/data-lamp="([\d.-]+),([\d.-]+)"/g)].map((m) => [+m[1], +m[2]]);
   ok(lamps.length === 2 && (Math.abs((lamps[0][0] + lamps[1][0]) / 2 - 195) >= 10 || Math.abs(lamps[0][1] - lamps[1][1]) >= 6), "the two lamps are not a mirrored pair", lamps);
@@ -330,6 +331,38 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   const reads = (name) => /crewTripsSplit\(|nextCrewTrip\(/.test(body(name)) && !/\.sort\(/.test(body(name));
   ok(reads("shopPin") && reads("crewTripsHtml") && /crewTripsSplit\(/.test(body("nextCrewTrip")) && !/\.sort\(/.test(body("nextCrewTrip")),
     "the corkboard (shopPin), the crew screen's picture (nextCrewTrip) and the Trips tab's crew group (crewTripsHtml) all read it from crewTripsSplit", { shopPin: body("shopPin").slice(0, 300) });
+}
+
+// ---- review round 4 (paint): the room recomposed ----
+{
+  const src = readFileSync(resolve(ROOT, "rigs", "shop.js"), "utf8");
+  const el = { clientWidth: 390, clientHeight: 670, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  S.paint(el, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: { id: "t1", dow: "Sat", day: 28 }, top: 70 });
+  const h = el.innerHTML;
+  // the far tree line over the roof is the scene painter's ridge (soft swells,
+  // small rounded crowns), never a row of teeth
+  const W = RIG.water && RIG.water.tools;
+  ok(W && typeof W.ridgeLine === "function", "scene.js shares its far ridge (RIG.water.tools.ridgeLine)", W && Object.keys(W));
+  const far = /class="w-l1" d="([^"]+)"/.exec(h), farD = far ? far[1] : "";
+  ok((farD.match(/Q/g) || []).length >= 20 && (farD.match(/L/g) || []).length <= 3, "the far tree line is a ridge of rounded crowns, never teeth (" + (farD.match(/Q/g) || []).length + " curves, " + (farD.match(/L/g) || []).length + " straight runs)", farD.slice(0, 120));
+  // nothing on the kayaks but the boat: no rod holder, handle or hatch the
+  // app has no record of; each one its hull, deck, sheer, cockpit and seat
+  const BOAT = ["sh-cast", "sh-k1", "sh-k2", "sh-hullsh", "sh-deck", "sh-decklit", "sh-sheer", "sh-cockpit", "sh-coaming", "sh-seatb", "sh-klit", "sh-keel"];
+  const boats = (h.match(/<g data-kayak="[^"]+">[\s\S]*?<\/g>/g) || []).map((g) => ({ id: /data-kayak="([^"]+)"/.exec(g)[1], cls: [...new Set([...g.matchAll(/class="([^"]+)"/g)].map((m) => m[1]))] }));
+  ok(boats.length === 2 && boats.every((b) => b.cls.every((c) => BOAT.indexOf(c) !== -1) && b.cls.indexOf("sh-cockpit") !== -1 && b.cls.indexOf("sh-deck") !== -1 && b.cls.indexOf("sh-sheer") !== -1),
+    "each kayak is only the boat: hull, deck, sheer line, dark cockpit and seat; no rod holder, handle or hatch", boats.map((b) => b.id + ": " + b.cls.filter((c) => BOAT.indexOf(c) === -1).join(",")));
+  // the rod rack throws no slab of shadow: its soft shadows hug the foot and the rods
+  const rods = (/<g data-spot="rods"[\s\S]*?<\/g><\/a>/.exec(h) || [""])[0];
+  const slabs = [...rods.matchAll(/class="sh-cast" d="M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)Z"/g)].map((m) => { const xs = [m[1], m[3], m[5], m[7]].map(Number); return Math.max(...xs) - Math.min(...xs); }).filter((w) => w > 10);
+  ok(rods && !slabs.length, "the rod rack casts no solid rectangle of shadow (" + slabs.length + " wide four-cornered shadows)", slabs);
+  // the shop's CSS keeps the sky palette's own names: --dim is the palette's
+  // dim ink colour, never redeclared as a number for the shop
+  const css = readFileSync(resolve(ROOT, "rigs", "scene.css"), "utf8"), shopCss = css.slice(css.indexOf("the shop: the first screen"));
+  ok(!/--dim\s*:/.test(shopCss) && !/var\(--dim\)/.test(shopCss), "the shop's CSS never redeclares or misuses --dim (the palette's dim ink colour)", (shopCss.match(/[^;{]*--dim[^;}]*/g) || []).slice(0, 4));
+  // a short screen paints the same room (a different shape, every part there)
+  const e2 = { clientWidth: 320, clientHeight: 374, innerHTML: "", setAttribute() {} };
+  S.paint(e2, { owned: { kayaks: 2, rods: 9 }, today: "2026-11-27", pin: null, top: 70 });
+  ok((e2.innerHTML.match(/data-hook="/g) || []).length === 12 && (e2.innerHTML.match(/data-kayak="/g) || []).length === 2 && (e2.innerHTML.match(/data-bracket/g) || []).length === 4, "320 wide: twelve hooks, two kayaks, four brackets", e2.innerHTML.length);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

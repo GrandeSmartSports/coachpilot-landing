@@ -95,10 +95,12 @@ export const contrast = ratio;
 // selector, to check only the text inside those parts. o.svg: the words
 // painted inside a picture (svg <text>) are measured too, by their fill and
 // at the size they are drawn. Also returns every piece it measured (seen).
+// o.width, o.height: measure at that phone size (390 by 844 if not given).
 export async function unreadable(page, within, o = {}) {
+  const VW = o.width || 390, VH = o.height || 844;
   // The whole page in view, so nothing pinned sits on top of something else.
   const tall = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.setViewportSize({ width: 390, height: Math.max(844, tall) });
+  await page.setViewportSize({ width: VW, height: Math.max(VH, tall) });
   await page.waitForTimeout(120);
   const texts = await page.evaluate(([within, withSvg]) => {
     const out = [], app = document.getElementById("app");
@@ -145,8 +147,8 @@ export async function unreadable(page, within, o = {}) {
     (o.svg ? "#app svg text,#app svg tspan{fill:transparent!important;stroke:transparent!important}" : "") });
   const img = decodePng(await page.screenshot());
   await style.evaluate((n) => n.remove());
-  await page.setViewportSize({ width: 390, height: 844 });
-  const k = img.w / 390, bad = [];
+  await page.setViewportSize({ width: VW, height: VH });
+  const k = img.w / VW, bad = [];
   for (const t of texts) {
     const x0 = Math.max(0, Math.floor(t.x * k)), x1 = Math.min(img.w, Math.ceil((t.x + t.w) * k)), y0 = Math.max(0, Math.floor(t.y * k)), y1 = Math.min(img.h, Math.ceil((t.y + t.h) * k));
     if (x1 <= x0 || y1 <= y0) continue;
