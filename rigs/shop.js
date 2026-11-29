@@ -102,10 +102,15 @@
     return species ? species.charAt(0).toUpperCase() + species.slice(1) : "";
   }
 
-  // The first season to open in the next 30 days (a day in season whose day
-  // before was not), for a plan that has a run card. Rules confirmed, a way in.
-  function readyLine(o) {
-    var T = RIG.trips, today = dayOf(o.today);
+  // The first season to open within `ahead` days of today (a day in season
+  // whose day before was not), for a plan that has a run card. Rules
+  // confirmed, a way in. The shop's Get ready line asks for 30 days and the
+  // Gear screen for a year, so the two always name the same season and the
+  // same gear. o.today: the day, as YYYY-MM-DD.
+  // Returns { i, plan, run, day, fish, when, n } or null; n is the run card's
+  // things to get or check.
+  function nextSeason(o, ahead) {
+    var T = RIG.trips, today = dayOf(o && o.today);
     if (!T || !T.plans || !T.season || !today || !T.runs) return null;
     var best = null, i, prev, cur;
     T.plans.forEach(function (p) {
@@ -118,7 +123,7 @@
       open.closedDays = null;
       var on = function (d) { return !!T.season(open, d) && T.ruleOn(p, d) === "confirmed"; };
       prev = on(plus(today, 0));
-      for (i = 1; i <= AHEAD; i++) {
+      for (i = 1; i <= ahead; i++) {
         cur = plus(today, i);
         var now = on(cur);
         if (now && !prev) {
@@ -131,7 +136,15 @@
     if (!best) return null;
     var n = 0;
     (best.run.gear || []).forEach(function (g) { if (g.s === "need" || g.s === "check") n++; });
-    var fish = fishName(best.plan.species), when = MON[best.day.m - 1] + " " + best.day.d;
+    best.n = n;
+    best.fish = fishName(best.plan.species);
+    best.when = MON[best.day.m - 1] + " " + best.day.d;
+    return best;
+  }
+  function readyLine(o) {
+    var best = nextSeason(o, AHEAD);
+    if (!best) return null;
+    var n = best.n, fish = best.fish, when = best.when;
     return {
       head: "Get ready",
       line: n ? fish + ", " + when + ": " + n + (n === 1 ? " thing" : " things") : "Next up: " + fish.toLowerCase() + ", " + when + ". You have the gear.",
@@ -1062,5 +1075,5 @@
     return { hooks: peg.hooks };
   }
 
-  RIG.shop = { lines: lines, line: line, learnFirst: learnFirst, paint: paint, spots: SPOTS, kit: KIT, rack: RACK };
+  RIG.shop = { lines: lines, line: line, learnFirst: learnFirst, nextSeason: nextSeason, paint: paint, spots: SPOTS, kit: KIT, rack: RACK };
 })(typeof window !== "undefined" ? window : globalThis);

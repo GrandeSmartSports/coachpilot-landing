@@ -66,7 +66,7 @@ const ok = (c, m, extra) => {
   if (c) { pass++; console.log("ok  ", m); }
   else { fail++; console.log("FAIL", m, extra === undefined ? "" : String(typeof extra === "string" ? extra : JSON.stringify(extra)).slice(0, 700)); }
 };
-const watchdog = setTimeout(() => { console.log("FAIL watchdog\n\n" + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); }, 480000);
+const watchdog = setTimeout(() => { console.log("FAIL watchdog\n\n" + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); }, 600000);
 watchdog.unref?.();
 
 // 2026-11-27, the day after Thanksgiving, noon: Task 2's fixture day
@@ -1774,9 +1774,189 @@ try {
     ok(!errors.length, "no page errors focusing the trip chip", errors);
     await ctx.close();
   }
+
+  // ---- Task 4: Gear, Catches, deep links, the welcome ----------------------
+  // The crew, as this phone holds it (stubs on the real crew.js's reads).
+  const CREW_STUB = () => {
+    const cr = { me: { id: "u", name: "Coach" }, crew: { id: "c", name: "ZZTEST crew" }, members: [], sms: true, trips: [
+      { id: "t1", date: "2026-11-22", status: "done", title: "Chum on the Green", going: [], counts: { catches: 2 } },
+      { id: "t2", date: "2026-11-26", status: "done", title: "Squid at Redondo", going: [], counts: { catches: 1 } },
+      { id: "t3", date: "2026-11-29", status: "idea", title: "Nothing yet", going: [], counts: { catches: 0 } }] };
+    const by = (n) => ({ id: "x" + n, name: n + " Grande", phone: "+12535550147", email: n + "@example.com" });
+    const whole = {
+      t1: { trip: cr.trips[0], catches: [
+        { id: "k1", species: "Chum", lengthIn: 24.5, weightLb: null, by: by("Russell"), at: "2026-11-22T17:00:00-08:00" },
+        { id: "k2", species: "Coho", lengthIn: null, weightLb: null, by: by("Heidi"), at: "2026-11-22T19:30:00-08:00" }] },
+      t2: { trip: cr.trips[1], catches: [{ id: "k3", species: "Squid", lengthIn: null, weightLb: 1.5, by: by("Coach"), at: "2026-11-26T21:10:00-08:00", photoUrl: "https://example.invalid/never-fetched.jpg" }] },
+      t3: { trip: cr.trips[2], catches: [] } };
+    RIG.crew.session = () => ({ token: "t", userId: "u" });
+    RIG.crew.cached = () => cr;
+    RIG.crew.cachedTrip = (id) => whole[id] || null;
+  };
+  const goHash = (page, h) => page.evaluate((h) => { location.hash = "#/learn"; location.hash = h; }, h);
+
+  // gear screen: the next season first (the shop's own pick, no 30 day limit), then the week's trips
+  for (const [label, now, days] of [["Nov 27 (steelhead opens Dec 1)", NOW, DAYS], ["Jan 15 (nothing opens within 30 days)", JAN, JAN_DAYS]]) {
+    const { ctx, page, errors } = await open({ now, days });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"], [data-view="shop"] [data-shop-lines]');
+    await page.waitForTimeout(400);
+    const ready = (await rows(page)).filter((r) => r.k === "ready")[0] || null;
+    const want = await page.evaluate((t) => { const b = RIG.shop.nextSeason({ today: t }, 400); return b && { id: b.plan.id, need: b.run.gear.filter((g) => g.s === "need").length, check: b.run.gear.filter((g) => g.s === "check").length, have: b.run.gear.filter((g) => g.s === "have").length, fish: b.fish, when: b.when }; }, now.toISOString().slice(0, 10) === "2026-11-27" ? "2026-11-27" : "2027-01-15");
+    ok(want && want.need + want.check > 0, label + ": there is a next season with gear to get or check", want);
+    const dockHome = await page.evaluate(() => !!document.querySelector("[data-home]"));
+    await goHash(page, "#/gear");
+    await page.waitForSelector('[data-view="gear"]');
+    await page.waitForTimeout(500);
+    const g = await page.evaluate(() => {
+      const v = document.querySelector('[data-view="gear"]'), first = v.querySelector("[data-gear-season]");
+      const rowOf = (e) => ({ k: e.getAttribute("data-gear-row"), href: e.getAttribute("href"), text: e.textContent.replace(/\s+/g, " ").trim() });
+      const own = first ? [...first.querySelectorAll("[data-gear-row]")].map(rowOf) : [];
+      const sc = document.getElementById("scene"), fl = v.querySelector(".float"), hero = v.querySelector(".hero");
+      const back = v.querySelector("[data-up]");
+      const runs = [...v.querySelectorAll("[data-gear-run]")].map((e) => e.getAttribute("data-gear-run"));
+      return { shop: !!document.querySelector('[data-view="shop"]'), first: first && first.getAttribute("data-gear-season"), head: first ? (first.querySelector("[data-gear-head] b") || {}).textContent : "",
+        n: first ? (first.querySelector("[data-gear-n]") || {}).textContent : "", own, runs, again: v.querySelectorAll("[data-gear-again]").length,
+        allHrefs: [...v.querySelectorAll("[data-gear-row]")].map((e) => e.getAttribute("href")), back: back ? { href: back.getAttribute("href"), text: back.textContent.trim() } : null,
+        crosses: !!(fl && sc && fl.getBoundingClientRect().top < sc.getBoundingClientRect().bottom - 24 && fl.getBoundingClientRect().bottom > sc.getBoundingClientRect().bottom),
+        heroFirst: !!hero && hero === v.firstElementChild, text: v.innerText, sw: document.documentElement.scrollWidth, trips: v.querySelectorAll("[data-gear-trip]").length };
+    });
+    ok(!g.shop && g.first === want.id, label + ": #/gear opens its own screen, first section is the next season's run card (" + want.id + ")", g);
+    ok(new RegExp(want.fish).test(g.head) && g.head.includes(want.when), label + ": the section is headed with the fish and the day it starts (" + want.fish + ", " + want.when + ")", g.head);
+    ok(+g.n.replace(/\D/g, "") === want.need + want.check, label + ": its count is need + check (" + (want.need + want.check) + ")", g.n);
+    const order = g.own.map((r) => r.k), lastNeed = order.lastIndexOf("need"), firstCheck = order.indexOf("check"), lastCheck = order.lastIndexOf("check"), firstHave = order.indexOf("have");
+    ok(order.filter((k) => k === "need").length === want.need && order.filter((k) => k === "check").length === want.check && (lastNeed < firstCheck || firstCheck < 0) && (lastCheck < firstHave || firstHave < 0 || lastCheck < 0),
+      label + ": need first, then check, then owned", order);
+    ok(g.own.every((r) => /^#\/trips\/(\d{4}-\d\d-\d\d)?~[a-z0-9-]+\/gear$/.test(r.href)) && g.allHrefs.every((h) => /^#\/trips\/(\d{4}-\d\d-\d\d)?~[a-z0-9-]+\/gear$/.test(h)), label + ": every row links to its run card's gear", g.allHrefs);
+    ok(g.runs.length === new Set(g.runs).size, label + ": a run card shown once is not shown again", g.runs);
+    ok(g.back && g.back.href === "#/" && g.back.text.length < 12, label + ": back goes to the shop with a short word", g.back);
+    ok(g.crosses && g.heroFirst, label + ": scene on top, the first card across the waterline");
+    ok(!/—|–/.test(g.text) && !/\+1\d{10}|@example/.test(g.text), label + ": no em dash, no phone or email", g.text.slice(0, 200));
+    ok(g.sw <= 390, label + ": fits the phone", g.sw);
+    if (now === NOW) {
+      // the shop's Get ready count and the Gear screen's first section are the same number
+      const m = ready && /: (\d+) things?$/.exec(ready.line);
+      ok(m && +m[1] === want.need + want.check, "Nov 27: the shop's Get ready count equals the Gear screen's (" + (m && m[1]) + ")", ready);
+      ok(g.trips >= 1, "Nov 27: the week's trips follow, each with its own list", g.trips);
+      const row = await page.$('[data-view="gear"] [data-gear-season] [data-gear-row]');
+      await row.click();
+      await page.waitForSelector("[data-gear-sum]");
+      const vis = await page.evaluate(() => { const e = document.querySelector("[data-gear-sum]"), b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, vh: innerHeight, url: location.hash }; });
+      ok(vis.top >= 0 && vis.bottom <= vis.vh, "tapping a row lands on the run card with the gear section in view", vis);
+      await page.click("[data-home]");
+      await page.waitForSelector('[data-view="shop"]');
+      ok(await page.evaluate(() => location.hash) === "#/", "the dock's home button goes back to the shop");
+    }
+    ok(dockHome && !errors.length, label + ": no page errors", errors);
+    await ctx.close();
+  }
+
+  // catches screen: newest first from the crew trips this phone holds
+  {
+    const { ctx, page, errors } = await open();
+    const imgs = []; ctx.on("request", (r) => { if (/never-fetched/.test(r.url())) imgs.push(r.url()); });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"]');
+    await page.evaluate(CREW_STUB);
+    await goHash(page, "#/catches");
+    await page.waitForSelector('[data-view="catches"]');
+    const c = await page.evaluate(() => {
+      const v = document.querySelector('[data-view="catches"]'), r = [...v.querySelectorAll("[data-catch]")].map((e) => ({ id: e.getAttribute("data-catch"), href: e.getAttribute("href"), text: e.textContent.replace(/\s+/g, " ").trim() }));
+      const sc = document.getElementById("scene"), fl = v.querySelector(".float"), back = v.querySelector("[data-up]");
+      return { rows: r, imgs: v.querySelectorAll("img").length, text: v.innerText, back: back && back.getAttribute("href"), none: !!v.querySelector("[data-catches-none]"),
+        crosses: !!(fl && sc && fl.getBoundingClientRect().top < sc.getBoundingClientRect().bottom - 24 && fl.getBoundingClientRect().bottom > sc.getBoundingClientRect().bottom) };
+    });
+    ok(JSON.stringify(c.rows.map((x) => x.id)) === JSON.stringify(["k3", "k2", "k1"]), "catches: newest first by when they were caught", c.rows.map((x) => x.id));
+    ok(c.rows.length === 3 && c.rows.every((x) => /^#\/crew\/trip\/t[12]$/.test(x.href)) && c.rows[0].href === "#/crew/trip/t2" && c.rows[1].href === "#/crew/trip/t1", "each row links to its crew trip", c.rows.map((x) => x.href));
+    ok(/Squid/.test(c.rows[0].text) && /1\.5 lb/.test(c.rows[0].text) && /Coach/.test(c.rows[0].text) && /Squid at Redondo/.test(c.rows[0].text) && /Nov 26/.test(c.rows[0].text), "a row says the fish, its size, who, the trip and the date", c.rows[0].text);
+    ok(!/\d\s*(in|lb)\b/.test(c.rows[1].text), "a catch with no size shows none", c.rows[1].text);
+    ok(/24\.5 in/.test(c.rows[2].text) && /Russell/.test(c.rows[2].text) && !/Grande/.test(c.text), "a size shows when recorded; only the first name, never the last", c.rows[2].text);
+    ok(!/\+1\d{10}|@example|2535550147/.test(c.text), "no phone number or email on the screen");
+    ok(c.imgs === 0 && !imgs.length, "no photo is fetched or drawn", imgs);
+    ok(c.back === "#/" && c.crosses && !c.none, "back goes to the shop; the first card crosses the waterline");
+    ok(!/—|–/.test(c.text), "no em dash");
+    await page.evaluate(() => { RIG.crew.cached = () => null; RIG.crew.session = () => null; });
+    await goHash(page, "#/catches");
+    await page.waitForSelector('[data-view="catches"] [data-catches-none]');
+    const e = await page.evaluate(() => { const n = document.querySelector("[data-catches-none]"), a = n.querySelector("a") || n.closest("a"); return { text: n.textContent.trim(), href: a && a.getAttribute("href"), rows: document.querySelectorAll("[data-catch]").length }; });
+    ok(e.rows === 0 && /crew trip/i.test(e.text) && e.href === "#/crew" && e.text.length < 90 && !/—/.test(e.text), "signed out: one short line on how a catch gets logged, with a way to the crew", e);
+    await page.evaluate(() => { RIG.crew.session = () => ({ token: "t", userId: "u" }); RIG.crew.cached = () => ({ me: { id: "u", name: "Coach" }, crew: { id: "c", name: "Crew" }, members: [], sms: true, trips: [{ id: "t9", date: "2026-11-28", status: "idea", title: "Idea", going: [], counts: { catches: 0 } }] }); RIG.crew.cachedTrip = () => null; });
+    await goHash(page, "#/catches");
+    await page.waitForSelector('[data-view="catches"] [data-catches-none]');
+    ok(await page.locator("[data-catch]").count() === 0, "signed in with no catches: the same one line");
+    ok(!errors.length, "no page errors on Catches", errors);
+    await ctx.close();
+  }
+
+  // deep links skip the shop, cold and from inside the app
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"]');
+    const plan = await page.evaluate(() => RIG.trips.plans[0].id);
+    const links = [["#/trips/" + encodeURIComponent("~" + plan), "hot"], ["#/join/Ab3_dEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCd", "join"], ["#/crew", "crew"], ["#/crew/trip/t1", "crewtrip"], ["#/fish/coho", null]];
+    for (const [h] of links) {
+      const cold = await ctx.newPage(); await cold.clock.setFixedTime(NOW);
+      await cold.goto(base + h, { waitUntil: "load" });
+      await cold.waitForTimeout(700);
+      const a = await cold.evaluate(() => ({ shop: !!document.querySelector('[data-view="shop"]'), view: (document.querySelector("[data-view]") || {}).getAttribute?.("data-view") || null, hash: location.hash }));
+      ok(!a.shop && a.view && a.hash === h, "cold " + h + ": its own view (" + a.view + "), not the shop", a);
+      await cold.close();
+      await goHash(page, h);
+      await page.waitForTimeout(500);
+      const b = await page.evaluate(() => ({ shop: !!document.querySelector('[data-view="shop"]'), view: (document.querySelector("[data-view]") || {}).getAttribute?.("data-view") || null }));
+      ok(!b.shop && b.view, "inside the app " + h + ": its own view (" + b.view + "), not the shop", b);
+      await goHash(page, "#/");
+      await page.waitForSelector('[data-view="shop"]');
+    }
+    ok(!errors.length, "no page errors on the deep links", errors);
+    await ctx.close();
+  }
+
+  // welcome on the shop: after Join the note sits in the sky above the room
+  for (const [vw, vh] of [[320, 568], [360, 640], [390, 844], [430, 932]]) {
+    for (const crewName of ["ZZTEST crew", ""]) {
+      const { ctx, page, errors } = await open({ viewport: { width: vw, height: vh } });
+      const calls = await crewServer(ctx, () => []);
+      await ctx.route(/functions\/v1\/castai-crew/, (r) => {
+        const b = JSON.parse(r.request().postData() || "{}");
+        if (b.action !== "join") return r.fallback();
+        return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+          body: JSON.stringify(Object.assign({ ok: true, name: "Russell Grande", crew: crewName || "The crew", by: "Coach", nameOpen: !crewName }, b.peek ? {} : { token_hash: "h1" })) });
+      });
+      await ctx.route(/\/auth\/v1\/verify/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ access_token: "tok-123", refresh_token: "ref-123", expires_in: 3600, user: { id: "u-coach" } }) }));
+      await page.goto(base + "#/join/Ab3_dEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCd", { waitUntil: "load" });
+      await page.waitForSelector("[data-join-go]");
+      await page.click("[data-join-go]");
+      await page.waitForSelector('[data-view="shop"]');
+      await page.waitForSelector("[data-welcome]");
+      await page.waitForTimeout(500);
+      const w = await page.evaluate(() => {
+        const R = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
+        const t = document.querySelector("[data-welcome]"), tb = R(t);
+        const hit = (a, b) => a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
+        const things = [...document.querySelectorAll('[data-view="shop"] svg a')].map((e) => ["spot " + ((e.querySelector("[data-spot]") || {}).getAttribute?.("data-spot")), R(e)])
+          .concat([...document.querySelectorAll("[data-shop-going],.dock,[data-shop-lines],[data-shop-line],[data-spot-label]")].map((e) => [e.className || e.tagName, R(e)])).filter((x) => x[1].r - x[1].x > 0);
+        return { text: t.textContent.replace(/\s+/g, " ").trim(), hash: location.hash, box: tb, covers: things.filter((x) => hit(tb, x[1])).map((x) => x[0]), sy: scrollY, sh: document.documentElement.scrollHeight, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth,
+          inView: tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, face: !!t.querySelector(".av") };
+      });
+      const tag = vw + "x" + vh + (crewName ? " named" : " unnamed") + ": ";
+      ok(w.hash === "#/", tag + "Join lands on the shop, not Hot Trips", w.hash);
+      ok(w.text === "You are in, Russell." + (crewName ? " Welcome to ZZTEST crew." : ""), tag + "the note says who is in" + (crewName ? " and the crew's name" : ", and no crew name is made up") , w.text);
+      ok(!/crew's week/.test(w.text), tag + "never the crew's week on the shop");
+      ok(w.covers.length === 0 && w.inView, tag + "the note covers no plate, tap spot, trip chip, dock or line", w);
+      ok(w.sh <= w.vh && w.sw <= w.vw, tag + "the first screen still does not scroll", w);
+      if (vw === 390 && !crewName) {
+        await page.click("[data-welcome]");
+        ok(await page.locator("[data-welcome]").count() === 0, "a tap puts the note away");
+      }
+      ok(!errors.length, tag + "no page errors", errors);
+      await ctx.close();
+    }
+  }
 } catch (e) {
   fail++;
-  console.log("FAIL threw:", e.message.split("\n")[0]);
+  console.log("FAIL threw:", e.message.split("\n").slice(0,3).join(" / "));
 } finally {
   clearTimeout(watchdog);
   if (browser) await browser.close();

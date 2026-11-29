@@ -278,9 +278,9 @@ try {
     // The right one lets them in, and lands on the week, not the crew screen.
     await p.locator("[data-code]").fill("123456");
     await p.locator("[data-verify]").dblclick();
-    await p.waitForSelector('[data-view="trips"]');
-    ok(/#\/trips$/.test(p.url()) && await p.locator('.top [data-tab="trips"]').getAttribute("aria-selected") === "true" && await p.locator('[data-view="crew"]').count() === 0,
-      "after the code: Hot Trips, not the crew screen", p.url());
+    await p.waitForSelector('[data-view="shop"]');
+    ok(/#\/$/.test(p.url()) && await p.locator('[data-view="crew"]').count() === 0,
+      "after the code: the shop, not the crew screen", p.url());
     ok(/^You are signed in\.$/.test((await text(p, "[data-welcome]")).trim()), "with a short word that says so", await text(p, "[data-welcome]").catch(() => "none"));
     await p.locator("[data-welcome]").click();
     ok(await p.locator("[data-welcome]").count() === 0, "a tap puts the word away");
@@ -355,12 +355,14 @@ try {
     ok(await wide(p) <= 390, "the join screen fits the phone", await wide(p));
 
     await p.locator("[data-join-go]").dblclick();
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     const joins = calls.fn.filter((b) => b.action === "join" && !b.peek);
     ok(joins.length === 1 && joins[0].token === TOKEN, "the tap joins, once", calls.fn);
     ok(calls.verify.length === 1 && calls.verify[0].type === "magiclink" && calls.verify[0].token_hash === "hash-1", "and trades the sign-in at the sign-in server", calls.verify);
-    ok(/#\/trips/.test(p.url()) && await p.locator('.top [data-tab="trips"]').getAttribute("aria-selected") === "true", "after joining: the Trips tab", p.url());
+    ok(/#\/$/.test(p.url()), "after joining: the shop", p.url());
     ok(await p.evaluate(() => !!JSON.parse(localStorage.getItem("rig.session.v1") || "null")?.token), "signed in");
+    await p.goto(base + "#/trips", { waitUntil: "load" });
+    await p.waitForSelector('[data-view="trips"] [data-crew-open]');
     ok(/The crew/.test(await text(p, "[data-crew-open]")), "the row at the foot of the week now says The crew", await text(p, "[data-crew-open]"));
     ok(calls.other.length === 0, "nothing unexpected was asked of Supabase", calls.other);
     ok(errs.length === 0, "no page errors", errs.join(" | "));
@@ -398,18 +400,16 @@ try {
       return c.top < s.bottom - 24 && c.bottom > s.bottom;
     }), "the join card crosses the waterline of its own picture");
     await p.locator("[data-join-go]").click();
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     await p.waitForSelector("[data-welcome]");
-    ok((await text(p, "[data-welcome]")).trim() === "You are in, Russell. Here is the crew's week.", "landing on the week: You are in, the name, and that this is the crew's week", await text(p, "[data-welcome]"));
+    ok((await text(p, "[data-welcome]")).trim() === "You are in, Russell. Welcome to ZZTEST crew.", "landing on the shop: You are in, the name, and the crew's name; never the crew's week", await text(p, "[data-welcome]"));
     ok(await p.locator("[data-welcome] .av[data-i]").count() === 1, "led by the person's face");
-    const box = await p.locator("[data-welcome]").boundingBox(), title = await p.locator(".hero h1").boundingBox();
-    const first = await p.evaluate(() => { let c = document.querySelector('[data-view="trips"] > .hero').nextElementSibling; while (c && !c.offsetHeight) c = c.nextElementSibling; const r = c && c.getBoundingClientRect(); return r ? { y: r.top, height: r.height } : null; });
-    ok(box.y > title.y + title.height, "the word does not cover the title", { box, title });
-    ok(!first || box.y + box.height <= first.y + 24, "and sits on the picture, above the first card, not at the foot of the screen", { box, first });
+    const box = await p.locator("[data-welcome]").boundingBox(), dock = await p.locator(".dock").boundingBox();
+    ok(box.y >= dock.y + dock.height - 1, "the word sits under the dock, on the sky above the room", { box, dock });
     await later(7600);
     ok(await p.locator("[data-welcome]").count() === 0, "it goes away by itself");
     await p.reload({ waitUntil: "load" });
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     await later(400);
     ok(await p.locator("[data-welcome]").count() === 0, "and does not come back");
     await ctx.close();
@@ -438,7 +438,7 @@ try {
     await p.goto(base + "#/join/" + TOKEN, { waitUntil: "load" });
     await p.waitForSelector("[data-join-switch]");
     await p.locator("[data-join-switch]").click();
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     ok(calls.fn.filter((b) => b.action === "join" && !b.peek).length === 1 && calls.verify.length === 1, "Switch joins with the link, once", calls.fn.map((b) => b.action));
     await ctx.close();
   }
@@ -533,9 +533,9 @@ try {
     ok(calls.fn.filter((b) => b.action === "join").length === 0, "a paste that is not a link says so and asks nobody");
     await p.locator("[data-join-paste]").fill("Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: " + LINK);
     await p.locator("[data-join-send]").click();
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     ok(calls.fn.some((b) => b.action === "join" && b.token === TOKEN && !b.peek) && calls.verify.length === 1, "the whole pasted text joins", calls.fn);
-    ok(await p.evaluate(() => !!localStorage.getItem("rig.session.v1")), "and signs in, on the Trips tab");
+    ok(await p.evaluate(() => !!localStorage.getItem("rig.session.v1")), "and signs in, and lands on the shop");
     await ctx.close();
 
     const ctx2 = await browser.newContext(phone);
