@@ -575,8 +575,9 @@
    the floor and the mat run on under the card. The picture follows the sky
    here, by the root's [data-sky], never in the paint: a change of sky swaps
    it with no repaint, and a picture is asked for only when its sky comes.
-   Where a side of the picture shows it feathers a few px into the shop's
-   dark (--shopdark), never onto its things; its top fades into the sky band;
+   Where a side of the picture shows it never ends on a hard edge: its own
+   light, blurred, runs on past it and fades into the shop's dark
+   (--shopdark), never over its things; its top fades into the sky band;
    where the picture cannot load, the plates stand on that dark as a plain
    wall. The view slides under the dock and fills the
    first screen; the three lines are one card across the picture's foot. */
@@ -596,15 +597,43 @@
   mask-image:linear-gradient(90deg,transparent var(--pl,0px),#000 calc(var(--pl,0px) + var(--fade,0px)),#000 calc(var(--pr,100%) - var(--fade,0px)),transparent var(--pr,100%)),linear-gradient(180deg,transparent var(--pt,0px),#000 calc(var(--pt,0px) + var(--join,0px)));
   -webkit-mask-composite:source-in;mask-composite:intersect}
 /* every sky the app goes dark for (night, first light, dusk) shows the lamp-lit night picture */
-:root[data-sky="night"] .shop-art,:root[data-sky="firstLight"] .shop-art,:root[data-sky="dusk"] .shop-art{background-image:url(img/shop-night.webp)}
-:root[data-sky="dawn"] .shop-art,:root[data-sky="golden"] .shop-art{background-image:url(img/shop-golden.webp)}
-:root[data-sky="bright"] .shop-art{background-image:url(img/shop-bright.webp)}
-:root[data-sky="overcast"] .shop-art,:root[data-sky="rain"] .shop-art{background-image:url(img/shop-rain.webp)}
+:root[data-sky="night"] .shop-art,:root[data-sky="firstLight"] .shop-art,:root[data-sky="dusk"] .shop-art,
+:root[data-sky="night"] .shop-halo::after,:root[data-sky="firstLight"] .shop-halo::after,:root[data-sky="dusk"] .shop-halo::after,
+:root[data-sky="night"] .shop-halo>i,:root[data-sky="firstLight"] .shop-halo>i,:root[data-sky="dusk"] .shop-halo>i{background-image:url(img/shop-night.webp)}
+:root[data-sky="dawn"] .shop-art,:root[data-sky="golden"] .shop-art,:root[data-sky="dawn"] .shop-halo::after,:root[data-sky="golden"] .shop-halo::after,
+:root[data-sky="dawn"] .shop-halo>i,:root[data-sky="golden"] .shop-halo>i{background-image:url(img/shop-golden.webp)}
+:root[data-sky="bright"] .shop-art,:root[data-sky="bright"] .shop-halo::after,:root[data-sky="bright"] .shop-halo>i{background-image:url(img/shop-bright.webp)}
+:root[data-sky="overcast"] .shop-art,:root[data-sky="rain"] .shop-art,:root[data-sky="overcast"] .shop-halo::after,:root[data-sky="rain"] .shop-halo::after,
+:root[data-sky="overcast"] .shop-halo>i,:root[data-sky="rain"] .shop-halo>i{background-image:url(img/shop-rain.webp)}
+/* Past a side that shows, the painting's own light runs on into the dark:
+   behind the picture and the sky band, the same picture at its own place
+   (::after) and each outer strip of it turned over past its side (the two
+   <i>), its top fading into the band's own sky as the painting's does, all
+   blurred and fading out over --halo px past each side (its place set by
+   shop.js), its top as the band's (--capfade, --hem px under its own top,
+   where the blur softens it) and on a wide screen its foot into the dark.
+   So a side reads soft, its light the side's own, and the rods and the
+   pegboard stay as painted. */
+.shop-halo{position:absolute;pointer-events:none;filter:blur(6px);
+  background:linear-gradient(180deg,var(--sky1) calc(var(--skyh) - var(--skyg)),color-mix(in oklab,var(--sky1) 62%,var(--hz)) calc(var(--skyh) - var(--skyg)*.3),var(--hz) var(--skyh));
+  -webkit-mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.16) calc(var(--halo)*.25),rgba(0,0,0,.5) calc(var(--halo)*.5),rgba(0,0,0,.84) calc(var(--halo)*.75),#000 var(--halo),#000 calc(100% - var(--halo)),rgba(0,0,0,.84) calc(100% - var(--halo)*.75),rgba(0,0,0,.5) calc(100% - var(--halo)*.5),rgba(0,0,0,.16) calc(100% - var(--halo)*.25),transparent),linear-gradient(180deg,transparent var(--hem,0px),#000 calc(var(--hem,0px) + var(--capfade,0px)),#000 calc(100% - var(--hfoot,0px)),transparent);
+  mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.16) calc(var(--halo)*.25),rgba(0,0,0,.5) calc(var(--halo)*.5),rgba(0,0,0,.84) calc(var(--halo)*.75),#000 var(--halo),#000 calc(100% - var(--halo)),rgba(0,0,0,.84) calc(100% - var(--halo)*.75),rgba(0,0,0,.5) calc(100% - var(--halo)*.5),rgba(0,0,0,.16) calc(100% - var(--halo)*.25),transparent),linear-gradient(180deg,transparent var(--hem,0px),#000 calc(var(--hem,0px) + var(--capfade,0px)),#000 calc(100% - var(--hfoot,0px)),transparent);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.shop-halo::after,.shop-halo>i{position:absolute;top:var(--hy);height:var(--hh);background-repeat:no-repeat;background-size:var(--hw) var(--hh);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 var(--join));mask-image:linear-gradient(180deg,transparent,#000 var(--join))}
+.shop-halo::after{content:"";left:var(--halo);width:var(--hw)}
+.shop-halo>i{width:calc(var(--halo)*2);transform:scaleX(-1)}
+.shop-halo>i:first-child{left:0;background-position:var(--halo) 0}
+.shop-halo>i+i{left:var(--hw);background-position:calc(var(--halo) - var(--hw)) 0}
 /* the band of sky over the door's top, under the painting's fading top
-   (its place set by shop.js; on a tablet its top fades over --capfade into
+   (its place set by shop.js; its sides feather as the painting's do, --fade
+   px into the halo behind; on a tablet its top fades over --capfade into
    the shop's dark, so the sky is never most of the screen), and the rain
    falling in it as the scenes' own grain, never inside the garage */
-.shop-sky{pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent,#000 var(--capfade,0px));mask-image:linear-gradient(180deg,transparent,#000 var(--capfade,0px))}
+.shop-sky{pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade,0px),#000 calc(100% - var(--fade,0px)),transparent),linear-gradient(180deg,transparent,#000 var(--capfade,0px));
+  mask-image:linear-gradient(90deg,transparent,#000 var(--fade,0px),#000 calc(100% - var(--fade,0px)),transparent),linear-gradient(180deg,transparent,#000 var(--capfade,0px));
+  -webkit-mask-composite:source-in;mask-composite:intersect}
 .shop .sh-rainband{inset:auto 0;z-index:1;opacity:var(--rain);pointer-events:none}
 .sh-hit{fill:transparent}
 .sh-hookpt{fill:none;pointer-events:none}
@@ -614,13 +643,13 @@
 .shop::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:var(--ink);opacity:.045;
   -webkit-mask-image:var(--noise);mask-image:var(--noise);-webkit-mask-size:180px;mask-size:180px}
 @media (min-width:431px){
-  /* on a wide screen the column stands in the shop's dark, the sky band and
-     the picture's sides fading into it */
+  /* on a wide screen the column stands in the shop's dark, the halo of the
+     sky band and the picture spilling past its sides into it (its foot
+     fading as the column's does) */
   html:has([data-view="shop"]){background:var(--shopdark)}
   .shop::before{background:linear-gradient(180deg,transparent,var(--shopdark))}
-  .shop-sky{-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent),linear-gradient(180deg,transparent,#000 var(--capfade,0px));
-    mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent),linear-gradient(180deg,transparent,#000 var(--capfade,0px));
-    -webkit-mask-composite:source-in;mask-composite:intersect}
+  .shop-halo{--hfoot:44px}
+  @supports (overflow:clip){.shop{overflow-x:visible;overflow-y:clip}}
 }
 /* A plate by each thing: small, one style, part of the room. By day a dark
    translucent tag with light words; after dark the lamp-lit warm tag. Its
@@ -693,9 +722,13 @@
 }
 /* On a short phone (under 620 px tall) Today's head and its read take one
    line each, a dot dot dot past it: the card is then as tall for any pick,
-   and the picture over it keeps every tap a thumb's 44 px */
+   and the picture over it keeps every tap a thumb's 44 px. The read keeps
+   its time whole: another day's words give way first. */
 @media (min-height:500px) and (max-height:619px){
   .sl-today .tx>b,.sl-today .tx>span{display:block;white-space:nowrap;text-overflow:ellipsis}
+  .sl-today .tx>.sl-split{display:flex}
+  .sl-split>.sl-lead{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-right:.3em}
+  .sl-split>.sl-call{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 }
 /* On any screen under 500 px tall (every phone held sideways) the card
    sits below the picture and the page scrolls: the picture keeps the first

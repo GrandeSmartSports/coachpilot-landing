@@ -156,12 +156,36 @@ const picLift = async (page) => {
 const longest = (page) => page.evaluate(() => {
   const head = RIG.trips.plans.map((p) => String(p.name).replace(/ at /, ", ")).sort((a, b) => b.length - a.length)[0], L = RIG.shop.line;
   RIG.shop.line = function (k) {
-    if (k === "today") return { head, line: "Tomorrow evening: Go, best 5:00 to 6:30 PM", href: "#/trips", when: "This week", day: "2026-11-28" };
+    if (k === "today") return { head, line: "Tomorrow evening: Go, best 5:00 to 6:30 PM", lead: "Tomorrow evening: ", href: "#/trips", when: "This week", day: "2026-11-28" };
     if (k === "ready") return { head: "Get ready", line: "Next up: steelhead, Dec 1. You have the gear.", href: "#/trips" };
     return L.apply(this, arguments);
   };
   location.hash = "#/learn"; location.hash = "#/";
   return head;
+});
+// (fix round 2) The Today read's time window ("5:00 to 6:30 PM") and
+// whether all of it shows: inside the read's own box and every box between
+// them (a one-line read cut with a dot dot dot lays its end out past its
+// box). lines: how many lines the read takes.
+const timeShown = (page) => page.evaluate(() => {
+  const rd = document.querySelector('[data-shop-line="today"] [data-line-text]');
+  if (!rd) return { read: null, cut: ["no read"] };
+  const text = rd.textContent, m = /\d{1,2}(?::\d\d)? to \d{1,2}(?::\d\d)? [AP]M/.exec(text);
+  if (!m) return { read: text, cut: ["no time window"] };
+  const w = document.createTreeWalker(rd, NodeFilter.SHOW_TEXT);
+  let n, pos = 0, start = null, end = null;
+  while ((n = w.nextNode())) {
+    if (!start && m.index < pos + n.data.length) start = [n, m.index - pos];
+    if (start && m.index + m[0].length <= pos + n.data.length) { end = [n, m.index + m[0].length - pos]; break; }
+    pos += n.data.length;
+  }
+  const r = document.createRange(); r.setStart(start[0], start[1]); r.setEnd(end[0], end[1]);
+  const t = r.getBoundingClientRect(), cut = [];
+  for (let e = start[0].parentElement; e && e !== rd.parentElement; e = e.parentElement) {
+    const b = e.getBoundingClientRect();
+    if (t.left < b.left - 0.5 || t.right > b.right + 0.5 || t.top < b.top - 0.5 || t.bottom > b.bottom + 0.5) cut.push((e.className || e.tagName) + " to " + Math.round(b.right) + ", the time to " + Math.round(t.right));
+  }
+  return { read: text, time: m[0], cut, lines: Math.round(rd.getBoundingClientRect().height / (parseFloat(getComputedStyle(rd).lineHeight) || 19)) };
 });
 // A trip in progress on this phone: two cards in it (rig.trip.v1).
 const tripGoing = (ctx) => ctx.addInitScript(() => { try { localStorage.setItem("rig.trip.v1", JSON.stringify({ cards: ["squid-gear", "squid-regs"] })); } catch (e) { /* none */ } });
@@ -1256,6 +1280,12 @@ try {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
+    // (fix round 2) the real day (Nov 27: Squid, Redondo, Thursday evening):
+    // the read stays on one line and its time window shows whole, never cut
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(250);
+    const real = await timeShown(page);
+    ok(/^Thursday evening, Go, best/.test(real.read || "") && !real.cut.length && real.lines === 1, vp.width + "x" + vp.height + ": the real day's read keeps its time window whole on one line (" + real.read + ": " + real.time + ")", real);
     const head = await longest(page);
     await page.waitForFunction((h) => { const e = document.querySelector('[data-shop-line="today"] [data-line-head]'); return e && e.textContent === h; }, head);
     await page.waitForTimeout(250);
@@ -1269,6 +1299,8 @@ try {
     // read take one line each there, so any pick makes the same card)
     const thin = b.spots.filter((x) => x.box.w < 44 - 0.01 || x.box.h < 44 - 0.01).map((x) => x.id + " " + x.box.w.toFixed(1) + "x" + x.box.h.toFixed(1));
     ok(b.spots.length === 6 && !thin.length, tag + ": with the longest pick every tap area is still at least 44 by 44 (card " + b.lines.h.toFixed(1) + " tall)", thin);
+    const long = await timeShown(page);
+    ok(!long.cut.length && long.lines === 1, tag + ": and the longest pick's read keeps its time window whole on one line (" + long.read + ")", long);
     ok(!errors.length, tag + ": no page errors with the longest pick", errors);
     await ctx.close();
   }
@@ -1375,46 +1407,69 @@ try {
     await ctx.close();
   }
 
-  // ---- (fix round 1) the picture's edges at 320x568: no raw line past the fade ----
-  // The picture is narrower than the screen there and its sides fall on part
-  // of a px. Under each of the four pictures, the 3 px just past each side
-  // are the plain dark, and the 3 px inside step down into it softly.
-  {
-    const { ctx, page, errors } = await open({ viewport: { width: 320, height: 568 } });
+  // ---- (fix round 2) the picture's sides fade softly, the sky band's too ----
+  // Where a side of the picture shows (short phones, landscape, the column
+  // on a tablet) it never ends on a hard edge: across each side, over the
+  // px lying wholly from 36 px past it to the inner end of its 3 px feather,
+  // no px is more than 40 lighter or darker than the next (inside the
+  // picture, no more than the bare painting itself steps between the same
+  // two px, and 4 for the blend, where that is more: its rods' crisp lines
+  // stay as painted), row by row from
+  // the dock (or the sky band's top) to the six things' foot, under all
+  // four pictures; the sky band's sides and its corner on the painting are
+  // in those rows on a tablet. More than 40 px out the page is the plain
+  // dark. (A raw line of the painting past its fade, fix round 1's finding,
+  // is such a step too.)
+  for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 560 }, { width: 375, height: 548 }, { width: 768, height: 1024 }, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    const seen = [];
+    const tag = vp.width + "x" + vp.height, seen = [];
     for (const id of ["golden", "bright", "rain", "night"]) {
       await sky(page, id);
       await picReady(page);
       const g = await page.evaluate(() => {
-        const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), K = RIG.shop.room.keep;
-        const plates = [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((p) => { const b = p.getBoundingClientRect(); return [b.left - 3, b.top - 3, b.right + 3, b.bottom + 3]; });
+        const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), K = RIG.shop.room.keep, k = document.querySelector('[data-view="shop"] svg.shop-sky');
+        const plates = [...document.querySelectorAll('[data-view="shop"] [data-spot-label], [data-view="shop"] [data-shop-going]')].map((p) => { const b = p.getBoundingClientRect(); return [b.left - 3, b.top - 3, b.right + 3, b.bottom + 3]; });
         const cx = document.createElement("canvas").getContext("2d"); cx.fillStyle = "#000"; cx.fillStyle = getComputedStyle(document.querySelector("[data-shop]")).backgroundColor; cx.fillRect(0, 0, 1, 1);
-        return { x0: M.e, x1: M.e + 1080 * M.a, y0: M.d * K[1] + M.f, y1: M.d * K[3] + M.f, plates, dock: document.querySelector(".dock").getBoundingClientRect().bottom, dark: [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3) };
+        const kb = k ? k.getBoundingClientRect() : null, c = document.querySelector("[data-shop-lines]").getBoundingClientRect();
+        return { x0: M.e, x1: M.e + 1080 * M.a, top: kb && kb.height ? Math.min(kb.top, M.f) : M.f, y1: M.d * K[3] + M.f, card: c.top, plates, dock: document.querySelector(".dock").getBoundingClientRect().bottom, vw: innerWidth, dark: [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3) };
       });
       const img = decodePng(await page.screenshot()), Lx = (x, y) => { const i = (y * img.w + x) * img.bpp; return L4([img.px[i], img.px[i + 1], img.px[i + 2]]); };
-      let rows = 0, worstOut = 0, worstStep = 0, at = null;
-      for (let y = Math.ceil(Math.max(g.y0, g.dock + 2)); y < Math.floor(g.y1); y++) {
-        for (const side of [-1, 1]) {
-          const e = side < 0 ? g.x0 : g.x1;
-          // (a px is past the side when its middle is)
-          // (the dark the margin is painted: the shop's own, under its whisper of tooth)
-          const first = side < 0 ? Math.floor(e - 0.5) : Math.ceil(e - 0.5), ref = L4(g.dark);
-          const xs = [0, 1, 2].map((k) => first + side * k).filter((x) => x >= 0 && x < img.w), ins = [1, 2, 3].map((k) => first - side * k);
-          if (g.plates.some((p) => y >= p[1] && y <= p[3] && Math.min(...xs, ...ins) <= p[2] && Math.max(...xs, ...ins) >= p[0])) continue;
+      // (the bare painting: no fade on its sides, nothing past them)
+      const bareCss = await page.addStyleTag({ content: '[data-view="shop"] svg.shop-art{-webkit-mask-image:none!important;mask-image:none!important}[data-view="shop"] .shop-halo{display:none!important}' });
+      await page.waitForTimeout(60);
+      const bare = decodePng(await page.screenshot()), Bx = (x, y) => { const i = (y * bare.w + x) * bare.bpp; return L4([bare.px[i], bare.px[i + 1], bare.px[i + 2]]); };
+      await bareCss.evaluate((n) => n.remove());
+      await page.waitForTimeout(60);
+      const Ld = L4(g.dark), sides = [];
+      if (g.x0 > 0.5) sides.push([-1, g.x0]);
+      if (g.x1 < g.vw - 0.5) sides.push([1, g.x1]);
+      let rows = 0, worstStep = 0, worstFar = 0, at = null;
+      for (let y = Math.ceil(Math.max(g.top, g.dock + 2)); y < Math.floor(Math.min(g.y1, g.card - 2)); y++) {
+        for (const [side, e] of sides) {
+          // (the px lying wholly in the side's treatment: from 36 px past it to
+          // its feather's inner end, 3 px in; past that the painting shows as
+          // painted, its rods' own crisp lines and all)
+          const lo = side < 0 ? e - 36 : e - 3, hi = side < 0 ? e + 3 : e + 36, xs = [];
+          for (let x = Math.max(0, Math.ceil(lo)); x + 1 <= hi && x < img.w; x++) xs.push(x);
+          if (g.plates.some((p) => y >= p[1] && y <= p[3] && Math.min(...xs) <= p[2] && Math.max(...xs) >= p[0])) continue;
           rows++;
-          xs.forEach((x) => { const d = Lx(x, y) - ref; if (d > worstOut) { worstOut = d; at = [id, x, y]; } });
-          const line = ins.slice().reverse().concat(xs).map((x) => Lx(x, y));
-          for (let k = 1; k < line.length; k++) worstStep = Math.max(worstStep, Math.abs(line[k] - line[k - 1]));
+          for (let k = 1; k < xs.length; k++) {
+            const a = xs[k - 1], c = xs[k], inside = side < 0 ? a >= e : c + 1 <= e, own = inside ? Math.abs(Bx(c, y) - Bx(a, y)) : 0;
+            // (measured against 40: a step the painting has itself is allowed its own size and 4)
+            const st = Math.abs(Lx(c, y) - Lx(a, y)) - Math.max(0, own + 4 - 40);
+            if (st > worstStep) { worstStep = st; at = [id, c, y]; }
+          }
+          for (let x = side < 0 ? Math.floor(e - 41) : Math.ceil(e + 40); x >= 0 && x < img.w && Math.abs(x + 0.5 - e) <= 120; x += side < 0 ? -1 : 1) worstFar = Math.max(worstFar, Lx(x, y) - Ld);
         }
       }
-      seen.push({ id, rows, worstOut: Math.round(worstOut), worstStep: Math.round(worstStep), at });
+      seen.push({ id, rows, sides: sides.length, worstStep: Math.round(worstStep), worstFar: Math.round(worstFar), at });
     }
     // (the whisper of tooth over the shop lifts its dark by up to about 10 at night, when the ink is light)
-    const bad = seen.filter((x) => x.rows < 100 || x.worstOut > 14 || x.worstStep > 100);
-    ok(!bad.length, "320x568: under all four pictures the 3 px past each side of the picture are the plain dark (lightest " + Math.max(...seen.map((x) => x.worstOut)) + " over it) and its edge steps down softly (largest step " + Math.max(...seen.map((x) => x.worstStep)) + ")", seen);
-    ok(!errors.length, "no page errors at the picture's edges", errors);
+    const bad = seen.filter((x) => x.rows < 60 || !x.sides || x.worstStep > 40 || x.worstFar > 14);
+    ok(!bad.length, tag + ": under all four pictures each side of the picture fades softly into the dark (largest step from one px to the next across it " + Math.max(...seen.map((x) => x.worstStep)) + ", 40 at most) and past 40 px the page is the plain dark (lightest " + Math.max(...seen.map((x) => x.worstFar)) + " over it)", seen);
+    ok(!errors.length, tag + ": no page errors at the picture's sides", errors);
     await ctx.close();
   }
 

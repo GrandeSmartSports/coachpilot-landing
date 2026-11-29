@@ -3115,8 +3115,12 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       // The eyebrow says Today only over a pick for today (lines().today.when);
       // a pick for another day is the week's best: This week.
       var named = !!v.day, when = '<em class="eyebrow" data-line-when>' + esc(v.when === "Today" ? "Today" : "This week") + "</em>";
+      // Another day's words (lead) and the read in spans of their own, so a
+      // short screen gives the day words way before the time.
+      var lead = named && v.lead && v.line.indexOf(v.lead) === 0 ? v.lead : "";
+      var read = lead ? '<span class="sl-split" data-line-text><span class="sl-lead">' + esc(lead) + '</span><span class="sl-call">' + esc(v.line.slice(lead.length)) + "</span></span>" : "<span data-line-text>" + esc(v.line) + "</span>";
       return '<a class="sl sl-today" href="' + href + '" data-shop-line="today"><span class="tx">' + when +
-        (named ? "<b data-line-head>" + esc(v.head) + "</b><span data-line-text>" + esc(v.line) + "</span>" : "<b data-line-text>" + esc(v.line) + "</b>") +
+        (named ? "<b data-line-head>" + esc(v.head) + "</b>" + read : "<b data-line-text>" + esc(v.line) + "</b>") +
         "</span>" + IC.chev + "</a>";
     }
     var text = esc(v.line);

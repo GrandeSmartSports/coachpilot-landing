@@ -86,14 +86,16 @@
           wx: src.wx, tides: src.tides || {}, flow: src.flow || {}, nowHour: c.day.iso === o.today ? o.nowHour : null });
       } catch (e) { warn("the read", e); r = null; }
     }
-    var line = (r && r.headline) || t.when || t.slot || c.headline;
-    // A pick for another day says its day ("Tomorrow evening", "Monday evening").
+    var line = (r && r.headline) || t.when || t.slot || c.headline, lead = "";
+    // A pick for another day says its day ("Tomorrow evening", "Monday evening")
+    // and which words those are (lead), so a short screen can give them way
+    // before the time.
     if (c.day.iso !== o.today) {
       var day = String(c.headline || "").split(". ")[0];
-      if (day) line = day + (line.indexOf(":") === -1 ? ": " : ", ") + line;
+      if (day) { lead = day + (line.indexOf(":") === -1 ? ": " : ", "); line = lead + line; }
     }
     return { head: titleName(t.name), line: line, href: "#/trips/" + encodeURIComponent(c.day.iso + "~" + t.planId),
-      when: c.day.iso === o.today ? "Today" : "This week", day: c.day.iso };
+      when: c.day.iso === o.today ? "Today" : "This week", day: c.day.iso, lead: lead };
   }
 
   function fishName(species) {
@@ -261,7 +263,9 @@
   var GIVE = 2;     // CSS px a tap area may yield of its own thing's edge to a neighbour's thumb
   var CLEAR = 8;    // CSS px between the six things' foot and the card
   var BANDH = 160;  // the sky band's own height, in its 390-wide units
-  var FEATHER = 3;  // CSS px a side of the picture feathers into the dark, where a side shows (never onto the rods or the pegboard)
+  var FEATHER = 3;  // CSS px a side of the picture feathers into its halo, where a side shows (never onto the rods or the pegboard)
+  var HALO = 32;    // CSS px past such a side over which the painting's own light, blurred, fades into the dark (never a hard edge)
+  var HEM = 24;     // CSS px the halo starts over the band's top, so its blur's own soft top lies where it is still faded out
   var JOIN = 36;    // CSS px over which the painting's top (the door's underside) fades into the sky band
   var TALL = 940;   // a box at least this tall is a tablet's (no phone's is): its sky band is capped
   var SKYCAP = 200; // CSS px of sky under the dock at most, on a tablet
@@ -352,7 +356,8 @@
   // its letters; the page measures its own), fs (the plates' type), fade
   // (how far the picture's sides feather into the dark: only where a side
   // shows, the picture narrower than the box or the box a column on a wider
-  // screen, wide), sky (the band's top and how far its top fades into the
+  // screen, wide), halo (how far past such a side the painting's light runs
+  // on into the dark, or 0), sky (the band's top and how far its top fades into the
   // dark: 0 and 0 but on a tablet, where the sky under the dock is capped),
   // join (how far the painting's top fades into the band) and chip (where
   // the trip chip's middle goes).
@@ -378,7 +383,7 @@
     var cut = H >= TALL && y - top > SKYCAP ? y - SKYCAP : 0, sky0 = Math.max(0, cut - SKYFADE), lo = Math.max(top, cut);
     var side = !!o.wide || x > 0.25 || W - (x + ROOM.w * s) > 0.25;
     return { s: s, x: x, y: y, pw: ROOM.w * s, ph: ROOM.h * s, w: W, h: H, top: top, bottom: bot, band: band, keep: px(K), taps: taps, tapsAt: tapsAt, plates: plates, fs: fs,
-      fade: side ? FEATHER : 0, sky: [sky0, cut ? cut - sky0 : 0], join: JOIN, chip: band - lo >= 44 ? (lo + band) / 2 : top + 20 };
+      fade: side ? FEATHER : 0, halo: side ? HALO : 0, sky: [sky0, cut ? cut - sky0 : 0], join: JOIN, chip: band - lo >= 44 ? (lo + band) / 2 : top + 20 };
   }
 
   // The band of sky over the door: the real sky, its light, its stars and
@@ -421,14 +426,23 @@
   // --join px), so the fade and the picture always end on the same px. The
   // sky band runs on JOIN px under the painting's fading top, as wide as the
   // painting (where it is narrower than the box the band's foot never shows
-  // beside it).
+  // beside it), its sides feathered as the painting's are. Where a side
+  // shows, the halo (scene.css .shop-halo) lies behind them both, the
+  // picture's width and HALO px each side, from the band's top to the box's
+  // foot (and HEM px over it, --hem): the picture at its own place (--hy:
+  // its top, --hw, --hh: its size), each outer strip of it turned over past
+  // its side, over the band's own sky (--skyh: its foot; --skyg: the height
+  // its colours span).
   function bits(f) {
     var vb = [r1(-f.x / f.s), r1(-f.y / f.s), r1(f.w / f.s), r1(f.h / f.s)].join(" "), full = f.sky[0] + f.sky[1];
-    var l = Math.max(0, f.x), across = "left:" + r1(l) + "px;width:" + r1(Math.min(f.w, f.x + f.pw) - l) + "px;";
+    var l = Math.max(0, f.x), bw = Math.min(f.w, f.x + f.pw) - l, across = "left:" + r1(l) + "px;width:" + r1(bw) + "px;";
+    var bh = Math.max(0, f.y + f.join - f.sky[0]), hw = f.pw + 2 * f.halo;
     return {
       vb: vb,
+      halo: f.halo ? "left:" + r1(f.x - f.halo) + "px;top:" + r1(f.sky[0] - HEM) + "px;width:" + r1(hw) + "px;height:" + r1(Math.max(0, f.h - f.sky[0]) + HEM) + "px;--halo:" + f.halo + "px;--hem:" + HEM + "px;--capfade:" + r1(f.sky[1]) +
+        "px;--skyh:" + r1(bh + HEM) + "px;--skyg:" + r1(BANDH * Math.max(0, Math.min(bw / 390, bh / BANDH))) + "px;--hy:" + r1(f.y - f.sky[0] + HEM) + "px;--hw:" + r1(f.pw) + "px;--hh:" + r1(f.ph) + "px;--join:" + f.join + "px" : "display:none",
       art: "background-position:" + r1(f.x) + "px " + r1(f.y) + "px;background-size:" + r1(f.pw) + "px " + r1(f.ph) + "px;--pl:" + r1(f.x) + "px;--pr:" + r1(f.x + f.pw) + "px;--pt:" + r1(f.y) + "px;--fade:" + f.fade + "px;--join:" + f.join + "px",
-      sky: across + "top:" + r1(f.sky[0]) + "px;height:" + r1(Math.max(0, f.y + f.join - f.sky[0])) + "px;--capfade:" + r1(f.sky[1]) + "px",
+      sky: across + "top:" + r1(f.sky[0]) + "px;height:" + r1(bh) + "px;--capfade:" + r1(f.sky[1]) + "px;--fade:" + f.fade + "px",
       rain: across + "top:" + r1(full) + "px;height:" + r1(Math.max(0, f.band - full)) + "px",
       chip: "top:" + r1(f.chip) + "px",
       plate: function (id) { var p = ROOM.things[id].plate; return "left:" + r1(f.x + p[0] * f.s) + "px;top:" + r1(f.y + p[1] * f.s) + "px;--ax:" + p[2] + ";--ay:" + p[3] + ";--fs:" + f.fs + "px"; }
@@ -454,6 +468,8 @@
         R("sh-hit", t[0], t[1], t[2] - t[0], t[3] - t[1], ' data-spot="' + id + '"') + "</a>";
     }).join("");
     var hooks = HOOKS.map(function (h, i) { return '<circle class="sh-hookpt" data-hook="' + i + '" cx="' + h.x + '" cy="' + h.y + '" r="6"/>'; }).join("");
+    // (where a side shows: the painting's light past it, behind everything)
+    var halo = '<i class="shop-halo" aria-hidden="true" style="' + b.halo + '"><i></i><i></i></i>';
     var art = '<svg class="shop-art" viewBox="' + b.vb + '" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"' +
       ' aria-hidden="true" focusable="false" style="' + b.art + '">' + taps + hooks + "</svg>";
     // (the sky first: the painting lies over its foot, fading into it)
@@ -467,7 +483,7 @@
       var x = SPOTS.filter(function (z) { return z.id === id; })[0];
       return '<a class="shop-tag" href="' + x.href + '" data-spot-label="' + id + '" style="' + b.plate(id) + '">' + esc(x.label) + "</a>";
     }).join("");
-    el.innerHTML = sky + art + rain + going + tags;
+    el.innerHTML = halo + sky + art + rain + going + tags;
     el.setAttribute("data-painted", f.w + "x" + f.h);
     return { hooks: HOOKS.slice() };
   }
@@ -487,7 +503,7 @@
       if (e) { e.setAttribute("x", n1(t[0])); e.setAttribute("y", n1(t[1])); e.setAttribute("width", n1(t[2] - t[0])); e.setAttribute("height", n1(t[3] - t[1])); }
       if (p) p.setAttribute("style", b.plate(id));
     });
-    [["svg.shop-sky", b.sky], ["[data-rain]", b.rain], ["[data-shop-going]", b.chip]].forEach(function (x) { var e = q(x[0]); if (e) e.setAttribute("style", x[1]); });
+    [["i.shop-halo", b.halo], ["svg.shop-sky", b.sky], ["[data-rain]", b.rain], ["[data-shop-going]", b.chip]].forEach(function (x) { var e = q(x[0]); if (e) e.setAttribute("style", x[1]); });
     el.setAttribute("data-painted", f.w + "x" + f.h);
     return { hooks: HOOKS.slice() };
   }

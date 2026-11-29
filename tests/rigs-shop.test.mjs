@@ -120,6 +120,10 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   // A pick for today carries no day word.
   const td = S.lines({ ...base }).today;
   ok(!/^(Tonight|This |Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/.test(td.line), "today's own pick has no day word", td.line);
+  // (fix round 2) the line says which words are the day (lead), so a short
+  // screen can give them way before the time: the line is the lead and the
+  // read, word for word; today's own pick has no lead
+  ok(L.lead && L.lead.indexOf(words) === 0 && /[,:] $/.test(L.lead) && L.line.indexOf(L.lead) === 0 && /\d/.test(L.line.slice(L.lead.length)) && !td.lead, "a later day's pick names its day words (" + L.lead + ") and the line is those words and the read; today's has none", [L.lead, L.line, td.lead]);
   // The row's eyebrow: "Today" only over a pick for today; a pick for
   // another day is the week's best, so "This week" (ruling, 11/27).
   ok(td.when === "Today" && td.day === NIGHT, "a pick for today: its eyebrow is Today", td);
@@ -390,6 +394,14 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   // (a rule may name several skies: each sky is found in its selector list)
   const ruleFor = (id) => { const re = /([^{}]*\.shop-art[^{}]*)\{([^}]*url\([^)]*\)[^}]*)\}/g; let m, hit = null; while ((m = re.exec(css))) { if (m[1].split(",").some((sel) => new RegExp(':root\\[data-sky="' + id + '"\\]\\s+\\.shop-art\\s*$').test(sel.trim()))) hit = (/url\(["']?([^"')]+)/.exec(m[2]) || [])[1]; } return hit; };
   ok(SKIES8.every((id) => ruleFor(id) === WANTPIC[id]), "scene.css shows each sky's picture by [data-sky] on .shop-art, the same map", SKIES8.map((id) => id + " " + ruleFor(id)));
+  // (fix round 2) the halo past the picture's sides is the same picture,
+  // blurred: under each sky it shows the sky's own file (the same rule, so
+  // it never asks for another); and the sky band's sides feather by the
+  // painting's own --fade, never a softer fixed fade of their own
+  const haloFor = (id) => { const re = /([^{}]*\.shop-halo::after[^{}]*)\{([^}]*url\([^)]*\)[^}]*)\}/g; let m, hit = null; while ((m = re.exec(css))) { if (m[1].split(",").some((sel) => new RegExp(':root\\[data-sky="' + id + '"\\]\\s+\\.shop-halo::after\\s*$').test(sel.trim()))) hit = (/url\(["']?([^"')]+)/.exec(m[2]) || [])[1]; } return hit; };
+  const haloRule = (/\.shop-halo\{([^}]*)\}/.exec(css) || [])[1] || "", skyRules = [...css.matchAll(/\.shop-sky\{([^}]*)\}/g)].map((m) => m[1]).join(" ");
+  ok(SKIES8.every((id) => haloFor(id) === WANTPIC[id]) && /filter:blur\(\d+(\.\d+)?px\)/.test(haloRule), "the halo is the sky's own picture blurred (the same map, in the same rules as .shop-art)", SKIES8.map((id) => id + " " + haloFor(id)).concat([haloRule.slice(0, 80)]));
+  ok(/var\(--fade/.test(skyRules) && !/#000 24px/.test(skyRules), "the sky band's sides feather by the painting's --fade, no fixed 24 px fade of their own", skyRules.slice(0, 200));
 
   ok(typeof S.fit === "function" && !!(S.room && S.room.things && S.room.keep) && Array.isArray(S.order), "RIG.shop.fit, RIG.shop.room and RIG.shop.order exist (the picture's fit and its things in picture pixels)", Object.keys(S));
   if (typeof S.fit === "function" && S.room && S.room.things && S.room.keep && Array.isArray(S.order)) {
@@ -429,8 +441,34 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
       const hooks = S.paint ? (() => { const e = { clientWidth: w, clientHeight: hgt, innerHTML: "", setAttribute() {} }; return S.paint(e, { top: 70, bottom, wide }).hooks; })() : [];
       hooks.forEach((k, i) => { const cx = f.x + k.x * f.s, r = 6 * f.s; if (cx - r < f.x + f.fade || cx + r > f.x + f.pw - f.fade) featherBad.push(tag + ": hook " + i + " under the side fade"); });
       ["rods", "pegboard"].forEach((id) => { const q = S.room.things[id].rect, l = f.x + q[0] * f.s, r = f.x + q[2] * f.s; if (Math.max(0, f.x + f.fade - l) > 4 || Math.max(0, r - (f.x + f.pw - f.fade)) > 4) featherBad.push(tag + ": " + id + ", more than 4 px under the fade"); });
+      // (fix round 2) a side that shows is never a hard edge: past it the
+      // painting's own light runs on softly into the dark (the halo, at
+      // least 24 px), outside the picture's things; none where no side shows
+      if (shows && !(f.halo >= 24)) featherBad.push(tag + ": a side shows, no soft halo past it (" + f.halo + ")");
+      if (!shows && f.halo) featherBad.push(tag + ": the picture fills the screen, halo " + f.halo);
     }
-    ok(!featherBad.length, "the picture's sides feather into the dark over 4 px at most, only where a side shows; the rods and the pegboard lose no more than that and every hook is clear of it", featherBad.slice(0, 12));
+    ok(!featherBad.length, "the picture's own sides feather over 4 px at most, only where a side shows (the rods, the pegboard and every hook clear of it), and past each such side a soft halo of 24 px or more fades into the dark", featherBad.slice(0, 12));
+
+    // (fix round 2) the halo in the markup: behind the sky band and the
+    // picture, as wide as the picture and its halo each side; the sky band's
+    // sides take the same feather as the painting's (one soft edge from the
+    // sky down to the floor); where no side shows the halo is not drawn
+    const haloBad = [];
+    for (const [w, h, side] of [[320, 540, true], [375, 520, true], [430, 996, true], [390, 816, false]]) {
+      const e = { clientWidth: w, clientHeight: h, innerHTML: "", setAttribute() {} }, wide = w === 430 && h > 900;
+      S.paint(e, { top: 70, bottom: h - 190, wide });
+      const f = S.fit({ w, h, top: 70, bottom: h - 190, wide }), m = e.innerHTML, tag = w + "x" + h;
+      const halo = (/<i class="shop-halo"[^>]*style="([^"]*)"/.exec(m) || [])[1], skyS = (/<svg class="shop-sky"[^>]*style="([^"]*)"/.exec(m) || [])[1] || "", artS = (/<svg class="shop-art"[^>]*style="([^"]*)"/.exec(m) || [])[1] || "";
+      const px = (st, k) => { const r = new RegExp("(?:^|;)" + k + ":(-?[\\d.]+)px").exec(st || ""); return r ? +r[1] : null; };
+      if (halo === undefined) { haloBad.push(tag + ": no halo element"); continue; }
+      if (m.indexOf('class="shop-halo"') > m.indexOf('class="shop-sky"')) haloBad.push(tag + ": the halo is not behind the sky band and the picture");
+      if (px(skyS, "--fade") !== px(artS, "--fade")) haloBad.push(tag + ": the sky band's sides (" + px(skyS, "--fade") + ") are not the painting's (" + px(artS, "--fade") + ")");
+      if (side) {
+        if (/display:none/.test(halo) || !(px(halo, "--halo") >= 24)) haloBad.push(tag + ": a side shows, the halo is off or short (" + halo + ")");
+        if (Math.abs(px(halo, "left") - (f.x - f.halo)) > 0.11 || Math.abs(px(halo, "width") - (f.pw + 2 * f.halo)) > 0.11) haloBad.push(tag + ": the halo is not the picture's width and its halo each side (" + halo + ")");
+      } else if (!/display:none/.test(halo)) haloBad.push(tag + ": no side shows, yet the halo is drawn (" + halo + ")");
+    }
+    ok(!haloBad.length, "the halo sits behind the sky band and the picture, the picture's width and its halo each side, only where a side shows, and the band's sides feather as the painting's do", haloBad);
 
     // (fix round 1) a tall box (a tablet) gets no more than 200 px of sky
     // under the dock: above that the band's top fades into the shop's dark,
