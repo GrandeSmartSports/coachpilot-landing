@@ -4,7 +4,7 @@
 // tide predictions for Tacoma that night (the same as tests/rigs-read.test.mjs).
 // The forecast only covers the four squid piers, so the week's best trip is
 // squid (a razor clam dig tonight would otherwise win the call).
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -120,6 +120,10 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   // A pick for today carries no day word.
   const td = S.lines({ ...base }).today;
   ok(!/^(Tonight|This |Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/.test(td.line), "today's own pick has no day word", td.line);
+  // (fix round 2) the line says which words are the day (lead), so a short
+  // screen can give them way before the time: the line is the lead and the
+  // read, word for word; today's own pick has no lead
+  ok(L.lead && L.lead.indexOf(words) === 0 && /[,:] $/.test(L.lead) && L.line.indexOf(L.lead) === 0 && /\d/.test(L.line.slice(L.lead.length)) && !td.lead, "a later day's pick names its day words (" + L.lead + ") and the line is those words and the read; today's has none", [L.lead, L.line, td.lead]);
   // The row's eyebrow: "Today" only over a pick for today; a pick for
   // another day is the week's best, so "This week" (ruling, 11/27).
   ok(td.when === "Today" && td.day === NIGHT, "a pick for today: its eyebrow is Today", td);
@@ -237,39 +241,17 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
 
   // painted into a stand-in element (no layout: the default shape)
   const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
-  S.paint(el, { owned: { kayaks: 2, rods: 9 }, night: false, glow: null, today: "2026-11-27", pin: null });
+  const got = S.paint(el, { glow: null, today: "2026-11-27" });
   const h = el.innerHTML, count = (re) => (h.match(re) || []).length;
-  ok(count(/<svg /g) === 1 && count(/data-spot="/g) === 6 && count(/data-spot-label="/g) === 6, "one SVG, six spots, six labels", [count(/<svg /g), count(/data-spot="/g), count(/data-spot-label="/g)]);
-  ok(count(/data-rod="/g) === 9 && count(/data-kayak="/g) === 2 && count(/data-hook/g) === 12, "nine rods, two kayaks and the pegboard's twelve hooks", [count(/data-rod="/g), count(/data-kayak="/g), count(/data-hook/g)]);
-  // The pegboard is the board and its twelve hooks and nothing hung on them
-  // (lures arrive with Task 5): every shape in it is the board's or a hook's
-  // own, whatever else is drawn there (a lure, a tag, a word) fails this.
-  const PEG = ["sh-hit", "sh-cast", "sh-touch", "sh-pegf", "sh-propl", "sh-peg", "sh-pegsh", "sh-propf", "sh-pegholes", "sh-pegdot", "sh-hookb", "sh-hook", "sh-iron"];
-  const pegSpot = (/<g data-spot="pegboard"[\s\S]*?<\/g><\/a>/.exec(h) || [""])[0];
-  const pegCls = [...new Set([...pegSpot.matchAll(/class="([^"]+)"/g)].map((m) => m[1]))], pegExtra = pegCls.filter((c) => PEG.indexOf(c) === -1);
-  const pegData = [...new Set([...pegSpot.matchAll(/\s(data-[a-z-]+)=/g)].map((m) => m[1]))].filter((d) => ["data-spot", "data-on-wall", "data-prop", "data-hook"].indexOf(d) === -1);
-  ok(pegSpot.length > 500 && !pegExtra.length && !pegData.length && !/<(text|image|use)\b/.test(pegSpot), "the pegboard draws only its board and twelve bare hooks: nothing hangs on them that no data confirms", { pegExtra, pegData });
-  ok(/data-month="2026-11"/.test(h) && />NOV</.test(h), "the calendar is November 2026");
-  ok(/data-pin="empty"/.test(h) && !/data-pin-card/.test(h), "no crew trip: an empty pin");
-  const words = (h.match(/<text[^>]*>([^<]*)<\/text>/g) || []).map((x) => x.replace(/<[^>]+>/g, ""));
-  ok(words.length === 1 && words[0] === "NOV", "the only words drawn are the month", words);
-  ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|jersey/i.test(h), "no brand, model or jersey in the drawing");
-  // and the painter never prints what a kit entry says about its make: give
-  // a rod a brand, a model and a name, and none of it reaches the drawing
-  {
-    const r0 = S.kit.rods[0], extra = { brand: "Zorbo", model: "Quantum Nine", name: "Zorbo Quantum Nine", title: "Zorbo Quantum Nine", label: "Zorbo Quantum Nine", make: "Zorbo" }, e4 = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} };
-    try {
-      Object.assign(r0, extra);
-      S.paint(e4, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: null });
-    } finally { Object.keys(extra).forEach((k) => { delete r0[k]; }); }
-    ok(e4.innerHTML.length > 5000 && !/Zorbo|Quantum/i.test(e4.innerHTML), "a rod's make, model or name in the kit never reaches the drawing (no brand or model on the drawn gear)", (/.{30}(Zorbo|Quantum).{30}/i.exec(e4.innerHTML) || [""])[0]);
-  }
-  S.paint(el, { owned: { kayaks: 1, rods: 3 }, today: "2027-01-15", pin: { id: "t1", dow: "Sat", day: 28 } });
-  const h2 = el.innerHTML;
-  ok((h2.match(/data-rod="/g) || []).length === 3 && (h2.match(/data-kayak="/g) || []).length === 1, "fewer owned, fewer drawn", h2.length);
-  ok(/data-pin-card="t1"/.test(h2) && />SAT</.test(h2) && />28</.test(h2) && /data-month="2027-01"/.test(h2) && />JAN</.test(h2), "a pinned trip shows its day; January is January");
+  ok(count(/<svg[ >][^>]*class="shop-art"/g) === 1 && count(/data-spot="/g) === 6 && count(/data-spot-label="/g) === 6, "one picture, six tap spots, six labels", [count(/class="shop-art"/g), count(/data-spot="/g), count(/data-spot-label="/g)]);
+  ok(S.spots.every((x) => new RegExp('<a href="' + x.href.replace(/[/#]/g, "\\$&") + '"[^>]*><rect[^>]*data-spot="' + x.id + '"').test(h)), "each tap spot is a link to its own place", S.spots.map((x) => x.id));
+  ok(!/<text\b/.test(h) && !/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|jersey/i.test(h), "no words and no brand, model or jersey in the picture's markup");
+  // the hooks: twelve points over the pegboard, in the picture's own pixels, for Task 5's tag
+  const peg = (S.room && S.room.things && S.room.things.pegboard && S.room.things.pegboard.rect) || [0, 0, 0, 0];
+  ok(got && Array.isArray(got.hooks) && got.hooks.length === 12 && got.hooks.every((p) => p.x >= peg[0] && p.x <= peg[2] && p.y >= peg[1] && p.y <= peg[3]) && count(/data-hook="/g) === 12,
+    "paint returns twelve hooks spread over the pegboard (data-hook on each)", got && got.hooks);
   S.paint(el, { glow: "rods", today: "2026-11-27" });
-  ok(/<a [^>]*data-glow[^>]*><g data-spot="rods"/.test(el.innerHTML), "glow marks its spot (room for the Get ready glow)");
+  ok(/<a [^>]*data-glow[^>]*><rect[^>]*data-spot="rods"/.test(el.innerHTML), "glow marks its spot (room for the Get ready glow)");
 }
 
 // ---- review round 1: the painter's own hand, and only what is on record ----
@@ -279,16 +261,6 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(W && ["rnd", "poly", "smooth", "conifer", "clamp"].every((k) => typeof W[k] === "function"), "scene.js shares its tools (RIG.water.tools: rnd, poly, smooth, conifer, clamp)", W && Object.keys(W));
   const copies = ["rnd", "n1", "poly", "smooth", "clamp", "fir", "conifer"].filter((f) => new RegExp("function " + f + "\\s*\\(").test(src));
   ok(!copies.length, "shop.js keeps no copy of the scene painter's tools", copies);
-
-  const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
-  S.paint(el, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: { id: "t1", dow: "Sat", day: 28 } });
-  const h = el.innerHTML;
-  // each rod's own group: a reel is drawn only where the kit says one is on record
-  const rodSvg = {};
-  (h.match(/<g data-rod="[^"]+">[\s\S]*?<\/g>/g) || []).forEach((g) => { rodSvg[/data-rod="([^"]+)"/.exec(g)[1]] = g; });
-  const noReel = S.kit.rods.filter((r) => !r.reel), withReel = S.kit.rods.filter((r) => r.reel);
-  ok(noReel.length >= 1 && noReel.every((r) => rodSvg[r.id] && !/sh-reel/.test(rodSvg[r.id])), "a rod with no reel on record is drawn with no reel", noReel.map((r) => r.id + ":" + /sh-reel/.test(rodSvg[r.id] || "")));
-  ok(withReel.every((r) => /class="sh-reel"/.test(rodSvg[r.id] || "")), "a rod with its reel on record is drawn with it", withReel.map((r) => r.id));
 
   // the kit is the one authority on reels, and each entry's own source note
   // is what it answers to: a rod says it has a reel only where its note names
@@ -305,26 +277,6 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   });
   ok(!wrong.length, "each rod's reel flag matches what its own source note says (a reel only where one is named)", wrong);
   ok(!unquoted.length, "every phrase a rod's note quotes from runs.js or content.js is in that file", unquoted);
-
-  // every prop has value: a main tone, a lit edge toward the light, a shaded
-  // fold, a tight contact shadow and a wide soft one
-  const spot = (id) => { const m = new RegExp('<g data-spot="' + id + '"[\\s\\S]*?</g></a>').exec(h); return m ? m[0] : ""; };
-  const props = ["kayaks", "rods", "calendar", "board", "pegboard", "chest"].map((id) => ({ id, lit: /class="sh-propl"/.test(spot(id)), fold: /class="sh-propf"/.test(spot(id)), touch: /class="sh-touch"/.test(spot(id)), cast: /class="sh-cast"/.test(spot(id)) }));
-  ok(props.every((p) => p.lit && p.fold && p.touch && p.cast), "the kayaks, rods, calendar, corkboard, pegboard and chest each have a lit edge, a shaded fold, a contact shadow and a soft one", props);
-
-  // never mirrored: seen from the door line a step left of its middle (round
-  // 4's art direction), the right wall angling toward you, and the two lamps
-  // not a pair
-  const eye = /data-eye="([\d.-]+),([\d.-]+)"/.exec(h);
-  ok(eye && 195 - +eye[1] >= 20, "the room is never seen mirrored: the eye stands left of the middle (" + (eye && eye[1]) + ")", eye && eye[0]);
-  ok(/class="sh-sidew"/.test(h) && /data-wall="right"/.test(h) && /<g data-spot="pegboard"[^>]*data-on-wall="right"/.test(h), "the right wall angles toward you and holds the pegboard", /data-on-wall="[a-z]+"/.exec(h));
-  const lamps = [...h.matchAll(/data-lamp="([\d.-]+),([\d.-]+)"/g)].map((m) => [+m[1], +m[2]]);
-  ok(lamps.length === 2 && (Math.abs((lamps[0][0] + lamps[1][0]) / 2 - 195) >= 10 || Math.abs(lamps[0][1] - lamps[1][1]) >= 6), "the two lamps are not a mirrored pair", lamps);
-  // no brand, no logo, no number on the drawn gear, the mat included
-  ok(!/<text[^>]*>[^<]*\d[^<]*<\/text>/.test(h.replace(/<g data-pin-card[\s\S]*?<\/g>/, "")) && !/data-logo|sh-logo/.test(h), "no numbers, logos or words on the gear or the mat (only the calendar's month and the pinned day)");
-  // the lights follow the sky in the CSS: nothing in the drawing is fixed on or off
-  const lit = (night) => { const e = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} }; S.paint(e, { owned: { kayaks: 2 }, night, glow: null, today: "2026-11-27", pin: null }); return e.innerHTML; };
-  ok(lit(true) === lit(false) && !/\sdata-on(?=[\s=>])|data-night/.test(lit(true)), "the drawing carries no fixed day or night: the sky's own flag lights it (scene.css), so a sky change needs no repaint");
 
   // the CSS that paints it: no rule for a class the painter never draws, and
   // no switch the painter never sets (a dead [data-on])
@@ -362,7 +314,7 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
     if (reelSaid.length && !r.reel) wrong.push(r.id + ": a record names its reel (\"" + reelSaid[0].slice(0, 90) + "\") but the kit draws none");
     mine.concat(rows.filter((x) => !/~|I think/.test(x))).forEach((x) => lengths(x).forEach((ft) => { if (Math.abs(ft - r.ft) > 0.01) wrong.push(r.id + ": a record says " + ft + " ft (\"" + x.slice(0, 90) + "\") but the kit draws " + r.ft + " ft"); }));
   });
-  ok(!wrong.length, "each rod is drawn as the records say it is: its reel where any record names one, its length where any states it", wrong);
+  ok(!wrong.length, "each rod in the kit is as the records say it is: its reel where any record names one, its length where any states it", wrong);
   // the rods in the kit are the rods on record: each one named in the run
   // cards (one he has) or the inventory, and each rod on record in the kit
   const have = repo.split("\n").filter((l) => /s: "have"/.test(l));
@@ -374,66 +326,281 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok((!inv || !unsourced.length) && !short.length && !unmatched.length, "the kit holds the rods on record: each named by a run card or the inventory, and each inventory rod in the kit" + (inv ? "" : " (inventory not on this machine: not named by a run card, unchecked: " + unsourced.join(", ") + ")"), { unsourced, short, unmatched, inventory: !!inv });
   const kinds = S.kit.rods.reduce((m, r) => { m[r.kind] = (m[r.kind] || 0) + 1; return m; }, {});
   ok(kinds.surf === 2 && kinds.fly === 1 && kinds.cast === 1 && kinds.spin === 5, "two surf rods, one fly rod, one baitcaster and five spinning rods", kinds);
-  // and the drawing follows the kit: each rod is drawn as long as the kit says
-  const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} };
-  S.paint(el, { owned: { kayaks: 2, rods: 9 }, today: "2026-11-27", pin: null });
-  const drawnFt = {};
-  (el.innerHTML.match(/<g data-rod="[^"]+">[\s\S]*?<\/g>/g) || []).forEach((g) => {
-    const d = (/class="sh-blank" d="([^"]+)"/.exec(g) || [])[1] || "", ys = [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => +m[2]);
-    drawnFt[/data-rod="([^"]+)"/.exec(g)[1]] = ys.length ? +((Math.max(...ys) - Math.min(...ys)) / 22).toFixed(2) : 0;
-  });
-  const off = S.kit.rods.filter((r) => Math.abs((drawnFt[r.id] || 0) - r.ft) > 0.05).map((r) => r.id + " " + drawnFt[r.id] + " vs " + r.ft);
-  ok(!off.length, "each rod is drawn its own length on record (" + Object.keys(drawnFt).map((k) => k + " " + drawnFt[k]).join(", ") + ")", off);
-  // a fly rod with its reel on record wears a fly reel: a round reel at its butt, never a spinning or casting reel
-  const fly = (el.innerHTML.match(/<g data-rod="fly-4">[\s\S]*?<\/g>/) || [""])[0], flyKit = S.kit.rods.filter((r) => r.id === "fly-4")[0];
-  ok(!flyKit.reel || (/data-reel="fly"/.test(fly) && /class="sh-reel"/.test(fly)), "the fly rod with its large arbor reel on record is drawn wearing a fly reel", fly.slice(0, 200));
 }
 
 // ---- review round 1 (behaviour): the crew's next trip is worked out once ----
 {
-  // The corkboard and the Trips tab's crew group both need "the soonest trip
-  // not done, today or later". One function answers both, so they can never
-  // pin and list different trips.
+  // The crew screen's picture and the Trips tab's crew group both need "the
+  // soonest trip not done, today or later". One function answers both, so
+  // they can never name different trips. (Task 3R: the shop's corkboard is
+  // part of the painting now and pins nothing.)
   const html = readFileSync(resolve(ROOT, "rigs", "index.html"), "utf8");
   const body = (name) => { const i = html.indexOf("function " + name + "("); if (i < 0) return ""; const j = html.indexOf("\n  function ", i + 10); return html.slice(i, j < 0 ? i + 4000 : j); };
   const rule = (html.match(/\(a\.from == null \? 99 : a\.from\)/g) || []).length;
   const split = (html.match(/function crewTripsSplit\(/g) || []).length;
   ok(rule === 1 && split === 1, "the next-trip rule (date, then the start hour) is written once in index.html (" + rule + " copies)", { rule, split });
   const reads = (name) => /crewTripsSplit\(|nextCrewTrip\(/.test(body(name)) && !/\.sort\(/.test(body(name));
-  ok(reads("shopPin") && reads("crewTripsHtml") && /crewTripsSplit\(/.test(body("nextCrewTrip")) && !/\.sort\(/.test(body("nextCrewTrip")),
-    "the corkboard (shopPin), the crew screen's picture (nextCrewTrip) and the Trips tab's crew group (crewTripsHtml) all read it from crewTripsSplit", { shopPin: body("shopPin").slice(0, 300) });
+  ok(reads("crewTripsHtml") && /crewTripsSplit\(/.test(body("nextCrewTrip")) && !/\.sort\(/.test(body("nextCrewTrip")),
+    "the crew screen's picture (nextCrewTrip) and the Trips tab's crew group (crewTripsHtml) both read it from crewTripsSplit", { nextCrewTrip: body("nextCrewTrip").slice(0, 300) });
+  ok(!/function shopPin\(|shopPinSync|pin: pin/.test(html), "the shop passes no pin to the picture: nothing drawn shows it", (/function shopPin\(|shopPinSync|pin: pin/.exec(html) || [""])[0]);
 }
 
 // ---- review round 4 (paint): the room recomposed ----
 {
   const src = readFileSync(resolve(ROOT, "rigs", "shop.js"), "utf8");
   const el = { clientWidth: 390, clientHeight: 670, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  S.paint(el, { glow: null, today: "2026-11-27", top: 70 });
   S.paint(el, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: { id: "t1", dow: "Sat", day: 28 }, top: 70 });
   const h = el.innerHTML;
-  // the far tree line over the roof is the scene painter's ridge (soft swells,
-  // small rounded crowns), never a row of teeth
-  const W = RIG.water && RIG.water.tools;
-  ok(W && typeof W.ridgeLine === "function", "scene.js shares its far ridge (RIG.water.tools.ridgeLine)", W && Object.keys(W));
-  const far = /class="w-l1" d="([^"]+)"/.exec(h), farD = far ? far[1] : "";
-  ok((farD.match(/Q/g) || []).length >= 20 && (farD.match(/L/g) || []).length <= 3, "the far tree line is a ridge of rounded crowns, never teeth (" + (farD.match(/Q/g) || []).length + " curves, " + (farD.match(/L/g) || []).length + " straight runs)", farD.slice(0, 120));
-  // nothing on the kayaks but the boat: no rod holder, handle or hatch the
-  // app has no record of; each one its hull, deck, sheer, cockpit and seat
-  const BOAT = ["sh-cast", "sh-k1", "sh-k2", "sh-hullsh", "sh-deck", "sh-decklit", "sh-sheer", "sh-cockpit", "sh-coaming", "sh-seatb", "sh-klit", "sh-keel"];
-  const boats = (h.match(/<g data-kayak="[^"]+">[\s\S]*?<\/g>/g) || []).map((g) => ({ id: /data-kayak="([^"]+)"/.exec(g)[1], cls: [...new Set([...g.matchAll(/class="([^"]+)"/g)].map((m) => m[1]))] }));
-  ok(boats.length === 2 && boats.every((b) => b.cls.every((c) => BOAT.indexOf(c) !== -1) && b.cls.indexOf("sh-cockpit") !== -1 && b.cls.indexOf("sh-deck") !== -1 && b.cls.indexOf("sh-sheer") !== -1),
-    "each kayak is only the boat: hull, deck, sheer line, dark cockpit and seat; no rod holder, handle or hatch", boats.map((b) => b.id + ": " + b.cls.filter((c) => BOAT.indexOf(c) === -1).join(",")));
-  // the rod rack throws no slab of shadow: its soft shadows hug the foot and the rods
-  const rods = (/<g data-spot="rods"[\s\S]*?<\/g><\/a>/.exec(h) || [""])[0];
-  const slabs = [...rods.matchAll(/class="sh-cast" d="M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)Z"/g)].map((m) => { const xs = [m[1], m[3], m[5], m[7]].map(Number); return Math.max(...xs) - Math.min(...xs); }).filter((w) => w > 10);
-  ok(rods && !slabs.length, "the rod rack casts no solid rectangle of shadow (" + slabs.length + " wide four-cornered shadows)", slabs);
+  // (fix round 1) the sky band over the door is sky only: its colour, its
+  // light, its stars and its clouds. Drawn shapes (a ridge, firs, mist, an
+  // eave shade) standing on a realistic painting read as clip art, so the
+  // band draws none; the painting's top fades into the sky instead
+  const sky = (/<svg class="shop-sky"[\s\S]*?<\/svg>/.exec(h) || [""])[0];
+  const drawn = ["w-l1", "w-l2", "w-mist", "sh-eave"].filter((c) => sky.indexOf('class="' + c + '"') !== -1 || sky.indexOf('id="' + c + '"') !== -1);
+  ok(sky && /w-stars/.test(sky) && /w-clouds/.test(sky) && /w-glow/.test(sky) && !drawn.length, "the sky band holds sky, light, stars and clouds, and no ridge, firs, mist or eave shade", drawn);
+  // its stars and clouds keep their size on a tall band (the band meets its box, never slices it bigger)
+  ok(/class="shop-sky"[^>]*preserveAspectRatio="xMidYMax meet"/.test(h), "the sky band is never blown up to fill a tall box (xMidYMax meet)", (/class="shop-sky"[^>]*preserveAspectRatio="([^"]+)"/.exec(h) || [])[1]);
   // the shop's CSS keeps the sky palette's own names: --dim is the palette's
   // dim ink colour, never redeclared as a number for the shop
   const css = readFileSync(resolve(ROOT, "rigs", "scene.css"), "utf8"), shopCss = css.slice(css.indexOf("the shop: the first screen"));
   ok(!/--dim\s*:/.test(shopCss) && !/var\(--dim\)/.test(shopCss), "the shop's CSS never redeclares or misuses --dim (the palette's dim ink colour)", (shopCss.match(/[^;{]*--dim[^;}]*/g) || []).slice(0, 4));
-  // a short screen paints the same room (a different shape, every part there)
+  // a short screen shows the same picture, all twelve hooks there
   const e2 = { clientWidth: 320, clientHeight: 374, innerHTML: "", setAttribute() {} };
-  S.paint(e2, { owned: { kayaks: 2, rods: 9 }, today: "2026-11-27", pin: null, top: 70 });
-  ok((e2.innerHTML.match(/data-hook="/g) || []).length === 12 && (e2.innerHTML.match(/data-kayak="/g) || []).length === 2 && (e2.innerHTML.match(/data-bracket/g) || []).length === 4, "320 wide: twelve hooks, two kayaks, four brackets", e2.innerHTML.length);
+  S.paint(e2, { today: "2026-11-27", top: 70 });
+  ok((e2.innerHTML.match(/data-hook="/g) || []).length === 12 && (e2.innerHTML.match(/class="shop-art"/g) || []).length === 1, "320 wide: the picture and its twelve hooks", e2.innerHTML.length);
+}
+
+// ---- Task 3R: the shop is a realistic painting of the garage ----------------
+{
+  const SKIES8 = ["night", "firstLight", "dawn", "overcast", "rain", "bright", "golden", "dusk"];
+  const WANTPIC = { night: "img/shop-night.webp", firstLight: "img/shop-night.webp", dawn: "img/shop-golden.webp", golden: "img/shop-golden.webp", dusk: "img/shop-night.webp", bright: "img/shop-bright.webp", overcast: "img/shop-rain.webp", rain: "img/shop-rain.webp" };
+  // picture per sky: each of the eight skies maps to its file, the file is
+  // in the checkout and in the offline shell, and the CSS swaps it by the
+  // sky's own flag (no paint, no script, when the sky changes)
+  const P = S.pictures || {};
+  ok(SKIES8.every((id) => P[id] === WANTPIC[id]) && Object.keys(P).length === 8, "picture per sky: night, first light and dusk the night picture, dawn and golden the golden one, bright its own, overcast and rain the rain one", P);
+  // (fix round 1) the picture keeps to the sky's own day or night: a dark sky
+  // (the dock and the card go dark, the lamps come on) shows the lamp-lit
+  // night picture, never a sunlit floor under a starry sky; a light one never does
+  const darkWrong = SKIES8.filter((id) => !!(RIG.sky && RIG.sky.palettes[id] && RIG.sky.palettes[id].dark) !== (P[id] === "img/shop-night.webp"));
+  ok(SKIES8.every((id) => RIG.sky && RIG.sky.palettes[id]) && !darkWrong.length, "every dark sky (night, first light, dusk) shows the night picture, and no light sky does", darkWrong.map((id) => id + " " + P[id]));
+  const files = [...new Set(Object.values(WANTPIC))];
+  const sw = readFileSync(resolve(ROOT, "rigs", "sw.js"), "utf8"), shell = (/const SHELL = \[([\s\S]*?)\];/.exec(sw) || [])[1] || "";
+  ok(files.length === 4 && files.every((f) => existsSync(resolve(ROOT, "rigs", f)) && shell.indexOf('"/rigs/' + f + '"') !== -1), "the four pictures are in rigs/img and in sw.js SHELL", files.map((f) => f + " " + existsSync(resolve(ROOT, "rigs", f)) + " " + (shell.indexOf('"/rigs/' + f + '"') !== -1)));
+  const size = (f) => (existsSync(resolve(ROOT, "rigs", f)) ? statSync(resolve(ROOT, "rigs", f)).size : -1);
+  ok(files.every((f) => size(f) > 0 && size(f) < 120 * 1024), "each picture is a small webp (under 120 KB)", files.map((f) => f + " " + size(f)));
+  const css = readFileSync(resolve(ROOT, "rigs", "scene.css"), "utf8");
+  // (a rule may name several skies: each sky is found in its selector list)
+  const ruleFor = (id) => { const re = /([^{}]*\.shop-art[^{}]*)\{([^}]*url\([^)]*\)[^}]*)\}/g; let m, hit = null; while ((m = re.exec(css))) { if (m[1].split(",").some((sel) => new RegExp(':root\\[data-sky="' + id + '"\\]\\s+\\.shop-art\\s*$').test(sel.trim()))) hit = (/url\(["']?([^"')]+)/.exec(m[2]) || [])[1]; } return hit; };
+  ok(SKIES8.every((id) => ruleFor(id) === WANTPIC[id]), "scene.css shows each sky's picture by [data-sky] on .shop-art, the same map", SKIES8.map((id) => id + " " + ruleFor(id)));
+  // (fix round 2) the halo past the picture's sides is the same picture,
+  // blurred: under each sky it shows the sky's own file (the same rule, so
+  // it never asks for another); and the sky band's sides feather by the
+  // painting's own --fade, never a softer fixed fade of their own
+  const haloFor = (id) => { const re = /([^{}]*\.shop-halo::after[^{}]*)\{([^}]*url\([^)]*\)[^}]*)\}/g; let m, hit = null; while ((m = re.exec(css))) { if (m[1].split(",").some((sel) => new RegExp(':root\\[data-sky="' + id + '"\\]\\s+\\.shop-halo::after\\s*$').test(sel.trim()))) hit = (/url\(["']?([^"')]+)/.exec(m[2]) || [])[1]; } return hit; };
+  const haloRule = (/\.shop-halo\{([^}]*)\}/.exec(css) || [])[1] || "", skyRules = [...css.matchAll(/\.shop-sky\{([^}]*)\}/g)].map((m) => m[1]).join(" ");
+  ok(SKIES8.every((id) => haloFor(id) === WANTPIC[id]) && /filter:blur\(\d+(\.\d+)?px\)/.test(haloRule), "the halo is the sky's own picture blurred (the same map, in the same rules as .shop-art)", SKIES8.map((id) => id + " " + haloFor(id)).concat([haloRule.slice(0, 80)]));
+  ok(/var\(--fade/.test(skyRules) && !/#000 24px/.test(skyRules), "the sky band's sides feather by the painting's --fade, no fixed 24 px fade of their own", skyRules.slice(0, 200));
+
+  ok(typeof S.fit === "function" && !!(S.room && S.room.things && S.room.keep) && Array.isArray(S.order), "RIG.shop.fit, RIG.shop.room and RIG.shop.order exist (the picture's fit and its things in picture pixels)", Object.keys(S));
+  if (typeof S.fit === "function" && S.room && S.room.things && S.room.keep && Array.isArray(S.order)) {
+    // keep region fits: the six things fit above the card, under the dock, at
+    // the largest scale that fits, the keep region's foot 8 px over the card.
+    // Box: the column (430 at most) by the screen less the 28 px under the
+    // view; the dock's foot is 70 px down (measured on the app); the card is
+    // 190 px with three rows, 140 with two, 255 with the longest pick. Under
+    // 500 px tall the card sits below the picture (bottom = the box's foot).
+    const K = S.room.keep, sizes = [[320, 568], [341, 568], [360, 780], [375, 667], [390, 664], [390, 844], [430, 932], [768, 1024], [1280, 800], [844, 390]];
+    const bad = [];
+    for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, under = vh < 500, bottom = under ? hgt : hgt - card;
+      const f = S.fit({ w, h: hgt, top: 70, bottom });
+      const k = [f.x + K[0] * f.s, f.y + K[1] * f.s, f.x + K[2] * f.s, f.y + K[3] * f.s], tag = vw + "x" + vh + (under ? " (card below)" : " card " + card);
+      if (!(f.s > 0)) bad.push(tag + ": scale " + f.s);
+      if (k[0] < -0.5 || k[2] > w + 0.5) bad.push(tag + ": keep runs off the side " + k.map(Math.round));
+      if (k[1] < 70 - 0.5) bad.push(tag + ": keep under the dock " + k.map(Math.round));
+      if (Math.abs(k[3] - (bottom - 8)) > 0.5) bad.push(tag + ": keep's foot not 8 px over the card " + Math.round(k[3]) + " vs " + bottom);
+      if (Math.abs(k[2] - k[0] - w) > 0.5 && Math.abs(k[3] - k[1] - (bottom - 8 - 70)) > 0.5) bad.push(tag + ": not the largest scale " + f.s);
+      if (Math.abs(f.pw - 1080 * f.s) > 0.01 || Math.abs(f.ph - 1920 * f.s) > 0.01) bad.push(tag + ": the picture is stretched");
+    }
+    ok(!bad.length, "keep region fits at ten sizes and three card heights: inside the box, under the dock, its foot 8 px over the card, at the largest scale, never stretched", bad);
+
+    // (fix round 1) the picture's sides: where a side shows (the picture
+    // narrower than the box, or the box a column on a wider screen) it
+    // feathers into the dark over a few px only, so the rods, the pegboard
+    // and its twelve hooks are never under the fade; where the picture fills
+    // a phone's screen there is no fade at all
+    const featherBad = [];
+    for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, under = vh < 500, bottom = under ? hgt : hgt - card, wide = vw > 430;
+      const f = S.fit({ w, h: hgt, top: 70, bottom, wide }), tag = vw + "x" + vh + " " + card;
+      const shows = wide || f.x > 0.25 || w - (f.x + f.pw) > 0.25;
+      if (shows && !(f.fade > 0 && f.fade <= 4)) featherBad.push(tag + ": a side shows, fade " + f.fade);
+      if (!shows && f.fade !== 0) featherBad.push(tag + ": the picture fills the screen, fade " + f.fade);
+      const hooks = S.paint ? (() => { const e = { clientWidth: w, clientHeight: hgt, innerHTML: "", setAttribute() {} }; return S.paint(e, { top: 70, bottom, wide }).hooks; })() : [];
+      hooks.forEach((k, i) => { const cx = f.x + k.x * f.s, r = 6 * f.s; if (cx - r < f.x + f.fade || cx + r > f.x + f.pw - f.fade) featherBad.push(tag + ": hook " + i + " under the side fade"); });
+      ["rods", "pegboard"].forEach((id) => { const q = S.room.things[id].rect, l = f.x + q[0] * f.s, r = f.x + q[2] * f.s; if (Math.max(0, f.x + f.fade - l) > 4 || Math.max(0, r - (f.x + f.pw - f.fade)) > 4) featherBad.push(tag + ": " + id + ", more than 4 px under the fade"); });
+      // (fix round 2) a side that shows is never a hard edge: past it the
+      // painting's own light runs on softly into the dark (the halo, at
+      // least 24 px), outside the picture's things; none where no side shows
+      if (shows && !(f.halo >= 24)) featherBad.push(tag + ": a side shows, no soft halo past it (" + f.halo + ")");
+      if (!shows && f.halo) featherBad.push(tag + ": the picture fills the screen, halo " + f.halo);
+    }
+    ok(!featherBad.length, "the picture's own sides feather over 4 px at most, only where a side shows (the rods, the pegboard and every hook clear of it), and past each such side a soft halo of 24 px or more fades into the dark", featherBad.slice(0, 12));
+
+    // (fix round 2) the halo in the markup: behind the sky band and the
+    // picture, as wide as the picture and its halo each side; the sky band's
+    // sides take the same feather as the painting's (one soft edge from the
+    // sky down to the floor); where no side shows the halo is not drawn
+    const haloBad = [];
+    for (const [w, h, side] of [[320, 540, true], [375, 520, true], [430, 996, true], [390, 816, false]]) {
+      const e = { clientWidth: w, clientHeight: h, innerHTML: "", setAttribute() {} }, wide = w === 430 && h > 900;
+      S.paint(e, { top: 70, bottom: h - 190, wide });
+      const f = S.fit({ w, h, top: 70, bottom: h - 190, wide }), m = e.innerHTML, tag = w + "x" + h;
+      const halo = (/<i class="shop-halo"[^>]*style="([^"]*)"/.exec(m) || [])[1], skyS = (/<svg class="shop-sky"[^>]*style="([^"]*)"/.exec(m) || [])[1] || "", artS = (/<svg class="shop-art"[^>]*style="([^"]*)"/.exec(m) || [])[1] || "";
+      const px = (st, k) => { const r = new RegExp("(?:^|;)" + k + ":(-?[\\d.]+)px").exec(st || ""); return r ? +r[1] : null; };
+      if (halo === undefined) { haloBad.push(tag + ": no halo element"); continue; }
+      if (m.indexOf('class="shop-halo"') > m.indexOf('class="shop-sky"')) haloBad.push(tag + ": the halo is not behind the sky band and the picture");
+      if (px(skyS, "--fade") !== px(artS, "--fade")) haloBad.push(tag + ": the sky band's sides (" + px(skyS, "--fade") + ") are not the painting's (" + px(artS, "--fade") + ")");
+      if (side) {
+        if (/display:none/.test(halo) || !(px(halo, "--halo") >= 24)) haloBad.push(tag + ": a side shows, the halo is off or short (" + halo + ")");
+        if (Math.abs(px(halo, "left") - (f.x - f.halo)) > 0.11 || Math.abs(px(halo, "width") - (f.pw + 2 * f.halo)) > 0.11) haloBad.push(tag + ": the halo is not the picture's width and its halo each side (" + halo + ")");
+      } else if (!/display:none/.test(halo)) haloBad.push(tag + ": no side shows, yet the halo is drawn (" + halo + ")");
+    }
+    ok(!haloBad.length, "the halo sits behind the sky band and the picture, the picture's width and its halo each side, only where a side shows, and the band's sides feather as the painting's do", haloBad);
+
+    // (fix round 1) a tall box (a tablet) gets no more than 200 px of sky
+    // under the dock: above that the band's top fades into the shop's dark,
+    // so the garage, not the sky, is the screen; no phone's band is cut
+    const capBad = [];
+    for (const [vw, vh, cut] of [[320, 568, 0], [360, 780, 0], [375, 667, 0], [390, 664, 0], [390, 844, 0], [412, 915, 0], [430, 932, 0], [768, 1024, 1], [1024, 1366, 1], [834, 1194, 1]]) for (const card of [190, 140]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, f = S.fit({ w, h: hgt, top: 70, bottom: hgt - card, wide: vw > 430 }), tag = vw + "x" + vh + " " + card;
+      if (!f.sky || f.sky.length !== 2) { capBad.push(tag + ": no sky place " + JSON.stringify(f.sky)); continue; }
+      const full = f.sky[0] + f.sky[1];
+      if (f.band - Math.max(70, full) > 200.5) capBad.push(tag + ": " + Math.round(f.band - Math.max(70, full)) + " px of sky under the dock");
+      if (!cut && (f.sky[0] !== 0 || f.sky[1] !== 0)) capBad.push(tag + ": a phone's sky is cut " + f.sky);
+      if (cut && !(f.sky[1] > 0)) capBad.push(tag + ": the cut sky does not fade into the dark");
+    }
+    ok(!capBad.length, "the sky band is capped at 200 px under the dock on tablets (its top fading into the dark), and never cut on a phone", capBad);
+
+    // tap rects: at 320 by 568 each is at least 44 px each way after growth,
+    // each holds its whole thing, none overlaps another, none reaches under
+    // the card or the dock; at every other size and card, the same but 44
+    const over = (a, b) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01;
+    const tapBad = [], small = [];
+    for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, under = vh < 500, bottom = under ? hgt : hgt - card, f = S.fit({ w, h: hgt, top: 70, bottom }), tag = vw + "x" + vh + " " + card;
+      const ids = Object.keys(f.taps);
+      if (ids.length !== 6) tapBad.push(tag + ": " + ids.length + " taps");
+      ids.forEach((id, i) => {
+        const t = f.taps[id], r = S.room.things[id].rect, own = [f.x + r[0] * f.s, f.y + r[1] * f.s, f.x + r[2] * f.s, f.y + r[3] * f.s];
+        // (at most 2 px of a thing's edge may go to a neighbour's thumb square, and only where 44 px needs it)
+      if (t[0] > own[0] + 2.01 || t[1] > own[1] + 2.01 || t[2] < own[2] - 2.01 || t[3] < own[3] - 2.01) tapBad.push(tag + ": " + id + " does not hold its thing");
+      if (vw >= 390 && card === 190 && (t[0] > own[0] + 0.01 || t[1] > own[1] + 0.01 || t[2] < own[2] - 0.01 || t[3] < own[3] - 0.01)) tapBad.push(tag + ": " + id + " gives up its edge where there is room");
+        if (t[3] > bottom - 8 + 0.01 || t[1] < 70 - 0.01 || t[0] < -0.01 || t[2] > w + 0.01) tapBad.push(tag + ": " + id + " leaves the room between dock and card " + t.map(Math.round));
+        ids.slice(i + 1).forEach((j) => { if (over(t, f.taps[j])) tapBad.push(tag + ": " + id + " overlaps " + j); });
+        if (vw === 320 && vh === 568 && card === 190 && (t[2] - t[0] < 44 - 0.01 || t[3] - t[1] < 44 - 0.01)) small.push(id + " " + (t[2] - t[0]).toFixed(1) + "x" + (t[3] - t[1]).toFixed(1));
+      });
+    }
+    ok(!small.length, "tap rects at 320 by 568: each at least 44 by 44 CSS px after growth", small);
+    ok(!tapBad.length, "tap rects at every size: each holds its thing (all of it where there is room, never less than all but 2 px of an edge), none overlaps another, none under the card or the dock", tapBad.slice(0, 12));
+
+    // plates: small, one per thing, beside or on the lower edge of it, never
+    // over any thing's key shape (the hulls, the chest's face, the calendar
+    // sheet, the corkboard face, the pegboard face, the reels), never on one
+    // another, always between the dock and the card and inside the box
+    const plateBad = [];
+    for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, under = vh < 500, bottom = under ? hgt : hgt - card, f = S.fit({ w, h: hgt, top: 70, bottom }), tag = vw + "x" + vh + " " + card;
+      const ids = Object.keys(f.plates);
+      if (ids.length !== 6) plateBad.push(tag + ": " + ids.length + " plates");
+      ids.forEach((id, i) => {
+        const p = f.plates[id];
+        Object.keys(S.room.things).forEach((t) => S.room.things[t].key.forEach((k) => { const kk = [f.x + k[0] * f.s, f.y + k[1] * f.s, f.x + k[2] * f.s, f.y + k[3] * f.s]; if (over(p, kk)) plateBad.push(tag + ": " + id + " plate on the " + t + "'s key shape"); }));
+        ids.slice(i + 1).forEach((j) => { if (over(p, f.plates[j])) plateBad.push(tag + ": " + id + " plate on " + j + "'s"); });
+        if (p[3] > bottom - 0.01 || p[1] < 70 || p[0] < 4 - 0.01 || p[2] > w - 4 + 0.01) plateBad.push(tag + ": " + id + " plate out of the room " + p.map(Math.round));
+      });
+      if (f.fs < 10 || f.fs > 12) plateBad.push(tag + ": plate type " + f.fs);
+    }
+    ok(!plateBad.length, "plates at every size: 10 to 12 px type, none over a key shape or another plate, all between the dock and the card", plateBad.slice(0, 12));
+    // the keyboard order is the picture's: top to bottom, left to right
+    const f390 = S.fit({ w: 390, h: 816, top: 70, bottom: 626 });
+    const read = Object.keys(f390.plates).map((id) => ({ id, x: (f390.plates[id][0] + f390.plates[id][2]) / 2, y: (f390.plates[id][1] + f390.plates[id][3]) / 2, h: f390.plates[id][3] - f390.plates[id][1] }))
+      .sort((a, b) => (Math.abs(a.y - b.y) < a.h ? a.x - b.x : a.y - b.y)).map((x) => x.id);
+    ok(S.order && S.order.join() === read.join(), "the plates' keyboard order follows the picture: " + read.join(", "), [S.order, read]);
+    const e3 = { clientWidth: 390, clientHeight: 816, innerHTML: "", setAttribute() {} };
+    S.paint(e3, { top: 70, bottom: 626 });
+    const dom = [...e3.innerHTML.matchAll(/data-spot-label="([a-z]+)"/g)].map((m) => m[1]);
+    ok(dom.join() === read.join(), "and the plates are written in that order", dom);
+    // the old drawn room is gone: none of its parts are drawn
+    const OLD = /sh-(wall|door|k1|k2|deck|chest|chlid|peg|pegf|rack|blank|reel|cork|mat|bulb|strip|cone|wet|header|floor|paper|caltext)\b|data-(kayak|rod|prop|pin|month|lamp|bracket)=/;
+    ok(!OLD.test(e3.innerHTML), "none of the old drawn room's parts are drawn (walls, door, kayaks, rack, rods, chest, pegboard, mat, lamps, strips, rain)", (OLD.exec(e3.innerHTML) || [""])[0]);
+  }
+}
+
+// ---- Task 3R fix round 3: the read keeps its time, its other words step down ----
+// A short screen holds Today's read on one line. Where all of it does not
+// fit, its words step down, one step at a time, and the time window never:
+// 1 the part of the day (the time says it), 2 "No river reading yet" to "No
+// reading", 3 the day's short name (Wed; tomorrow's own, Sat), 4 "best",
+// 5 the day words themselves. readParts says which words go at which step
+// (drop), and the line is its pieces, word for word.
+{
+  ok(typeof S.readParts === "function", "RIG.shop.readParts exists", Object.keys(S));
+  const parts = (line, lead, day) => (S.readParts ? S.readParts(line, lead, day) : undefined);
+  // the words that show at a step: a piece shows until its own step; the
+  // day's short name from step 3; the day words go whole at step 5
+  const at = (P, n) => {
+    const bit = (p) => (p.abbr ? (n >= 3 ? p.abbr : "") : !p.drop || p.drop > n ? p.t : "");
+    return (n >= 5 ? "" : P.lead.map(bit).join("")) + P.say.map(bit).join("") + P.time.map(bit).join("");
+  };
+  const text = (P) => P.lead.concat(P.say, P.time).map((p) => (p.abbr ? "" : p.t)).join("");
+  const steps = (P) => [0, 1, 2, 3, 4, 5].map((n) => at(P, n));
+  // the real read for a river pick with no gauge reading for its day (read.js)
+  const D = "2026-12-02", wxR = {};
+  for (const s of T.spots) {
+    const hours = [], sun = { [D]: { rise: 7.7, set: 16.3 } };
+    for (let h = 0; h < 24; h++) hours.push({ t: `${D}T${pad(h)}:00`, temp: 45, rain: 0, pop: 0, wind: 3, gust: 6, clouds: 60 });
+    wxR[s.id] = { hours, sun };
+  }
+  const real = T.read({ planId: "steelhead-tokul", iso: D, from: 10.5, to: 12.5, wx: wxR, tides: {}, flow: {}, nowHour: null }).headline;
+  ok(real === "No river reading yet, 10:30 AM to 12:30 PM", "fixture: the read for a river with no reading that day says so, then its time", real);
+  const R = parts(real, "", null);
+  ok(R && text(R) === real && !R.lead.length, "the real read's pieces are its words, word for word (no day words on today's own pick)", R);
+  ok(R && steps(R).join(" | ") === [real, real, "No reading, 10:30 AM to 12:30 PM", "No reading, 10:30 AM to 12:30 PM", "No reading, 10:30 AM to 12:30 PM", "No reading, 10:30 AM to 12:30 PM"].join(" | "),
+    "today's no-reading read steps down to 'No reading', its time whole", R && steps(R));
+  // another day, no reading: every step, the time last to the end
+  const W = "Wednesday evening, No river reading yet, best 5:00 to 6:30 PM";
+  const P = parts(W, "Wednesday evening, ", D);
+  ok(P && text(P) === W, "another day's pieces are its line, word for word", P);
+  ok(P && steps(P).join(" | ") === [W, "Wednesday, No river reading yet, best 5:00 to 6:30 PM", "Wednesday, No reading, best 5:00 to 6:30 PM",
+    "Wed, No reading, best 5:00 to 6:30 PM", "Wed, No reading, 5:00 to 6:30 PM", "No reading, 5:00 to 6:30 PM"].join(" | "),
+    "another day's no-reading read: the part of the day, 'No reading', the day's short name, 'best', then the day, in that order", P && steps(P));
+  // tomorrow's short name is its own weekday (11/28 is a Saturday)
+  const M = "Tomorrow morning, Go, best 10:30 AM to 12:30 PM", Q = parts(M, "Tomorrow morning, ", "2026-11-28");
+  ok(Q && text(Q) === M && steps(Q)[3] === "Sat, Go, best 10:30 AM to 12:30 PM" && steps(Q)[1] === "Tomorrow, Go, best 10:30 AM to 12:30 PM", "tomorrow's day words step down to its weekday's short name (Sat)", Q && steps(Q));
+  // a colon after the day (no clock in the read) keeps its colon
+  const C = parts("Tomorrow evening: Go, best 5:00 to 6:30 PM", "Tomorrow evening: ", "2026-11-28");
+  ok(C && steps(C)[1] === "Tomorrow: Go, best 5:00 to 6:30 PM" && steps(C)[3] === "Sat: Go, best 5:00 to 6:30 PM", "the day's own colon stays with it", C && steps(C));
+  // until: "best until" steps down to "until"; the time is never a drop
+  const U = parts("Go, best until 7:00 PM", "", null);
+  ok(U && steps(U)[4] === "Go, until 7:00 PM" && U.time.filter((p) => !p.drop).map((p) => p.t).join("") === "until 7:00 PM", "'best until 7:00 PM' steps down to 'until 7:00 PM'", U);
+  // the time window is whole at every step, in every shape read.js says it
+  const shapes = ["Go, best 5:00 to 6:30 PM", "Slow, 10:30 AM to 12:30 PM", "Go, until 7:00 PM", "No river reading yet, best 7:48 to 10:00 AM", real];
+  const bad = shapes.filter((l) => { const X = parts(l, "", null); const tm = /\d{1,2}(?::\d\d)?(?: [AP]M)? to \d{1,2}(?::\d\d)? [AP]M|until \d{1,2}(?::\d\d)? [AP]M/.exec(l)[0]; return !X || steps(X).some((s) => s.indexOf(tm) === -1); });
+  ok(!bad.length, "every shape keeps its time window whole at every step", bad);
+  // reads with no time at their end and no day words are left as they are
+  const plain = ["Done for today", "8 to 12: fair, not great", "No, out of season that day", "Checking the water", "No forecast yet"].filter((l) => parts(l, "", null) !== null);
+  ok(S.readParts && !plain.length, "a read with no time at its end and no day words has no pieces (it stays one span)", plain);
+  // day words over a read with no time: the day still steps, the read is kept
+  const N = parts("Wednesday evening: No, out of season that day", "Wednesday evening: ", D);
+  ok(N && !N.time.length && steps(N)[3] === "Wed: No, out of season that day", "day words over a read with no time still step down", N && steps(N));
+  // the real later-day line from lines() parses: its day words and its time
+  const windy = forecast([NIGHT, "2026-11-28", "2026-11-29"]);
+  for (const id of Object.keys(windy)) for (const h of windy[id].hours) if (h.t.startsWith(NIGHT)) { h.wind = 30; h.gust = 40; }
+  const L = S.lines({ ...base, wx: windy, nowHour: 12 }).today, LP = parts(L.line, L.lead, L.day);
+  ok(LP && text(LP) === L.line && LP.lead.length && LP.time.length && steps(LP)[3].indexOf("Sat") === 0, "lines()' own later-day line (" + L.line + ") steps down to Sat, its time kept", LP && steps(LP));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -1,59 +1,33 @@
 // The shop: the first screen, in a real browser at phone width.
 // Run: node tests/rigs-shop.smoke.mjs
 //
-// What this guards: the bare address opens in the painted shop (one SVG,
-// six labelled tap spots, each to its place) with the three lines under it
-// (Today, Learn, Get ready) from the same forecast Hot Trips reads; the shop
-// stands at once while the forecast loads, says something true offline, and
-// still stands when one line throws or shop.js is missing; tap spots are
-// thumb-sized and no label covers another at 360, 390 by 664 and 1280; every
-// word reads under all eight skies; the night shop is lit; only gear the app
-// knows he owns is drawn; the calendar is this month; the corkboard pins the
-// crew's next trip; the dock's home button goes home. Round 1 (behaviour):
-// opening the shop signed in asks the crew for fresh state and the corkboard
-// follows it; a trip in progress shows on the shop without a bar over the
-// lines; the sky follows the forecast when it lands; Today's eyebrow says
-// This week over another day's pick; one forecast load is shared; the sky
-// button is named on every screen; every way in is tapped for real; opening
-// a knot or cast moves Learn on. Round 2: wherever a thing is painted, a tap
-// there opens its own place (no neighbour's tap ground or plate lies over
-// it) at five sizes; the dock keeps 44 px tabs at 320; and the room has a
-// dark anchor near you, one dark header, a door overhead that narrows back
-// on diagonal tracks, real depth and a warm wash under each kayak by day.
-// Round 3: the room inside the door, its near frame left out, has its own
-// darks and a full range; the plates belong to the room (no callout notch,
-// shadows with the room's light, no brighter than the gear, the floor tags
-// hung from their things); every way in has a thumb's square where a tap
-// really lands; the picture is never repainted at the same size (focus
-// survives the forecast landing); and the longest real pick still leaves
-// the shop and its three lines one screen. Round 4 (paint): the eye
-// stands at the door line (the back wall 70% of the width, the door
-// overhead 15% of the room at most, a thin header, a narrow jamb), the
-// kayaks are the hero on their brackets, the chest is big in the middle
-// ground, nothing runs into the calendar or the corkboard; at six sizes
-// every hook shows, every plate is smaller than its thing and scales with
-// the room, and a tap just under a plate is its own; at night the plates
-// take the room's light and the month is never brighter than the bulbs;
-// rain is painted; a focused plate's ring reads against any painting.
-// Round 4 (behaviour): after "The forecast did not load" the shop asks again
-// when signal returns or the phone wakes (once, sharing the one load); a
-// throw while it opens never stops the boot; the lines card is the same
-// height whatever Today says, so the forecast landing repaints nothing and
-// keeps the key where it was; no page scroll at 320 to 430 on a short screen
-// with the longest pick; the trip chip is tabbed first; every row 44 px;
-// the dock's words have room at 320; Today's eyebrow reads Today over
-// today's pick; the library loads as the shop opens; the contrast guard
-// sizes each painted word by its own scale; the pegboard holds only its
-// hooks, and the kit is the nine rods the inventory states. Round 5: the
-// picture is the whole screen and the card lies over its foot (the floor
-// runs under it, no ruled lip, no blank card; a long pick grows the card,
-// never moves the picture, never covers a plate); the kayaks and the chest
-// keep their shape at seven sizes and each plate stays small by its thing;
-// rain falls past the door as the scenes' grain; the trip chip holds still
-// under a press and its focus ring reads under all eight skies.
+// What this guards: the bare address opens in the shop, a realistic
+// painting of Coach's own garage (Task 3R: four pictures for the eight
+// skies, swapped by the sky's own flag with no repaint), with six labelled
+// ways in (the kayaks Trips, the rods Learn, the corkboard Crew, the
+// pegboard Gear, the chest Catches, the calendar Seasons) and the three
+// lines under it (Today, Learn, Get ready) from the same forecast Hot Trips
+// reads. The shop stands at once while the forecast loads, says something
+// true offline, and still stands when one line throws, when shop.js is
+// missing or when the picture cannot load. The picture fits between the
+// dock and the card at every size (the six things in full view, the card
+// as tall as its rows, no blank band); tap areas are thumb-sized and never
+// share ground; plates are small, sit by their things and never on a key
+// shape; every word reads under all eight skies; in landscape the card sits
+// below and the page scrolls; on short phones nothing lies under the card;
+// the four pictures work offline. Behaviour kept from Task 3: opening the
+// shop signed in asks the crew for fresh state; a trip in progress shows on
+// the sky band without a bar over the lines; the sky follows the forecast
+// when it lands; Today's eyebrow says This week over another day's pick;
+// one forecast load is shared; the sky button is named on every screen;
+// opening a knot or cast moves Learn on; after "The forecast did not load"
+// the shop asks again when signal returns; a throw while it opens never
+// stops the boot; the forecast landing moves nothing and keeps the key; the
+// trip chip is tabbed first and holds still under a press.
 // Nothing here reaches a real server (the weather is faked, the crew is
 // stubbed).
 import { chromium } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "./helpers/rigs-server.mjs";
@@ -93,6 +67,7 @@ async function open(o = {}) {
   const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
   if (!o.noFake) await fake(ctx, { days: o.days || DAYS, now: o.now || NOW });
   const page = await ctx.newPage();
+  watchPics(page);
   await page.clock.setFixedTime(o.now || NOW);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -113,42 +88,163 @@ async function sky(page, id, hash = "#/") {
 const rows = (page) => page.evaluate(() => [...document.querySelectorAll("[data-shop-lines] [data-shop-line]")].map((r) => ({
   k: r.getAttribute("data-shop-line"), href: r.getAttribute("href"), text: r.textContent.replace(/\s+/g, " ").trim(),
   head: (r.querySelector("[data-line-head]") || {}).textContent || "", line: (r.querySelector("[data-line-text]") || {}).textContent || "" })));
-// The layout at one size: every tap spot's box, every label's box, the dock and the lines.
+// The layout at one size: every tap area's box, every label's box, each
+// thing's own rect and key shapes from the picture (mapped to the screen by
+// the picture's own matrix), the dock and the lines.
 const boxes = (page) => page.evaluate(() => {
   const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, r: b.right, b: b.bottom }; };
-  const spots = [...document.querySelectorAll('[data-view="shop"] svg a')].map((a) => ({ id: (a.querySelector("[data-spot]") || {}).getAttribute?.("data-spot"), box: r(a) }));
-  const labels = [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((l) => ({ id: l.getAttribute("data-spot-label"), box: r(l), t: l.textContent.trim() }));
-  const dock = document.querySelector(".dock"), lines = document.querySelector("[data-shop-lines]");
-  return { spots, labels, dock: dock ? r(dock) : null, lines: lines ? r(lines) : null, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth };
+  const v = document.querySelector('[data-view="shop"]'), art = v && v.querySelector("svg.shop-art"), M = art && art.getScreenCTM ? art.getScreenCTM() : null;
+  const map = (q) => { const x = M.a * q[0] + M.e, y = M.d * q[1] + M.f, rr = M.a * q[2] + M.e, bb = M.d * q[3] + M.f; return { x, y, r: rr, b: bb, w: rr - x, h: bb - y }; };
+  const spots = v ? [...v.querySelectorAll("svg.shop-art a rect[data-spot]")].map((e) => ({ id: e.getAttribute("data-spot"), href: e.closest("a").getAttribute("href"), box: r(e) })) : [];
+  const room = window.RIG && RIG.shop && RIG.shop.room;
+  const things = M && room ? Object.keys(room.things).map((id) => ({ id, box: map(room.things[id].rect), keys: room.things[id].key.map(map) })) : [];
+  const labels = v ? [...v.querySelectorAll("[data-spot-label]")].map((l) => ({ id: l.getAttribute("data-spot-label"), box: r(l), t: l.textContent.trim(), fs: parseFloat(getComputedStyle(l).fontSize) })) : [];
+  const dock = document.querySelector(".dock"), lines = document.querySelector("[data-shop-lines]"), shop = document.querySelector("[data-shop]");
+  return { spots, things, labels, dock: dock ? r(dock) : null, lines: lines ? r(lines) : null, shop: shop ? r(shop) : null, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight };
 });
 const over = (a, b) => a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
-// A crew trip on this phone (stubs, no server): the corkboard pins it.
-const pinTrip = (page) => page.evaluate(() => {
-  const st = () => ({ me: { id: "u", name: "Coach" }, crew: { id: "c", name: "Crew" }, members: [], sms: true, trips: [{ id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] }] });
-  RIG.crew.session = () => ({ token: "t", userId: "u" });
-  RIG.crew.cached = st;
-  RIG.crew.state = () => Promise.resolve(st());
-  location.hash = "#/learn"; location.hash = "#/";
-});
-// Where every label is, and every painted thing a label must leave in view.
-const clearOf = (page) => page.evaluate(() => {
-  const v = document.querySelector('[data-view="shop"]'), R = (b) => ({ x: b.left, y: b.top, r: b.right, b: b.bottom });
-  const kind = (e) => ["data-hook", "data-pin-card", "data-pin", "data-kayak", "data-rod", "data-prop"].filter((a) => e.hasAttribute(a)).map((a) => a.slice(5) + (e.getAttribute(a) ? "=" + e.getAttribute(a) : ""))[0];
-  const spotOf = (e) => { const g = e.closest("[data-spot]"); return g ? g.getAttribute("data-spot") : ""; };
-  const things = [...v.querySelectorAll("svg [data-hook], svg [data-pin-card], svg [data-pin], svg [data-kayak], svg [data-rod], svg [data-prop]")].map((e) => ({ k: kind(e), spot: spotOf(e), box: R(e.getBoundingClientRect()) }));
-  // a thing's key shapes, which even its own tag never covers: the reels, the chest's lid and latch, the board and its hooks, the hulls, the calendar, the corkboard
-  const keys = [...v.querySelectorAll('svg [data-spot="rods"] .sh-reels, svg .sh-chtop, svg .sh-chlid, svg .sh-latch, svg .sh-peg, svg [data-hook], svg .sh-k1, svg .sh-k2, svg [data-prop="calendar"], svg [data-prop="board"]')].map((e) => ({ k: "key " + ((e.getAttribute("class") || e.getAttribute("data-prop") || "") + "").split(" ")[0], spot: spotOf(e), box: R(e.getBoundingClientRect()) }));
-  // each spot's painting, its tap ground left out
-  const art = {};
-  v.querySelectorAll("svg g[data-spot]").forEach((g) => {
-    let u = null;
-    g.querySelectorAll(":scope > *:not(.sh-hit)").forEach((e) => { const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : R(b); });
-    art[g.getAttribute("data-spot")] = u;
-  });
-  const labels = [...v.querySelectorAll("[data-spot-label]")].map((l) => ({ id: l.getAttribute("data-spot-label"), box: R(l.getBoundingClientRect()), fs: parseFloat(getComputedStyle(l).fontSize), h: l.getBoundingClientRect().height }));
-  return { things, keys, art, labels };
-});
 const gap = (a, b) => Math.hypot(Math.max(0, a.x - b.r, b.x - a.r), Math.max(0, a.y - b.b, b.y - a.b));
+// pixels off a screenshot
+const L4 = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const pxs = (img, b, k = 1) => { const o = []; for (let y = Math.max(0, Math.round(b.y * k)); y < Math.min(img.h, Math.round(b.b * k)); y++) for (let x = Math.max(0, Math.round(b.x * k)); x < Math.min(img.w, Math.round(b.r * k)); x++) { const i = (y * img.w + x) * img.bpp; o.push([img.px[i], img.px[i + 1], img.px[i + 2]]); } return o; };
+const avg = (a) => { const t = [0, 0, 0]; a.forEach((c) => { t[0] += c[0]; t[1] += c[1]; t[2] += c[2]; }); return t.map((v) => v / (a.length || 1)); };
+const hitBox = (b1, b2) => b1.x < b2.r - 0.5 && b2.x < b1.r - 0.5 && b1.y < b2.b - 0.5 && b2.y < b1.b - 0.5;
+// Every shop picture a page asks the network for, and each that has come
+// in (watched from the browser's side, so nothing on the page can hide one).
+const PICS = new WeakMap();
+const picOf = (u) => { const m = /\/img\/(shop-[a-z]+\.webp)/.exec(u); return m ? "img/" + m[1] : null; };
+function watchPics(page) {
+  if (PICS.has(page)) return PICS.get(page);
+  const w = { asked: [], done: new Set() };
+  page.on("request", (r) => { const f = picOf(r.url()); if (f && w.asked.indexOf(f) === -1) w.asked.push(f); });
+  page.on("requestfinished", (r) => { const f = picOf(r.url()); if (f) w.done.add(f); });
+  PICS.set(page, w);
+  return w;
+}
+// The picture the shop shows now: the file in the picture's own background,
+// the one the sky asks for, and every picture the page has asked for.
+const picNow = async (page) => {
+  const p = await page.evaluate(() => {
+    const a = document.querySelector('[data-view="shop"] svg.shop-art'), bg = a ? getComputedStyle(a).backgroundImage : "", sky = document.documentElement.getAttribute("data-sky");
+    const m = /img\/(shop-[a-z]+\.webp)/.exec(bg);
+    return { file: m ? "img/" + m[1] : null, sky, want: window.RIG && RIG.shop && RIG.shop.pictures ? RIG.shop.pictures[sky] : null };
+  });
+  p.asked = watchPics(page).asked.slice();
+  return p;
+};
+// Wait until the sky's picture has come in, then a moment for it to be painted.
+const picReady = async (page) => {
+  const w = watchPics(page);
+  for (let i = 0; i < 80; i++) {
+    const want = await page.evaluate(() => { const s = document.documentElement.getAttribute("data-sky"); return window.RIG && RIG.shop && RIG.shop.pictures ? RIG.shop.pictures[s] : null; });
+    if (want && w.done.has(want)) break;
+    await page.waitForTimeout(100);
+  }
+  await page.waitForTimeout(250);
+};
+// How far the white kayak stands off the plain wall: the screen with the
+// picture against the same screen with the picture taken away (plates hidden).
+const picLift = async (page) => {
+  const box = await page.evaluate(() => { const a = document.querySelector('[data-view="shop"] svg.shop-art'); if (!a) return null; const m = a.getScreenCTM(); const x0 = m.a * 330 + m.e, y0 = m.d * 690 + m.f, x1 = m.a * 620 + m.e, y1 = m.d * 770 + m.f; return { x: Math.max(0, x0), y: Math.max(0, y0), width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0) }; });
+  if (!box) return 0;
+  const quiet = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-going]{visibility:hidden!important}' });
+  const on = decodePng(await page.screenshot({ clip: box }));
+  const bare = await page.addStyleTag({ content: '[data-view="shop"] svg.shop-art{background-image:none!important}' });
+  const off = decodePng(await page.screenshot({ clip: box }));
+  await bare.evaluate((n) => n.remove()); await quiet.evaluate((n) => n.remove());
+  return Math.abs(L4(avg(pxs(on, { x: 0, y: 0, r: on.w, b: on.h }))) - L4(avg(pxs(off, { x: 0, y: 0, r: off.w, b: off.h }))));
+};
+// The longest real pick: the longest plan name trips.js has (as lines() says
+// it), on another day's line, and Get ready's own longer form.
+const longest = (page) => page.evaluate(() => {
+  const head = RIG.trips.plans.map((p) => String(p.name).replace(/ at /, ", ")).sort((a, b) => b.length - a.length)[0], L = RIG.shop.line;
+  RIG.shop.line = function (k) {
+    if (k === "today") return { head, line: "Tomorrow evening: Go, best 5:00 to 6:30 PM", lead: "Tomorrow evening: ", href: "#/trips", when: "This week", day: "2026-11-28" };
+    if (k === "ready") return { head: "Get ready", line: "Next up: steelhead, Dec 1. You have the gear.", href: "#/trips" };
+    return L.apply(this, arguments);
+  };
+  location.hash = "#/learn"; location.hash = "#/";
+  return head;
+});
+// (fix round 2) The Today read's time window ("5:00 to 6:30 PM") and
+// whether all of it shows: inside the read's own box and every box between
+// them (a one-line read cut with a dot dot dot lays its end out past its
+// box). lines: how many lines the read takes.
+const timeShown = (page) => page.evaluate(() => {
+  const rd = document.querySelector('[data-shop-line="today"] [data-line-text]');
+  if (!rd) return { read: null, cut: ["no read"] };
+  const text = rd.textContent, m = /\d{1,2}(?::\d\d)?(?: [AP]M)? to \d{1,2}(?::\d\d)? [AP]M|until \d{1,2}(?::\d\d)? [AP]M/.exec(text);
+  if (!m) return { read: text, cut: ["no time window"] };
+  const w = document.createTreeWalker(rd, NodeFilter.SHOW_TEXT);
+  let n, pos = 0, start = null, end = null;
+  while ((n = w.nextNode())) {
+    if (!start && m.index < pos + n.data.length) start = [n, m.index - pos];
+    if (start && m.index + m[0].length <= pos + n.data.length) { end = [n, m.index + m[0].length - pos]; break; }
+    pos += n.data.length;
+  }
+  const r = document.createRange(); r.setStart(start[0], start[1]); r.setEnd(end[0], end[1]);
+  const t = r.getBoundingClientRect(), cut = [];
+  for (let e = start[0].parentElement; e && e !== rd.parentElement; e = e.parentElement) {
+    const b = e.getBoundingClientRect();
+    if (t.left < b.left - 0.5 || t.right > b.right + 0.5 || t.top < b.top - 0.5 || t.bottom > b.bottom + 0.5) cut.push((e.className || e.tagName) + " to " + Math.round(b.right) + ", the time to " + Math.round(t.right));
+  }
+  return { read: text, time: m[0], cut, lines: Math.round(rd.getBoundingClientRect().height / (parseFloat(getComputedStyle(rd).lineHeight) || 19)) };
+});
+// (fix round 3) Today's read as it shows: the words drawn (a word that has
+// stepped down is not drawn; the day's short name is), which of its boxes
+// are cut short, and its step. A box is cut short when its words reach past
+// it by any amount (a box a sliver short draws its dot dot dot), when it
+// reaches past the read, or when the read has a line past its clamp.
+const readNow = (page) => page.evaluate(() => {
+  const rd = document.querySelector('[data-shop-line="today"] [data-line-text]');
+  if (!rd) return { shown: "", cut: ["no read"] };
+  let shown = "";
+  const walk = (n) => {
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) shown += c.data;
+      else if (c.nodeType === 1 && getComputedStyle(c).display !== "none") {
+        const b = getComputedStyle(c, "::before").content;
+        if (b && b !== "none" && b !== "normal") shown += b.replace(/^["']|["']$/g, "");
+        walk(c);
+      }
+    }
+  };
+  walk(rd);
+  const row = rd.getBoundingClientRect(), cut = [];
+  if (rd.scrollHeight > rd.clientHeight + 1) cut.push("the read, a line past its clamp");
+  for (const e of [rd, ...rd.querySelectorAll("*")]) {
+    const b = e.getBoundingClientRect();
+    if (!b.width) continue;
+    const r = document.createRange(); r.selectNodeContents(e);
+    if (!r.getClientRects().length) continue;
+    const t = r.getBoundingClientRect();
+    if (t.right > b.right + 0.005 || t.left < b.left - 0.005 || b.right > row.right + 0.005) cut.push((e.className || e.tagName) + " words " + t.left.toFixed(2) + " to " + t.right.toFixed(2) + " in " + b.left.toFixed(2) + " to " + b.right.toFixed(2));
+  }
+  return { line: rd.textContent, shown: shown.replace(/\s+/g, " ").trim(), cut, step: rd.getAttribute("data-read-step") };
+});
+// Today's line as given (the rest as they are), drawn again.
+const readAs = async (page, v) => {
+  await page.evaluate((v) => {
+    if (!window.__shopLine) window.__shopLine = RIG.shop.line;
+    const L = window.__shopLine;
+    RIG.shop.line = function (k) { return k === "today" ? Object.assign({ href: "#/trips" }, v) : L.apply(this, arguments); };
+    location.hash = "#/learn"; location.hash = "#/";
+  }, v);
+  await page.waitForFunction((t) => { const e = document.querySelector('[data-shop-line="today"] [data-line-text]'); return e && e.textContent === t; }, v.line);
+  await page.waitForTimeout(150);
+};
+// A river pick with no gauge reading for its day: read.js says "No river
+// reading yet, " then its hours (read.js, a river trip with flow unknown).
+// Today's own and another day's, the hours across noon too, and a Go across
+// noon tomorrow. day: the day's words must show (null: none to show, or
+// shown whole where its short name fits).
+const NOREAD = [
+  { name: "today, no river reading", v: { head: "Steelhead, Tokul Creek", line: "No river reading yet, best 5:00 to 6:30 PM", lead: "", when: "Today", day: "2026-11-27" }, say: /^No (river )?reading/, day: null },
+  { name: "today, no river reading, across noon", v: { head: "Steelhead, Tokul Creek", line: "No river reading yet, 10:30 AM to 12:30 PM", lead: "", when: "Today", day: "2026-11-27" }, say: /^No (river )?reading/, day: null },
+  { name: "Wednesday, no river reading", v: { head: "Steelhead, Tokul Creek", line: "Wednesday evening, No river reading yet, best 5:00 to 6:30 PM", lead: "Wednesday evening, ", when: "This week", day: "2026-12-02" }, say: /No (river )?reading/, day: /^Wed/ },
+  { name: "tomorrow, Go across noon", v: { head: "Squid, Redondo", line: "Tomorrow morning, Go, best 10:30 AM to 12:30 PM", lead: "Tomorrow morning, ", when: "This week", day: "2026-11-28" }, say: /\bGo\b/, day: /^(Tomorrow|Sat)\b/ },
+  { name: "Wednesday, no river reading, across noon", v: { head: "Steelhead, Tokul Creek", line: "Wednesday afternoon, No river reading yet, best 10:30 AM to 12:30 PM", lead: "Wednesday afternoon, ", when: "This week", day: "2026-12-02" }, say: /No (river )?reading/, day: null }
+];
 // A trip in progress on this phone: two cards in it (rig.trip.v1).
 const tripGoing = (ctx) => ctx.addInitScript(() => { try { localStorage.setItem("rig.trip.v1", JSON.stringify({ cards: ["squid-gear", "squid-regs"] })); } catch (e) { /* none */ } });
 // The crew server, stubbed, behind the real crew.js: state answers with the
@@ -177,16 +273,16 @@ const signedIn = (ctx, savedTrips) => ctx.addInitScript(([ses, saved]) => {
   localStorage.setItem("rig.crew.v1", JSON.stringify(saved));
   sessionStorage.setItem("seeded", "1");
 }, [SESSION, { me: COACH, crew: CREWROW, members: [], trips: savedTrips, sms: true, at: NOW.getTime() - 6e5 }]);
-const pinOf = (page) => page.evaluate(() => { const c = document.querySelector('[data-view="shop"] [data-pin-card]'); return c ? { id: c.getAttribute("data-pin-card"), text: [...c.querySelectorAll("text")].map((x) => x.textContent.trim()).join(" ") } : null; });
-// A point a thumb can press on a spot's painted thing itself (not its tap
-// ground, not under a label), from a grid over what is drawn.
+// A point a thumb can press on a thing itself: inside its own rect in the
+// picture, where nothing lies on top of its tap (not a plate, not the chip).
 const onThing = (page, id) => page.evaluate((id) => {
-  const g = document.querySelector('[data-view="shop"] svg g[data-spot="' + id + '"]'), a = g && g.closest("a");
-  let u = null;
-  g.querySelectorAll(":scope > *:not(.sh-hit)").forEach((e) => { const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : { x: b.left, y: b.top, r: b.right, b: b.bottom }; });
+  const e = document.querySelector('[data-view="shop"] svg.shop-art rect[data-spot="' + id + '"]'), room = window.RIG && RIG.shop && RIG.shop.room;
+  if (!e || !room) return null;
+  const M = e.ownerSVGElement.getScreenCTM(), q = room.things[id].rect;
+  const u = { x: Math.max(0, M.a * q[0] + M.e), y: Math.max(0, M.d * q[1] + M.f), r: Math.min(innerWidth, M.a * q[2] + M.e), b: Math.min(innerHeight, M.d * q[3] + M.f) };
   for (const fy of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) for (const fx of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
-    const x = u.x + (u.r - u.x) * fx, y = Math.max(0, u.y) + (Math.min(innerHeight, u.b) - Math.max(0, u.y)) * fy, h = document.elementFromPoint(x, y);
-    if (h && h !== g && g.contains(h) && !h.closest(".sh-hit") && h.closest("a") === a) return { x, y, el: (h.className && h.className.baseVal) || h.tagName };
+    const x = u.x + (u.r - u.x) * fx, y = u.y + (u.b - u.y) * fy;
+    if (document.elementFromPoint(x, y) === e) return { x, y, el: "its picture" };
   }
   return null;
 }, id);
@@ -200,19 +296,19 @@ try {
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"]', { timeout: 8000 }).catch(() => {});
     const s = await page.evaluate(() => {
-      const v = document.querySelector('[data-view="shop"]'), svgs = v ? v.querySelectorAll("[data-shop] svg") : [];
-      const groups = v ? [...v.querySelectorAll("svg g[data-spot]")].map((g) => {
+      const v = document.querySelector('[data-view="shop"]'), pics = v ? v.querySelectorAll("[data-shop] svg.shop-art") : [];
+      const groups = v ? [...v.querySelectorAll("svg.shop-art a rect[data-spot]")].map((g) => {
         const a = g.closest("a");
-        return { id: g.getAttribute("data-spot"), href: a && (a.getAttribute("href") || a.getAttribute("xlink:href")), kids: g.querySelectorAll("*").length };
+        return { id: g.getAttribute("data-spot"), href: a && (a.getAttribute("href") || a.getAttribute("xlink:href")), w: g.getBoundingClientRect().width };
       }) : [];
       const labels = v ? [...v.querySelectorAll("[data-spot-label]")].map((l) => ({ id: l.getAttribute("data-spot-label"), text: l.textContent.trim(), href: l.getAttribute("href"), tag: l.tagName,
         vis: !!(l.offsetWidth && l.offsetHeight) && getComputedStyle(l).visibility !== "hidden" })) : [];
-      return { view: !!v, svgs: svgs.length, groups, labels, spots: RIG.shop && RIG.shop.spots };
+      return { view: !!v, pics: pics.length, groups, labels, spots: RIG.shop && RIG.shop.spots };
     });
     ok(s.view, "the bare address opens the shop ([data-view=shop])", s);
-    ok(s.svgs === 1, "the shop is one SVG", s.svgs);
-    ok(s.groups.length === 6 && SPOTS.every((id) => s.groups.some((g) => g.id === id && g.href === WANT[id][1] && g.kids > 3)),
-      "six painted groups, each in a link to its place: kayaks Trips, rods Learn, board Crew, pegboard Gear, chest Catches, calendar Seasons", s.groups);
+    ok(s.pics === 1, "the shop is one picture", s.pics);
+    ok(s.groups.length === 6 && SPOTS.every((id) => s.groups.some((g) => g.id === id && g.href === WANT[id][1] && g.w > 20)),
+      "six tap areas on the picture, each a link to its place: kayaks Trips, rods Learn, board Crew, pegboard Gear, chest Catches, calendar Seasons", s.groups);
     ok(s.labels.length === 6 && SPOTS.every((id) => s.labels.some((l) => l.id === id && l.text === WANT[id][0] && l.href === WANT[id][1] && l.tag === "A" && l.vis)),
       "each spot has its visible label, a link with the same place", s.labels);
     ok(Array.isArray(s.spots) && s.spots.length === 6 && SPOTS.every((id) => s.spots.some((x) => x.id === id && x.label === WANT[id][0] && x.href === WANT[id][1])),
@@ -223,6 +319,70 @@ try {
     await page.waitForSelector('[data-view="trips"] [data-call]', { timeout: 8000 }).catch(() => {});
     ok(await page.locator('[data-view="trips"] [data-call]').count() === 1 && await page.locator('[data-view="shop"]').count() === 0, "Hot Trips stays at #/trips");
     ok(!errors.length, "no page errors opening the shop", errors);
+    await ctx.close();
+  }
+
+  // ---- the shop is a picture: Coach's garage, painted, for the sky ---------
+  // Noon on 11/27 under a grey forecast: one sky from first paint to the
+  // forecast landing, so one picture. Only that one is asked for; it is
+  // really painted; none of the old drawn room is left.
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await picReady(page);
+    const p = await picNow(page);
+    ok(!!p.sky && !!p.want && p.file === p.want, "the shop is a picture: under the " + p.sky + " sky it shows " + p.want + " (" + p.file + ")", p);
+    ok(p.asked.length === 1 && p.asked[0] === p.want, "on the first open only that sky's picture is asked for (" + p.asked.join(", ") + ")", p.asked);
+    const lift = await picLift(page);
+    ok(lift >= 20, "and it is painted: the white kayak stands " + lift.toFixed(1) + " off the plain wall it sits on without the picture", lift);
+    const old = await page.evaluate(() => {
+      const v = document.querySelector('[data-view="shop"]');
+      return [...v.querySelectorAll(".sh-wall,.sh-door,.sh-k1,.sh-k2,.sh-deck,.sh-chest,.sh-chlid,.sh-peg,.sh-pegf,.sh-rack,.sh-blank,.sh-reel,.sh-cork,.sh-mat,.sh-bulb,.sh-strip,.sh-cone,.sh-wet,.sh-header,.sh-floor,.sh-paper,.sh-caltext," +
+        "[data-kayak],[data-rod],[data-prop],[data-pin],[data-pin-card],[data-month],[data-lamp],[data-shop-light],svg text,svg image")].map((e) => (e.getAttribute("class") || "") + " " + e.tagName);
+    });
+    ok(!old.length, "none of the old drawn room is there: no walls, door, kayaks, rack, rods, chest, pegboard, mat, lamps, strips, rain, calendar words or pin", old.slice(0, 8));
+    const words = await page.evaluate(() => document.querySelector('[data-view="shop"] [data-shop]').textContent);
+    ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|YETI|GRANDE|TORTILLA|jersey/i.test(words), "no brand, model or jersey words on the shop", words);
+    ok(!errors.length, "no page errors showing the picture", errors);
+    await ctx.close();
+  }
+
+  // ---- sky swap without repaint: night to golden and back -----------------
+  // The sky engine's flag changes the picture (CSS): the same svg and the
+  // same plates stay, nothing is painted again, and the golden picture is
+  // asked for only when its sky comes.
+  {
+    const { ctx, page, errors } = await open({ now: NIGHT_AT });
+    await ctx.addInitScript(() => {
+      window.__paints = 0;
+      const R = (window.RIG = window.RIG || {}); let s;
+      Object.defineProperty(R, "shop", { configurable: true, get() { return s; }, set(v) { if (v && v.paint) { const p = v.paint; v.paint = function () { window.__paints++; return p.apply(this, arguments); }; } s = v; } });
+    });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-sky") === "night", null, { timeout: 8000 }).catch(() => {});
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await picReady(page);
+    await page.evaluate(() => { window.__pic = document.querySelector('[data-view="shop"] svg.shop-art'); window.__plate = document.querySelector('[data-view="shop"] [data-spot-label="kayaks"]'); window.__p0 = window.__paints; });
+    const n0 = await picNow(page), l0 = await picLift(page);
+    ok(n0.sky === "night" && n0.file === "img/shop-night.webp" && n0.asked.join() === "img/shop-night.webp", "10 PM: the night picture, and only it asked for", n0);
+    const turn = async (id) => {
+      await page.evaluate((i) => { const p = RIG.sky.palettes[i]; RIG.sky.resolve = () => ({ id: i, forced: false, p, skyName: p.name }); }, id);
+      await page.click(".dock [data-skymode]");
+      await page.waitForFunction((i) => document.documentElement.getAttribute("data-sky") === i, id, { timeout: 5000 }).catch(() => {});
+      await picReady(page);
+      return page.evaluate(() => ({ same: document.querySelector('[data-view="shop"] svg.shop-art') === window.__pic, plate: document.querySelector('[data-view="shop"] [data-spot-label="kayaks"]') === window.__plate,
+        paints: window.__paints - window.__p0, hash: location.hash }));
+    };
+    const g = await turn("golden"), n1 = await picNow(page), l1 = await picLift(page);
+    ok(n1.sky === "golden" && n1.file === "img/shop-golden.webp" && n1.asked.indexOf("img/shop-golden.webp") !== -1, "the sky turns golden: the golden picture shows, asked for only now (" + n1.asked.join(", ") + ")", n1);
+    ok(g.same && g.plate && g.paints === 0 && (g.hash === "" || g.hash === "#/"), "and nothing is painted again: the same svg, the same plates, no paint (" + g.paints + ")", g);
+    const b = await turn("night"), n2 = await picNow(page), l2 = await picLift(page);
+    ok(n2.sky === "night" && n2.file === "img/shop-night.webp" && b.same && b.plate && b.paints === 0, "and back to night: the night picture again on the same svg, no paint", [n2, b]);
+    ok(Math.abs(l1 - l0) >= 8 && Math.abs(l2 - l0) <= 4, "the painted pixels follow (white kayak off the wall: night " + l0.toFixed(1) + ", golden " + l1.toFixed(1) + ", night again " + l2.toFixed(1) + ")", [l0, l1, l2]);
+    ok(!errors.length, "no page errors swapping the sky", errors);
     await ctx.close();
   }
 
@@ -262,9 +422,7 @@ try {
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-shop-lines] [data-shop-line="learn"]');
     const r = await rows(page);
-    ok(r.length === 2 && !r.some((x) => x.k === "ready") && r[0].k === "today" && r[1].k === "learn", "no season within 30 days (Jan 15): no Get ready row, nothing drawn for it", r);
-    const cal = await page.evaluate(() => { const g = document.querySelector('[data-spot="calendar"]'); return { month: g && g.getAttribute("data-month"), text: g ? g.textContent.replace(/\s+/g, " ").trim() : "" }; });
-    ok(cal.month === "2027-01" && /\bJAN\b/.test(cal.text), "the calendar shows this month (Jan 2027)", cal);
+    ok(r.length === 2 && !r.some((x) => x.k === "ready") && r[0].k === "today" && r[1].k === "learn", "no season within 30 days (Jan 15): no Get ready row", r);
     await ctx.close();
   }
 
@@ -385,31 +543,37 @@ try {
     await ctx.close();
   }
 
-  // ---- tap spots and labels at 320x568, 360, 390x664, 390x844 and 1280 ------
-  for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+  // ---- tap areas and labels at 320x568, 360, 390x664, 390x844, 768 and 1280 ----
+  for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(150);
     const b = await boxes(page), tag = vp.width + "x" + vp.height;
-    ok(b.spots.length === 6 && b.spots.every((s) => s.box.w >= 44 && s.box.h >= 44), tag + ": every tap spot is at least 44 by 44", b.spots.map((s) => s.id + " " + Math.round(s.box.w) + "x" + Math.round(s.box.h)));
+    ok(b.spots.length === 6 && b.spots.every((s) => s.box.w >= 44 - 0.01 && s.box.h >= 44 - 0.01), tag + ": every tap area is at least 44 by 44", b.spots.map((s) => s.id + " " + s.box.w.toFixed(1) + "x" + s.box.h.toFixed(1)));
+    const share = [];
+    for (let i = 0; i < b.spots.length; i++) for (let j = i + 1; j < b.spots.length; j++) if (over(b.spots[i].box, b.spots[j].box)) share.push(b.spots[i].id + "/" + b.spots[j].id);
+    ok(!share.length, tag + ": no two tap areas share ground", share);
+    // (at most 2 px of a thing's edge may go to a neighbour's thumb square: at 320 wide the corkboard and the calendar have 43 px between the bows and the pegboard)
+    const hold = b.things.filter((t) => { const s = b.spots.find((x) => x.id === t.id); return !s || s.box.x > t.box.x + 2.5 || s.box.y > t.box.y + 2.5 || s.box.r < t.box.r - 2.5 || s.box.b < t.box.b - 2.5; }).map((t) => t.id);
+    ok(b.things.length === 6 && !hold.length, tag + ": each tap area holds its thing in the picture (all but 2 px of an edge at most)", hold);
+    // the six things in full view: under the dock, over the card, inside the screen
+    const hid = b.things.filter((t) => t.box.y < b.dock.b - 0.5 || t.box.b > b.lines.y + 0.5 || t.box.x < -0.5 || t.box.r > b.vw + 0.5).map((t) => t.id + " " + [t.box.x, t.box.y, t.box.r, t.box.b].map(Math.round).join(","));
+    ok(!hid.length, tag + ": the six things are in full view, between the dock and the card", hid);
     const clash = [];
     for (let i = 0; i < b.labels.length; i++) for (let j = i + 1; j < b.labels.length; j++) if (over(b.labels[i].box, b.labels[j].box)) clash.push(b.labels[i].id + "/" + b.labels[j].id);
     ok(b.labels.length === 6 && !clash.length, tag + ": no label covers another", clash);
-    ok(b.labels.every((l) => l.box.y >= b.dock.b && l.box.b <= b.lines.y && l.box.x >= 0 && l.box.r <= b.vw), tag + ": every label is in plain view, under the dock and over the lines", b.labels.map((l) => l.id + " " + Math.round(l.box.y) + "-" + Math.round(l.box.b)).concat(["dock " + Math.round(b.dock.b), "lines " + Math.round(b.lines.y)]));
-    // each label sits on its own thing
-    const offThing = b.labels.filter((l) => { const s = b.spots.find((x) => x.id === l.id); const cx = l.box.x + l.box.w / 2, cy = l.box.y + l.box.h / 2; return !(s && cx >= s.box.x - 12 && cx <= s.box.r + 12 && cy >= s.box.y - 12 && cy <= s.box.b + 12); }).map((l) => [l.id, l.box, (b.spots.find((x) => x.id === l.id) || {}).box]);
-    ok(!offThing.length, tag + ": each label sits on its own thing", offThing);
-    ok(b.lines.b <= b.vh, tag + ": the three lines are inside the first screen", [b.lines, b.vh]);
-    // the open door shows the real sky: a band of it under the dock, whatever the height
-    const skyV = await page.evaluate(() => { const e = document.querySelector('[data-view="shop"] .sh-header'), d = document.querySelector(".dock").getBoundingClientRect(); if (!e) return { under: -1, header: null }; const g = e.getBoundingClientRect(); return { dock: Math.round(d.bottom), roof: Math.round(g.top), under: Math.round(g.top - d.bottom) }; });
-    ok(skyV.under >= 48, tag + ": the sky shows under the dock, over the roof (" + skyV.under + " px)", skyV);
-    // the warm strips under the kayaks are part of the kayaks' tap: no dead line
-    const strips = await page.evaluate(() => [...document.querySelectorAll('[data-view="shop"] .sh-strip')].map((e) => {
-      const b = e.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), a = h && h.closest("a");
-      return a ? a.getAttribute("href") : (h ? h.className && h.className.baseVal || h.tagName : null);
-    }));
-    ok(strips.length === 2 && strips.every((x) => x === "#/trips"), tag + ": a tap on a kayak's light strip opens Trips", strips);
+    ok(b.labels.every((l) => l.box.y >= b.dock.b && l.box.b <= b.lines.y && l.box.x >= 0 && l.box.r <= b.vw), tag + ": every label is in plain view, under the dock and over the lines", b.labels.map((l) => l.id + " " + Math.round(l.box.y) + "-" + Math.round(l.box.b)));
+    // each label by its own thing: within 16 px of it and nearer it than any other thing
+    const far = b.labels.filter((l) => { const own = b.things.find((t) => t.id === l.id); if (!own) return true; const d = gap(l.box, own.box); return d > 16 || b.things.some((t) => t.id !== l.id && gap(l.box, t.box) < d); })
+      .map((l) => l.id + " " + b.things.map((t) => t.id + ":" + Math.round(gap(l.box, t.box))).join(" "));
+    ok(!far.length, tag + ": each label sits by its own thing, nearer it than any other", far);
+    // and never on a key shape: the hulls, the chest's face, the calendar sheet, the corkboard face, the pegboard face, the reels
+    const onKey = [];
+    b.labels.forEach((l) => b.things.forEach((t) => t.keys.forEach((k) => { if (over(l.box, k)) onKey.push(l.id + " on the " + t.id); })));
+    ok(!onKey.length, tag + ": no label lies on a thing's key shape", onKey);
+    ok(b.labels.every((l) => l.fs >= 10 && l.fs <= 12 && l.box.h <= 22), tag + ": the plates are small: 10 to 12 px type, no taller than 22", b.labels.map((l) => l.id + " " + l.fs + "px " + Math.round(l.box.h)));
     // the keyboard walks the labels the way the eye reads the picture: top to bottom, left to right
     const order = await page.evaluate(() => {
       const ls = [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((l) => { const b = l.getBoundingClientRect(); return { id: l.getAttribute("data-spot-label"), x: b.left + b.width / 2, y: b.top + b.height / 2, h: b.height }; });
@@ -417,116 +581,43 @@ try {
       return { dom: ls.map((l) => l.id), read: read.map((l) => l.id) };
     });
     ok(order.dom.join() === order.read.join(), tag + ": the keyboard order follows the picture (" + order.dom.join(", ") + ")", order);
-    // labels sit by their things and never cover them: not the hooks Task 5
-    // hangs the lures from, not the pinned trip, not the kayaks or the rods
-    await pinTrip(page);
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-    await page.waitForTimeout(80);
-    const c = await clearOf(page), shrink = (x) => ({ x: x.x + 1, y: x.y + 1, r: x.r - 1, b: x.b - 1 });
-    const covered = [];
-    // (round 4: the floor tags are tied on to their own things and Gear hangs under its board, so a plate may lie on its own thing, never on a key shape of it)
-    c.labels.forEach((l) => c.things.forEach((t) => { if (t.spot !== l.id && over(l.box, shrink(t.box))) covered.push(l.id + " on " + t.k); }));
-    c.labels.forEach((l) => c.keys.forEach((t) => { if (over(l.box, shrink(t.box))) covered.push(l.id + " on " + t.k + (t.spot === l.id ? " (its own)" : "")); }));
-    const kinds = c.things.map((t) => t.k.split("=")[0]);
-    ok(kinds.includes("pin-card") && kinds.filter((k) => k === "hook").length === 12 && !covered.length, tag + ": no label covers a hook, the pinned trip, a kayak, a rod or a prop", covered.length ? covered : kinds.join(","));
-    const far = c.labels.filter((l) => { const own = gap(l.box, c.art[l.id]); return own > 30 || SPOTS.some((id) => id !== l.id && gap(l.box, c.art[id]) < own); });
-    ok(!far.length, tag + ": each label sits by its own thing, nearer it than any other", far.map((l) => l.id + " " + SPOTS.map((id) => id + ":" + Math.round(gap(l.box, c.art[id]))).join(" ")));
-    ok(c.labels.every((l) => l.fs <= 12 && l.fs >= 10 && l.h <= 22), tag + ": the plates are small: 10 to 12 px type (scaled with the room), no taller than 22", c.labels.map((l) => l.id + " " + l.fs + "px " + Math.round(l.h)));
-    // the month on the calendar and the day on the pinned card can be read
-    if (vp.width === 390) {
-      const tx = await page.evaluate(() => { const h = (sel) => { const e = document.querySelector('[data-view="shop"] ' + sel); return e ? +e.getBoundingClientRect().height.toFixed(1) : 0; }; return { month: h(".sh-caltext"), dow: h(".sh-pindow"), day: h(".sh-pinday") }; });
-      ok(tx.month >= 10 && tx.dow >= 9 && tx.day >= 16, tag + ": the calendar's month and the pinned card's day are big enough to read (" + [tx.month, tx.dow, tx.day].join(", ") + " px)", tx);
-    }
+    ok(b.lines.b <= b.vh, tag + ": the three lines are inside the first screen", [b.lines, b.vh]);
     ok(b.sw <= b.vw, tag + ": nothing runs off the side", b.sw);
     // the dock still holds the four tabs and the sky button, none cut
     const dock = await page.evaluate(() => [...document.querySelectorAll(".dock [data-tab], .dock [data-skymode], .dock [data-home]")].map((e) => ({ t: e.textContent.trim(), cut: e.scrollWidth > e.clientWidth + 1, w: e.getBoundingClientRect().width })));
-    // the home button is the shop's: at every width, 320 too, each of the
-    // six keeps a thumb's 44 px and no word runs out of its tab
     ok(dock.length === 6 && dock.every((d) => !d.cut && d.w >= 44), tag + ": the dock fits: home, four tabs, the sky, none cut, each at least 44 wide (" + dock.map((d) => (d.t || "home") + " " + d.w.toFixed(1)).join(", ") + ")", dock);
     ok(!errors.length, tag + ": no page errors", errors);
     await ctx.close();
   }
 
-  // ---- round 2: each thing's own paint opens its own place, at every size ----
-  // Sampled every 2 px over what is painted of each thing (its tap ground and
-  // its shadows left out): what takes a tap there must be its own link or its
-  // own plate, never a neighbour's tap ground or a neighbour's plate. Then
-  // real clicks on the small parts a thumb aims at: the calendar's month and
-  // its left edge, the corkboard's pin, the pinned card's day and date, the
-  // chest's lid, each kayak's hull.
-  const paintOwners = (page) => page.evaluate(() => {
-    const v = document.querySelector('[data-view="shop"]');
-    const ghost = (e) => /\bsh-(hit|cast|touch)\b/.test((e.className && e.className.baseVal) || "");
-    const owner = (e) => {
-      if (!e) return "none";
-      const l = e.closest("[data-spot-label]"); if (l) return "label:" + l.getAttribute("data-spot-label");
-      const g = e.closest("svg a") && e.closest("svg a").querySelector("[data-spot]"); if (g) return g.getAttribute("data-spot");
-      if (e.closest("[data-shop-going]")) return "trip chip";
-      if (e.closest(".dock")) return "dock";
-      if (e.closest("[data-shop-lines]")) return "lines";
-      return "nothing";
-    };
-    // what is painted at a point: the first thing in the stack that is not a
-    // tap ground or a shadow (a plate counts only inside its own box)
-    const seen = (x, y, stack) => {
-      for (const e of stack) {
-        if (e.matches("[data-spot-label]")) { const b = e.getBoundingClientRect(); if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return "label"; continue; }
-        if (e.tagName === "svg" || e.matches("html,body,div,main,header,nav")) return "ground";
-        if (ghost(e)) continue;
-        const g = e.closest && e.closest("g[data-spot]");
-        return g ? g.getAttribute("data-spot") : "ground";
-      }
-      return "ground";
-    };
-    const out = {};
-    v.querySelectorAll("svg g[data-spot]").forEach((g) => {
-      const id = g.getAttribute("data-spot");
-      let u = null;
-      g.querySelectorAll("*:not(.sh-hit)").forEach((e) => { if (e.tagName === "g" || ghost(e)) return; const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : { x: b.left, y: b.top, r: b.right, b: b.bottom }; });
-      const r = { n: 0, lost: {} };
-      if (u) for (let y = Math.max(0, Math.ceil(u.y)); y < Math.min(innerHeight, u.b); y += 2) for (let x = Math.max(0, Math.ceil(u.x)); x < Math.min(innerWidth, u.r); x += 2) {
-        const stack = document.elementsFromPoint(x, y);
-        if (seen(x, y, stack) !== id) continue;
-        r.n++;
-        const t = owner(stack[0]);
-        if (t !== id && t !== "label:" + id) r.lost[t] = (r.lost[t] || 0) + 1;
-      }
-      out[id] = r;
-    });
-    return out;
-  });
-  const AIMS = [["the calendar's month", "calendar", '[data-spot="calendar"] .sh-caltext', 0.5, 0.5], ["the calendar's left edge", "calendar", '[data-spot="calendar"] .sh-paper', 0.08, 0.5],
-    ["the calendar's top", "calendar", '[data-spot="calendar"] .sh-paper', 0.5, 0.06], ["the corkboard's pin", "board", '[data-spot="board"] [data-pin]', 0.5, 0.5],
-    ["the pinned card's day", "board", '[data-spot="board"] .sh-pindow', 0.5, 0.5], ["the pinned card's date", "board", '[data-spot="board"] .sh-pinday', 0.5, 0.5],
-    ["the chest's lid", "chest", '[data-spot="chest"] .sh-chlid', 0.5, 0.15], ["the grey kayak", "kayaks", '[data-kayak="grey"] .sh-k1', 0.5, 0.35], ["the white kayak", "kayaks", '[data-kayak="white"] .sh-k2', 0.5, 0.35]];
+  // ---- each thing opens its own place wherever it shows, at every size ------
+  // Sampled every 3 px over each thing's own rect in the picture: what takes
+  // a tap there must be its own tap area or its own plate, never a
+  // neighbour's. Then a thumb's square for each way in: every 2 px of the
+  // screen is asked what a tap there opens; for each, the largest square
+  // whose every point opens its place (the thing or its plate) is at least 44.
   for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await pinTrip(page);
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(150);
-    const tag = vp.width + "x" + vp.height, o = await paintOwners(page);
-    const bad = SPOTS.filter((id) => { const r = o[id], lost = r ? Object.values(r.lost).reduce((a, b) => a + b, 0) : 0; return !r || r.n < 40 || lost / r.n > 0.02; });
-    ok(!bad.length, tag + ": every painted thing opens its own place wherever it shows (" + SPOTS.map((id) => { const r = o[id] || { n: 0, lost: {} }, lost = Object.values(r.lost).reduce((a, b) => a + b, 0); return id + " " + (r.n ? (100 * lost / r.n).toFixed(1) : "-") + "% lost" + (lost ? " to " + Object.keys(r.lost).join("/") : ""); }).join(", ") + ")", bad.map((id) => [id, o[id]]));
-    const wrong = [];
-    for (const [what, id, sel, fx, fy] of AIMS) {
-      const at = await page.evaluate(([sel, fx, fy]) => { const e = document.querySelector('[data-view="shop"] ' + sel); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width * fx, y: b.top + b.height * fy }; }, [sel, fx, fy]);
-      if (!at) { wrong.push(what + ": not drawn"); continue; }
-      await page.mouse.click(at.x, at.y);
-      await page.waitForFunction((h) => location.hash === h, WANT[id][1], { timeout: 1500 }).catch(() => {});
-      const h = await page.evaluate(() => location.hash);
-      if (h !== WANT[id][1]) wrong.push(what + " at " + Math.round(at.x) + "," + Math.round(at.y) + " opened " + (h || "nothing"));
-      await page.evaluate(() => { location.hash = "#/"; });
-      await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-      await page.waitForTimeout(40);
-    }
-    ok(!wrong.length, tag + ": a real tap on the calendar's month, its edges, the corkboard's pin, the pinned day and date, the chest's lid and each kayak opens that thing's own place", wrong);
-    // round 3: a thumb's square for each way in. Every 2 px of the screen is
-    // asked what a tap there opens; for each spot, the largest square whose
-    // every point opens its place (the thing or its plate) is at least 44 px.
-    // (A link's bounding box can join a small thing and its plate across a
-    // gap a thumb would miss: this measures where a tap really lands.)
+    const tag = vp.width + "x" + vp.height;
+    const o = await page.evaluate(() => {
+      const art = document.querySelector('[data-view="shop"] svg.shop-art'), M = art.getScreenCTM(), room = RIG.shop.room, out = {};
+      const owner = (e) => { if (!e) return "none"; const l = e.closest("[data-spot-label]"); if (l) return "label:" + l.getAttribute("data-spot-label"); const r = e.closest("svg.shop-art a") && e.closest("svg.shop-art a").querySelector("[data-spot]"); if (r) return r.getAttribute("data-spot"); if (e.closest("[data-shop-going]")) return "trip chip"; if (e.closest(".dock")) return "dock"; if (e.closest("[data-shop-lines]")) return "lines"; return "nothing"; };
+      Object.keys(room.things).forEach((id) => {
+        const q = room.things[id].rect, u = { x: M.a * q[0] + M.e, y: M.d * q[1] + M.f, r: M.a * q[2] + M.e, b: M.d * q[3] + M.f }, r = { n: 0, lost: {} };
+        // (its outermost 2.5 px left out: a thumb square next door may take up to 2 px of an edge)
+        for (let y = Math.max(0, Math.ceil(u.y) + 2.5); y < Math.min(innerHeight, u.b - 2.5); y += 3) for (let x = Math.max(0, Math.ceil(u.x) + 2.5); x < Math.min(innerWidth, u.r - 2.5); x += 3) {
+          r.n++; const t = owner(document.elementFromPoint(x, y)); if (t !== id && t !== "label:" + id) r.lost[t] = (r.lost[t] || 0) + 1;
+        }
+        out[id] = r;
+      });
+      return out;
+    });
+    const bad = SPOTS.filter((id) => { const r = o[id]; return !r || r.n < 20 || Object.keys(r.lost).length; });
+    ok(!bad.length, tag + ": every thing opens its own place wherever it shows (" + SPOTS.map((id) => id + " " + (o[id] ? o[id].n : 0) + " points" + (o[id] && Object.keys(o[id].lost).length ? " lost to " + JSON.stringify(o[id].lost) : "")).join(", ") + ")", o);
     const sq = await page.evaluate((HREF) => {
       const step = 2, W = Math.ceil(innerWidth / step), H = Math.ceil(innerHeight / step), out = {};
       const key = (e) => { const a = e && e.closest("a"); return a ? (a.getAttribute("href") || a.getAttribute("xlink:href")) + (a.closest("svg") || a.matches("[data-spot-label]") ? "@shop" : "") : ""; };
@@ -540,10 +631,11 @@ try {
       return out;
     }, Object.fromEntries(SPOTS.map((id) => [id, WANT[id][1]])));
     ok(SPOTS.every((id) => sq[id] >= 44), tag + ": each way in has a thumb's square: the largest square that opens it, thing or plate, is at least 44 px (" + SPOTS.map((id) => id + " " + sq[id]).join(", ") + ")", sq);
-    // the Seasons plate hangs under the calendar, never off toward Trips
-    const cal = await page.evaluate(() => { const B = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, r: b.right, y: b.top, b: b.bottom }; }; return { paper: B(document.querySelector('[data-view="shop"] [data-spot="calendar"] .sh-paper')), plate: B(document.querySelector('[data-view="shop"] [data-spot-label="calendar"]')) }; });
+    // the Seasons plate sits under the calendar, never off toward Trips
+    const cal = await page.evaluate(() => { const M = document.querySelector('[data-view="shop"] svg.shop-art').getScreenCTM(), q = RIG.shop.room.things.calendar.rect, p = document.querySelector('[data-view="shop"] [data-spot-label="calendar"]').getBoundingClientRect();
+      return { sheet: { x: M.a * q[0] + M.e, r: M.a * q[2] + M.e, b: M.d * q[3] + M.f }, plate: { x: p.left, r: p.right, y: p.top } }; });
     const pcx = (cal.plate.x + cal.plate.r) / 2;
-    ok(pcx >= cal.paper.x && pcx <= cal.paper.r && cal.plate.y >= cal.paper.b - 1, tag + ": the Seasons plate sits under the calendar (plate centre " + Math.round(pcx) + ", calendar " + Math.round(cal.paper.x) + " to " + Math.round(cal.paper.r) + ")", cal);
+    ok(pcx >= cal.sheet.x && pcx <= cal.sheet.r && cal.plate.y >= cal.sheet.b - 1, tag + ": the Seasons plate sits under the calendar (plate centre " + Math.round(pcx) + ", calendar " + Math.round(cal.sheet.x) + " to " + Math.round(cal.sheet.r) + ")", cal);
     ok(!errors.length, tag + ": no page errors tapping the things", errors);
     await ctx.close();
   }
@@ -590,126 +682,22 @@ try {
     await ctx.close();
   }
 
-  // ---- round 2: the room has value, depth and a light by day ----------------
-  // At 390 by 844, measured off the screen with the plates hidden: a dark
-  // anchor near you (the header over the door and the left jamb) against a
-  // paler back wall, the near floor brightest, the room inside the door (its
-  // frame left out) with values as wide as the reference pictures'; the
-  // header the near dark band; the door's panels overhead narrowing
-  // toward the back and both its tracks running back on the diagonal; a room
-  // deep enough that the back wall is under half the opening; and the warm
-  // strips under the kayaks throwing a wash on the wall a person can see by
-  // day. After dark the door side is the dark one.
-  {
-    const { ctx, page, errors } = await open();
-    await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    const Y = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    const room = async (id) => {
-      await sky(page, id);
-      const geo = await page.evaluate(() => {
-        const v = document.querySelector('[data-view="shop"]'), B = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-        const q = (s) => [...v.querySelectorAll(s)].map(B);
-        return { dock: B(document.querySelector(".dock")), lines: B(v.querySelector("[data-shop-lines]")), wall: B(v.querySelector("[data-shop-wall]")), firs: B(v.querySelector(".w-l2")),
-          apron: B(v.querySelector(".sh-apron")), doors: q(".sh-door").sort((a, b) => a.y - b.y), tracks: q(".sh-track"), strips: q(".sh-strip"),
-          header: B(v.querySelector(".sh-header")), near: q(".sh-near > *"), jambs: q(".sh-near .sh-frame2") };
-      });
-      const hide = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-going]{visibility:hidden!important}' });
-      const on = decodePng(await page.screenshot());
-      const sg = await page.addStyleTag({ content: '[data-view="shop"] .sh-stripglow{display:none!important}' });
-      const off = decodePng(await page.screenshot());
-      await sg.evaluate((n) => n.remove());
-      await hide.evaluate((n) => n.remove());
-      const area = (img, x0, y0, x1, y1) => { const o = []; for (let y = Math.max(0, Math.round(y0)); y < Math.min(img.h, Math.round(y1)); y++) for (let x = Math.max(0, Math.round(x0)); x < Math.min(img.w, Math.round(x1)); x++) { const i = (y * img.w + x) * img.bpp; o.push([img.px[i], img.px[i + 1], img.px[i + 2]]); } return o; };
-      const st = (a) => { const l = a.map((c) => Y(...c)).sort((p, q) => p - q), n = l.length || 1, m = l.reduce((p, q) => p + q, 0) / n; return { mean: Math.round(m), p5: Math.round(l[Math.floor(n * 0.05)] || 0), std: Math.round(Math.sqrt(l.reduce((p, q) => p + (q - m) ** 2, 0) / n)), warm: a.reduce((p, c) => p + c[0] - c[2], 0) / n }; };
-      const d0 = geo.doors[0] || { y: geo.wall.y, h: 0 };
-      // (round 5: the floor runs on under the card; the room a person sees ends at the card's top)
-      const foot = Math.min(geo.apron.y, geo.lines.y);
-      const hs = geo.doors.map((d) => d.h);
-      // round 3: the painting inside the door alone: between the jambs, from
-      // the door's leading edge to the driveway, the near frame left out (its
-      // flat dark must not stand in for the room's own values)
-      const jl = geo.jambs.filter((b) => b.x < 195).reduce((m, b) => Math.max(m, b.r), 0), jr = geo.jambs.filter((b) => b.x >= 195).reduce((m, b) => Math.min(m, b.x), 390);
-      const inNear = (x, y) => geo.near.some((b) => x >= b.x && x < b.r && y >= b.y && y < b.b);
-      const roomPx = area(on, jl, d0.y, jr, foot).filter((c, k) => { const w = Math.round(jr) - Math.round(jl), x = Math.round(jl) + (k % w), y = Math.round(d0.y) + Math.floor(k / w); return !inNear(x + 0.5, y + 0.5); });
-      return {
-        room: st(roomPx), roomBox: [Math.round(jl), Math.round(d0.y), Math.round(jr), Math.round(foot)],
-        hdr: geo.header ? (() => { const l = area(on, 40, geo.header.y, 350, geo.header.b).map((c) => Y(...c)).sort((p, q) => p - q); return { h: Math.round(geo.header.h), range: Math.round((l[Math.floor(l.length * 0.95)] || 0) - (l[Math.floor(l.length * 0.05)] || 0)) }; })() : { h: -1, range: 0 }, jamb: st(area(on, 2, geo.wall.y, 12, geo.wall.b)).mean,
-        wall: st(area(on, geo.wall.x, geo.wall.y, geo.wall.r, geo.wall.b)).mean, near: st(area(on, 40, foot - 30, 350, foot - 8)).mean,
-        panels: hs.length >= 4 ? +(hs[0] / hs[hs.length - 1]).toFixed(2) : 0, tracks: geo.tracks.map((t) => [Math.round(t.x + t.w / 2), Math.round(t.w), Math.round(t.h)]),
-        depth: +(geo.wall.h / (foot - d0.y)).toFixed(2),
-        wash: geo.strips.map((s) => { const a = st(area(on, s.x + s.w * 0.15, s.b + 2, s.r - s.w * 0.15, s.b + 12)), b = st(area(off, s.x + s.w * 0.15, s.b + 2, s.r - s.w * 0.15, s.b + 12)); return { lift: a.mean - b.mean, warm: Math.round(a.warm - b.warm) }; })
-      };
-    };
-    const R = {};
-    for (const id of ["bright", "golden", "overcast", "rain", "night"]) R[id] = await room(id);
-    for (const id of ["bright", "golden", "overcast", "rain"]) {
-      const r = R[id];
-      // The room inside the door, its near frame left out, plates hidden:
-      // its own darks and lights as wide as the references' (their scenes
-      // spread 56 to 63 with their words on). Rain's own sky spans only
-      // #8E9BA6 to #B6C2CB, so its brightest is lower: spread 42.
-      ok(r.room.p5 <= 50 && r.room.std >= (id === "rain" ? 42 : 50), id + ": the room inside the door has real darks and a full range of values, like the references (darkest 5% at " + r.room.p5 + ", spread " + r.room.std + ", over " + r.roomBox.join(",") + ")", r.room);
-      ok(r.jamb <= 70 && r.jamb <= r.wall - 40, id + ": near is dark and far is pale: the door's frame (" + r.jamb + ") against the back wall (" + r.wall + ")", r);
-      ok(r.hdr.h > 0 && r.hdr.h <= 14 && r.hdr.range >= 30, id + ": the header over the opening is thin (" + r.hdr.h + " px) with value in it (" + r.hdr.range + " from its darks to its lights), never a flat dark band", r.hdr);
-    }
-    for (const id of ["bright", "golden", "overcast"]) ok(R[id].near >= R[id].wall + 25, id + ": the day's light comes in the door: the near floor (" + R[id].near + ") is brightest, the back wall (" + R[id].wall + ") in its shade", R[id]);
-    const o = R.overcast;
-    ok(o.panels >= 1.4, "the door's panels overhead narrow toward the back (the nearest " + o.panels + " times the deepest)", o.panels);
-    ok(o.tracks.length >= 2 && o.tracks.some((t) => t[0] < 195) && o.tracks.some((t) => t[0] > 195) && o.tracks.every((t) => t[1] >= 16 && t[2] >= 16), "both of the door's tracks run back on the diagonal, one each side (" + JSON.stringify(o.tracks) + ")", o.tracks);
-    ok(o.depth > 0 && o.depth <= 0.6, "the room has depth: the back wall is under 60% of the opening's height, the floor and ceiling running back to it (" + o.depth + ")", o.depth);
-    for (const id of ["bright", "golden", "overcast"]) ok(R[id].wash.length === 2 && R[id].wash.every((w) => w.lift >= 24 && w.warm >= 15), id + ": by day each kayak's strip throws a warm wash a person can see on the wall under it (" + R[id].wash.map((w) => "+" + w.lift + " warmer " + w.warm).join(", ") + ")", R[id].wash);
-    ok(R.night.near < R.night.wall && R.night.jamb < R.night.wall, "after dark the door side is the dark one: the near floor (" + R.night.near + ") and the frame (" + R.night.jamb + ") under the lit back wall (" + R.night.wall + ")", R.night);
-    ok(!errors.length, "no page errors measuring the room", errors);
-    await ctx.close();
-  }
-
-  // ---- the lights follow the sky, however it changes -----------------------
-  {
-    const { ctx, page, errors } = await open({ now: NIGHT_AT });
-    await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-shop-light]');
-    await page.waitForFunction(() => document.documentElement.getAttribute("data-sky") === "night", null, { timeout: 8000 }).catch(() => {});
-    const read = () => page.evaluate(() => {
-      const g = document.querySelector('[data-view="shop"] [data-shop-light]'), d = document.querySelector('[data-view="shop"] .sh-day');
-      return { sky: document.documentElement.getAttribute("data-sky"), lights: g ? +(+getComputedStyle(g).opacity).toFixed(2) : -1, day: d ? +(+getComputedStyle(d).opacity).toFixed(2) : -1 };
-    });
-    const a = await read();
-    ok(a.sky === "night" && a.lights > 0.9 && a.day < 0.1, "10 PM: night, the shop lights on, no daylight at the door", a);
-    await page.click(".dock [data-skymode]");
-    await page.waitForFunction(() => document.documentElement.getAttribute("data-sky") === "overcast", null, { timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(100);
-    const b = await read();
-    ok(b.sky === "overcast" && b.lights < 0.1 && b.day > 0.9, "one Sky tap (held light): the lamps go off and the day comes in, with no repaint", b);
-    await page.evaluate(() => { location.hash = "#/learn"; location.hash = "#/"; });
-    await page.waitForSelector('[data-view="shop"] [data-shop-light]');
-    await page.waitForTimeout(100);
-    const c = await read();
-    ok(c.lights === b.lights && c.day === b.day, "the same sky looks the same however it was reached (a tap, or a fresh paint)", [b, c]);
-    await page.click(".dock [data-skymode]");
-    await page.waitForFunction(() => document.documentElement.getAttribute("data-sky") === "night", null, { timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(100);
-    const d = await read();
-    ok(d.lights > 0.9 && d.day < 0.1, "held dark: the lamps are on again", d);
-    ok(!errors.length, "no page errors switching the sky", errors);
-    await ctx.close();
-  }
-
-  // ---- contrast under all eight skies, and night is lit --------------------
+  // ---- plates legible: every word reads under all eight skies (four pictures) ----
+  // Each label, each word of the three lines and the trip's few words on the
+  // sky band, measured at its own rendered size against what is painted
+  // behind it (tests/helpers/rigs-look-kit.mjs), once that sky's picture has
+  // come in. 4.5 to 1 for small type.
   {
     const { ctx, page, errors } = await open();
     await tripGoing(ctx); // so the trip's few words on the sky are read under every sky too
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
     await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
-    // a crew trip pinned, so the pinned card's words are on the picture too
-    await page.evaluate(() => {
-      const st = () => ({ me: { id: "u", name: "Coach" }, crew: { id: "c", name: "Crew" }, members: [], sms: true, trips: [{ id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] }] });
-      RIG.crew.session = () => ({ token: "t", userId: "u" }); RIG.crew.cached = st; RIG.crew.state = () => Promise.resolve(st());
-    });
+    const shown = {};
     for (const id of SKIES) {
       await sky(page, id);
-      // every piece of text the shop shows: each label, each line's words, and the words painted in the picture
+      await picReady(page);
+      shown[id] = (await picNow(page)).file;
       const want = await page.evaluate(() => {
         const v = document.querySelector('[data-view="shop"]'), out = [];
         const walk = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
@@ -723,328 +711,39 @@ try {
       const u = await unreadable(page, '[data-view="shop"]', { svg: true });
       const key = (x) => x.t + (x.svg ? "@svg" : "");
       const missed = want.map(key).filter((k) => !u.seen.some((x) => key(x) === k));
-      const painted = want.filter((x) => x.svg).map((x) => x.t);
-      ok(want.length >= 6 + 6 + 1 && want.some((x) => x.t === "2 cards in this trip") && painted.includes("NOV") && painted.includes("SAT") && painted.includes("28") && u.n === want.length && !missed.length,
-        id + ": every label, every word of the three lines and every word painted in the picture is measured (" + u.n + " of " + want.length + ")", { missed, painted });
-      ok(!u.bad.length, id + ": and every one can be read", u.bad);
+      ok(want.length >= 6 + 6 + 1 && want.some((x) => x.t === "2 cards in this trip") && SPOTS.every((s) => want.some((x) => x.t === WANT[s][0])) && u.n === want.length && !missed.length,
+        id + ": every label, every word of the three lines and the trip's words are measured (" + u.n + " of " + want.length + ")", { missed });
+      ok(!u.bad.length, id + " (" + shown[id] + "): and every one can be read", u.bad);
     }
-    // night: measure what the lights add, not the brightest warm pixel. The
-    // same screen with the light group shown and hidden: each lamp's cone
-    // must be clearly brighter with it, and each bulb is the hot point.
-    const lights = async (id) => {
-      await sky(page, id);
-      const m = await page.evaluate(() => {
-        const g = document.querySelector('[data-view="shop"] [data-shop-light]');
-        const B = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
-        return { light: !!g, op: g ? +getComputedStyle(g).opacity : 0, lamps: +getComputedStyle(document.documentElement).getPropertyValue("--lamps") || 0,
-          cones: [...document.querySelectorAll('[data-view="shop"] .sh-cone')].map(B), bulbs: [...document.querySelectorAll('[data-view="shop"] .sh-bulb')].map(B) };
-      });
-      const words = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label]{visibility:hidden!important}' });
-      const on = decodePng(await page.screenshot());
-      const dark = await page.addStyleTag({ content: '[data-view="shop"] [data-shop-light]{display:none!important}' });
-      const off = decodePng(await page.screenshot());
-      await dark.evaluate((n) => n.remove());
-      await words.evaluate((n) => n.remove());
-      const px = (img, x, y) => { const p = (Math.min(img.h - 1, Math.max(0, Math.round(y))) * img.w + Math.min(img.w - 1, Math.max(0, Math.round(x)))) * img.bpp; return [img.px[p], img.px[p + 1], img.px[p + 2]]; };
-      const L = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-      // the middle of each cone, on the screen
-      const mean = (img, b) => {
-        const x0 = Math.max(0, Math.round(b.x + b.w * 0.25)), x1 = Math.min(img.w, Math.round(b.x + b.w * 0.75)), y0 = Math.max(0, Math.round(b.y + b.h * 0.25)), y1 = Math.min(img.h, Math.round(b.y + b.h * 0.75));
-        let t = 0, n = 0;
-        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { t += L(px(img, x, y)); n++; }
-        return n ? t / n : 0;
-      };
-      m.cones = m.cones.map((b) => { const a = mean(on, b), z = mean(off, b); return { on: Math.round(a), off: Math.round(z), ratio: z ? +(a / z).toFixed(2) : 0 }; });
-      m.bulbs = m.bulbs.map((b) => { const c = px(on, b.x + b.w / 2, b.y + b.h / 2); return { c, lum: Math.round(L(c)), warm: c[0] - c[2] }; });
-      return m;
-    };
-    const night = await lights("night");
-    ok(night.light && night.lamps > 0.5 && night.op > 0.9, "night: the shop's light group is there and on (the pier's lit threshold, --lamps over .5)", night);
-    ok(night.cones.length >= 2 && night.cones.every((c) => c.ratio >= 1.5), "night: each lamp's light falls on the wall: its cone is at least 1.5 times brighter with the lights than without (" + night.cones.map((c) => c.off + " to " + c.on).join(", ") + ")", night.cones);
-    ok(night.bulbs.length >= 2 && night.bulbs.every((b) => b.lum >= 200 && b.warm >= 25), "night: each bulb is the hot point, warm (" + night.bulbs.map((b) => b.c.join(",")).join("; ") + ")", night.bulbs);
-    const day = await lights("overcast");
-    ok(day.light && day.op < 0.1, "overcast day: the shop lights are off, the day comes in the door", day);
-    ok(day.cones.every((c) => c.ratio < 1.1) && day.bulbs.every((b) => b.lum < 170), "overcast day: the lamps add nothing and the bulbs are dark", day);
-
-    // By day the light comes in the door: a shaft as strong as the sky's sun,
-    // and shadows that fall away from it; at night they fall from the lamps.
-    const daylight = async (id) => {
-      await sky(page, id);
-      return page.evaluate(() => {
-        const v = document.querySelector('[data-view="shop"]'), s = v.querySelector(".sh-shaft"), c = v.querySelector(".sh-cast");
-        const op = (e) => { let o = 1; for (let n = e; n && n !== v; n = n.parentNode) if (n.nodeType === 1) o *= +getComputedStyle(n).opacity; return o; };
-        const t = c ? getComputedStyle(c).transform : "none", M = t && t !== "none" ? new DOMMatrix(t) : null;
-        return { shaft: s ? +op(s).toFixed(3) : -1, dx: M ? +M.e.toFixed(2) : 0, dy: M ? +M.f.toFixed(2) : 0 };
-      });
-    };
-    const D = {};
-    for (const id of ["bright", "golden", "overcast", "rain", "night"]) D[id] = await daylight(id);
-    ok(D.bright.shaft >= 0.3 && D.golden.shaft >= 0.3 && D.overcast.shaft > 0.06 && D.overcast.shaft <= 0.2 && D.rain.shaft === 0 && D.night.shaft === 0,
-      "the daylight through the door is the sky's: strong under sun and golden hour, faint under overcast, none in rain or at night", D);
-    ok(D.bright.dy < 0 && D.bright.dx < 0 && D.night.dy > 0, "shadows obey the light: by day they fall back and up the wall, away from the sun; at night down from the lamps", D);
-    // and the room itself looks different under each sky, at a glance
-    const roomRgb = async (id) => {
-      await sky(page, id);
-      const b = await page.evaluate(() => { const w = document.querySelector('[data-view="shop"] [data-shop-wall]').getBoundingClientRect(); return { x: Math.max(0, w.left), y: w.top + w.height * 0.5, w: Math.min(innerWidth, w.right) - Math.max(0, w.left), h: w.height * 0.5 + 40 }; });
-      const words = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label]{visibility:hidden!important}' });
-      const img = decodePng(await page.screenshot({ clip: { x: b.x, y: b.y, width: b.w, height: b.h } }));
-      await words.evaluate((n) => n.remove());
-      const t = [0, 0, 0];
-      for (let i = 0; i < img.w * img.h; i++) for (let k = 0; k < 3; k++) t[k] += img.px[i * img.bpp + k];
-      return t.map((v) => v / (img.w * img.h));
-    };
-    const rgb = {};
-    for (const id of ["bright", "rain", "golden", "overcast"]) rgb[id] = await roomRgb(id);
-    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-    const Lr = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    ok(dist(rgb.rain, rgb.overcast) >= 18 && Lr(rgb.rain) <= Lr(rgb.overcast) - 8 && rgb.rain[2] - rgb.rain[0] >= rgb.overcast[2] - rgb.overcast[0] + 3,
-      "rain is painted, not overcast a shade dimmer: the room is cooler and darker (rain " + rgb.rain.map(Math.round).join(",") + " against overcast " + rgb.overcast.map(Math.round).join(",") + ", apart " + dist(rgb.rain, rgb.overcast).toFixed(1) + ")", { rain: rgb.rain, overcast: rgb.overcast });
-    const wet = {};
-    // (round 5: the rain is the scenes' grain over the sky and the driveway, not streaks to count; see "rain falls past the door")
-    for (const id of ["rain", "overcast"]) { await sky(page, id); wet[id] = await page.evaluate(() => { const v = document.querySelector('[data-view="shop"]'), op = (e) => { let o = 1; for (let n = e; n && n !== v; n = n.parentNode) if (n.nodeType === 1) o *= +getComputedStyle(n).opacity; return +o.toFixed(2); }; const r = [...v.querySelectorAll("[data-rain]")], w = v.querySelector(".sh-wet"); return { rain: r.length ? Math.min(...r.map(op)) : -1, n: r.length, wet: w ? op(w) : -1 }; }); }
-    ok(wet.rain.rain >= 0.5 && wet.rain.n >= 2 && wet.rain.wet >= 0.5 && wet.overcast.rain === 0 && wet.overcast.wet === 0, "rain falls past the door (over the sky and the driveway) and the near floor is wet; neither under overcast", wet);
-    ok(dist(rgb.bright, rgb.rain) >= 18 && dist(rgb.golden, rgb.overcast) >= 18 && dist(rgb.bright, rgb.overcast) >= 10,
-      "the room is not the same under every sky: bright, rain, golden and overcast differ at a glance (" + ["bright/rain " + dist(rgb.bright, rgb.rain).toFixed(1), "golden/overcast " + dist(rgb.golden, rgb.overcast).toFixed(1), "bright/overcast " + dist(rgb.bright, rgb.overcast).toFixed(1)].join(", ") + ")",
-      Object.fromEntries(Object.entries(rgb).map(([k, v]) => [k, v.map(Math.round)])));
-    // values, not slabs: by day the mat is a mat on the floor, not a pit; by
-    // day and night the pegboard is a board on its wall, not a black slab
-    // in a black frame
-    const meanOf = async (id, sels) => {
-      await sky(page, id);
-      const words = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label]{visibility:hidden!important}' });
-      const img = decodePng(await page.screenshot());
-      await words.evaluate((n) => n.remove());
-      const boxes = await page.evaluate((sels) => sels.map((q) => { const e = document.querySelector('[data-view="shop"] ' + q); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }), sels);
-      return boxes.map((b) => {
-        if (!b) return 0;
-        const k = img.w / innerW; let t = 0, n = 0;
-        for (let y = Math.round((b.y + b.h * 0.3) * k); y < Math.round((b.y + b.h * 0.7) * k); y++) for (let x = Math.round((b.x + b.w * 0.3) * k); x < Math.round((b.x + b.w * 0.7) * k); x++) {
-          if (x < 0 || y < 0 || x >= img.w || y >= img.h) continue;
-          const i = (y * img.w + x) * img.bpp; t += 0.2126 * img.px[i] + 0.7152 * img.px[i + 1] + 0.0722 * img.px[i + 2]; n++;
-        }
-        return n ? Math.round(t / n) : 0;
-      });
-    };
-    const innerW = 390;
-    for (const id of ["overcast", "bright", "golden"]) {
-      const [mat, floor] = await meanOf(id, [".sh-mat", ".sh-floorref"]);
-      ok(floor > 0 && mat >= floor * 0.55, id + ": the mat reads as a mat on the floor, not a dark pit (mat " + mat + ", floor " + floor + ")", [mat, floor]);
-    }
-    for (const id of ["overcast", "bright", "night"]) {
-      const [peg, wall] = await meanOf(id, [".sh-peg", ".sh-sidewref"]);
-      // (after dark the right lamp lights it: brighter than its wall is right)
-      ok(wall > 0 && peg >= wall * 0.6 && (id === "night" || peg <= wall * 1.25), id + ": the pegboard reads as a board on its wall: never a black slab, never a white sheet by day (board " + peg + ", wall " + wall + ")", [peg, wall]);
-    }
-    // (a focused plate's ring: measured against the painting in round 4, below)
+    ok([...new Set(Object.values(shown))].sort().join() === "img/shop-bright.webp,img/shop-golden.webp,img/shop-night.webp,img/shop-rain.webp", "the eight skies showed all four pictures", shown);
     ok(!errors.length, "no page errors across the skies", errors);
     await ctx.close();
   }
-
-  // ---- round 3: the plates belong to the room -------------------------------
-  // A label is part of the room, never a tooltip chip on the painting: no
-  // callout notch; its shadow falls the way the room's own props cast theirs
-  // (away from the door by day, down from the lamps after dark); its face
-  // is no brighter than the white kayak's light, so the eye lands on the
-  // gear first; the plates on the walls are screwed flat, and the two floor
-  // spots wear a tag that hangs by its cord from the thing itself.
+  // and at the smallest phone, where the picture and its plates are smallest, under each of the four pictures
   {
-    const { ctx, page, errors } = await open();
+    const { ctx, page, errors } = await open({ viewport: { width: 320, height: 568 } });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await pinTrip(page);
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-    const Lm = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    for (const id of ["bright", "golden", "overcast", "night"]) {
+    for (const id of ["night", "golden", "bright", "rain"]) {
       await sky(page, id);
-      const m = await page.evaluate(() => {
-        const v = document.querySelector('[data-view="shop"]'), c = v.querySelector(".sh-cast"), t = c ? getComputedStyle(c).transform : "none", M = t && t !== "none" ? new DOMMatrix(t) : null;
-        const shadow = (s) => { let best = null; (s || "").split(/,(?![^(]*\))/).forEach((p) => { if (/inset/.test(p)) return; const n = /(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/.exec(p); if (n && (!best || +n[3] > best.blur)) best = { x: +n[1], y: +n[2], blur: +n[3] }; }); return best; };
-        const rot = (e, pe) => { const tr = getComputedStyle(e, pe).transform; if (!tr || tr === "none") return false; const q = new DOMMatrix(tr); return Math.abs(q.b) > 0.01 || Math.abs(q.c) > 0.01; };
-        const art = {};
-        v.querySelectorAll("svg g[data-spot]").forEach((g) => { let u = null; g.querySelectorAll("*:not(.sh-hit):not(.sh-cast):not(.sh-touch)").forEach((e) => { if (e.tagName === "g") return; const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : { x: b.left, y: b.top, r: b.right, b: b.bottom }; }); art[g.getAttribute("data-spot")] = u; });
-        const plates = [...v.querySelectorAll("[data-spot-label]")].map((l) => {
-          const b = l.getBoundingClientRect(), cs = getComputedStyle(l, "::before"), has = cs.content && cs.content !== "none" && cs.display !== "none";
-          // a cord is a thin upright line (a notch, a square turned on its point, is not)
-          const cord = has && !rot(l, "::before") && parseFloat(cs.width) <= 3 ? { x: b.left + parseFloat(cs.left) + parseFloat(cs.width) / 2, top: b.top + parseFloat(cs.top), h: parseFloat(cs.height) } : null;
-          return { id: l.getAttribute("data-spot-label"), box: { x: b.left, y: b.top, r: b.right, b: b.bottom }, notch: rot(l, "::before") || rot(l, "::after"), shadow: shadow(getComputedStyle(l).boxShadow), cord };
-        });
-        const k = v.querySelector('[data-kayak="white"] .sh-k2').getBoundingClientRect();
-        return { cast: M ? { x: M.e, y: M.f } : null, plates, art, white: { x: k.left, y: k.top, r: k.right, b: k.bottom } };
-      });
-      const quiet = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label]{color:transparent!important}[data-view="shop"] [data-spot-label]::before{display:none!important}' });
-      const img = decodePng(await page.screenshot());
-      await quiet.evaluate((n) => n.remove());
-      const lums = (b, inset) => { const o = []; for (let y = Math.round(b.y + inset); y < Math.round(b.b - inset); y++) for (let x = Math.round(b.x + inset); x < Math.round(b.r - inset); x++) { if (x < 0 || y < 0 || x >= img.w || y >= img.h) continue; const i = (y * img.w + x) * img.bpp; o.push(Lm([img.px[i], img.px[i + 1], img.px[i + 2]])); } return o.sort((a, b) => a - b); };
-      const wl = lums(m.white, 0), white90 = Math.round(wl[Math.floor(wl.length * 0.9)] || 0);
-      // a plate's face: its middle value, its words made clear (its screw heads are a few pixels)
-      const face = m.plates.map((p) => { const l = lums(p.box, 3); return { id: p.id, lum: Math.round(l[Math.floor(l.length / 2)] || 255) }; });
-      const sgn = (x) => (x > 0.05 ? 1 : x < -0.05 ? -1 : 0);
-      ok(m.plates.length === 6 && m.plates.every((p) => !p.notch), id + ": no plate has a callout notch", m.plates.filter((p) => p.notch).map((p) => p.id));
-      ok(m.cast && m.plates.every((p) => p.shadow && sgn(p.shadow.y) === sgn(m.cast.y) && (sgn(m.cast.x) === 0 || sgn(p.shadow.x) === sgn(m.cast.x))), id + ": each plate's shadow falls the way the room's props cast theirs (" + JSON.stringify(m.cast) + ")", m.plates.map((p) => p.id + " " + JSON.stringify(p.shadow)));
-      if (id !== "night") ok(face.every((f) => f.lum <= white90 - 10), id + ": no plate outshines the gear: every face a step under the white kayak's light (" + white90 + ": " + face.map((f) => f.id + " " + f.lum).join(", ") + ")", face);
-      const HUNG = ["rods", "chest", "pegboard"], hung = m.plates.filter((p) => HUNG.indexOf(p.id) !== -1), flat = m.plates.filter((p) => HUNG.indexOf(p.id) === -1);
-      ok(hung.length === 3 && hung.every((p) => { const a = m.art[p.id]; return p.cord && p.cord.h >= 4 && a && p.cord.x >= a.x && p.cord.x <= a.r && p.cord.top >= a.y - 1 && p.cord.top <= a.b + 1; }), id + ": the two floor tags hang by a cord from their own thing (the rack, the chest), and Gear from its hook on the pegboard", hung.map((p) => [p.id, p.cord, m.art[p.id]]));
-      ok(flat.every((p) => !p.cord), id + ": the plates on the back wall are screwed flat, no cord", flat.map((p) => [p.id, p.cord]));
+      await picReady(page);
+      const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true, width: 320, height: 568 });
+      ok(u.n >= 6 && !u.bad.length, "320x568 " + id + ": every plate reads (" + u.n + " measured)", u.bad);
     }
-    ok(!errors.length, "no page errors looking at the plates", errors);
+    ok(!errors.length, "no page errors reading the small size", errors);
     await ctx.close();
   }
-
-  // ---- round 4 (paint): the eye moved in ------------------------------------
-  // Coach's picture, seen from the door line a step left of the middle: the
-  // back wall at least 70% of the width; the door overhead only its leading
-  // edge and first panels, 15% of the room at most; a thin header with value
-  // and a narrow jamb (no dark slab down the left side); the two kayaks the
-  // hero, each at least 55% of the width, each on two brackets, nothing on
-  // them floating off the hull; the rods tall, the chest a big trunk in the
-  // middle ground; the calendar and the corkboard clear of every bracket.
-  const L4 = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  const pxs = (img, b, k = 1) => { const o = []; for (let y = Math.max(0, Math.round(b.y * k)); y < Math.min(img.h, Math.round(b.b * k)); y++) for (let x = Math.max(0, Math.round(b.x * k)); x < Math.min(img.w, Math.round(b.r * k)); x++) { const i = (y * img.w + x) * img.bpp; o.push([img.px[i], img.px[i + 1], img.px[i + 2]]); } return o; };
-  const pct = (a, q) => { const l = a.map(L4).sort((p, r) => p - r); return l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * q))]) : -1; };
-  const avg = (a) => { const t = [0, 0, 0]; a.forEach((c) => { t[0] += c[0]; t[1] += c[1]; t[2] += c[2]; }); return t.map((v) => v / (a.length || 1)); };
-  const hitBox = (b1, b2) => b1.x < b2.r - 0.5 && b2.x < b1.r - 0.5 && b1.y < b2.b - 0.5 && b2.y < b1.b - 0.5;
+  // a focused plate's ring reads at 3 to 1 against the picture round it, by day and night
   {
     const { ctx, page, errors } = await open();
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await pinTrip(page);
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-    await sky(page, "overcast");
-    const g = await page.evaluate(() => {
-      const v = document.querySelector('[data-view="shop"]'), B = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-      const all = (s) => [...v.querySelectorAll(s)].map(B), U = (bs) => bs.filter(Boolean).reduce((u, b) => u ? { x: Math.min(u.x, b.x), y: Math.min(u.y, b.y), r: Math.max(u.r, b.r), b: Math.max(u.b, b.b) } : { ...b }, null);
-      const art = (g) => U([...g.querySelectorAll("*:not(.sh-hit):not(.sh-cast):not(.sh-touch)")].filter((e) => e.tagName !== "g").map(B).filter((b) => b.w || b.h));
-      const kayaks = [...v.querySelectorAll("[data-kayak]")].map((k) => {
-        const hull = k.querySelector(".sh-k1, .sh-k2"), hb = B(hull);
-        // every fitting drawn on the boat sits on the hull, never floating off it
-        const off = [...k.querySelectorAll(":scope > *")].filter((e) => !/\bsh-(cast|touch|k1|k2|hullsh|deck|decklit|sheer|keel|klit)\b/.test(e.getAttribute("class") || "")).filter((e) => {
-          const bb = e.getBBox(), p = new DOMPoint(bb.x + bb.width / 2, bb.y + bb.height / 2);
-          return !hull.isPointInFill(p);
-        }).map((e) => e.getAttribute("class"));
-        const brackets = [...v.querySelectorAll('[data-bracket="' + k.getAttribute("data-kayak") + '"]')].map(B);
-        return { id: k.getAttribute("data-kayak"), hull: hb, off, brackets };
-      });
-      const irons = all('[data-bracket], [data-spot="kayaks"] .sh-iron, [data-spot="kayaks"] .sh-pad');
-      const door = U(all(".sh-door, .sh-doorseal"));
-      return { vw: innerWidth, wall: B(v.querySelector("[data-shop-wall]")), jambs: all(".sh-near .sh-frame2").filter((b) => b.x < 195), header: B(v.querySelector(".sh-header")), lines: B(v.querySelector("[data-shop-lines]")),
-        apron: B(v.querySelector(".sh-apron")), door, kayaks, irons, cal: B(v.querySelector('[data-prop="calendar"] .sh-paper')), board: B(v.querySelector('[data-prop="board"] .sh-frame')),
-        rods: U(all("[data-rod]")), chest: art(v.querySelector('[data-prop="chest"]')), sidel: B(v.querySelector(".sh-sidel")) };
-    });
-    const hide = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-going]{visibility:hidden!important}' });
-    const img = decodePng(await page.screenshot());
-    await hide.evaluate((n) => n.remove());
-    // (round 5: the floor runs on under the card, so the room a person sees ends at the card's top)
-    const foot = Math.min(g.apron.y, g.lines.y), jamb = g.jambs.reduce((m, b) => Math.max(m, b.r), 0), room = foot - g.header.b;
-    const seen = (Math.min(g.wall.r, g.vw) - Math.max(g.wall.x, jamb, 0)) / g.vw;
-    ok(seen >= 0.7, "390x844: the back wall spans " + Math.round(seen * 100) + "% of the picture's width (at least 70%: the eye stands at the door line)", { wall: g.wall, jamb });
-    ok(g.door && (g.door.b - Math.max(g.door.y, g.header.b)) <= 0.15 * room, "390x844: the door overhead shows only its leading edge and first panels: " + Math.round(g.door ? g.door.b - Math.max(g.door.y, g.header.b) : -1) + " px of a " + Math.round(room) + " px room (15% at most)", g.door);
-    const hp = pxs(img, { x: 40, y: g.header.y, r: 350, b: g.header.b });
-    ok(g.header.h <= 14 && pct(hp, 0.95) - pct(hp, 0.05) >= 30, "390x844: the header over the opening is thin (" + Math.round(g.header.h) + " px) and has value, not a flat dark band (its values " + pct(hp, 0.05) + " to " + pct(hp, 0.95) + ")", g.header);
-    // the dark at the left edge is the jamb alone: a narrow near edge, then the room
-    const runs = [0.3, 0.5, 0.7].map((f) => {
-      const y = Math.round(g.wall.y + g.wall.h * f), wallL = pct(pxs(img, { x: 120, y: y - 2, r: 200, b: y + 2 }), 0.5);
-      let x = 0; while (x < 120 && L4(pxs(img, { x, y, r: x + 1, b: y + 1 })[0]) < wallL - 45) x++;
-      return x;
-    }).sort((a, b) => a - b);
-    ok(jamb <= 12 && runs[1] <= 16, "390x844: the left jamb is a narrow near-dark edge (" + Math.round(jamb) + " px; the dark at the left runs " + runs.join(", ") + " px), never one slab with the side wall", { jamb, runs });
-    if (g.sidel && g.sidel.r > jamb + 1 && g.sidel.x < g.vw) {
-      const sl = pct(pxs(img, { x: Math.max(jamb, g.sidel.x) + 1, y: g.wall.y + 40, r: Math.min(g.sidel.r, g.vw) - 1, b: g.wall.b - 40 }), 0.5), jl = pct(pxs(img, { x: 1, y: g.wall.y + 40, r: Math.max(2, jamb - 1), b: g.wall.b - 40 }), 0.5);
-      ok(sl >= jl + 20, "390x844: the left wall has its own lighter value than the jamb (" + sl + " against " + jl + ")", { sl, jl });
-    }
-    ok(g.kayaks.length === 2 && g.kayaks.every((k) => k.hull.w >= 0.55 * g.vw), "390x844: the kayaks are the hero: each spans at least 55% of the width (" + g.kayaks.map((k) => k.id + " " + Math.round(100 * k.hull.w / g.vw) + "%").join(", ") + ")", g.kayaks.map((k) => k.hull));
-    ok(g.kayaks.every((k) => k.brackets.length === 2 && k.brackets.every((b) => b.y <= k.hull.b && b.b >= k.hull.b - 1 && b.x >= k.hull.x && b.r <= k.hull.r)), "390x844: each kayak rests on two wall brackets under its hull", g.kayaks.map((k) => [k.id, k.hull, k.brackets]));
-    ok(g.kayaks.every((k) => !k.off.length), "390x844: nothing on a kayak floats off its hull (no handle over the deck)", g.kayaks.map((k) => [k.id, k.off]));
-    const white = g.kayaks.find((k) => k.id === "white");
-    ok(g.rods && white && g.rods.y <= white.hull.b, "390x844: the rods stand tall, up toward the lower kayak (their tips at " + Math.round(g.rods.y) + ", its keel at " + Math.round(white ? white.hull.b : -1) + ")", g.rods);
-    ok(g.chest && g.chest.r - g.chest.x >= 0.28 * g.vw && g.chest.b >= g.wall.b + 8 && g.chest.b <= foot - 30, "390x844: the chest is a big trunk in the middle ground (" + Math.round(g.chest ? g.chest.r - g.chest.x : 0) + " px wide, its foot at " + Math.round(g.chest ? g.chest.b : 0) + " between the back wall's foot " + Math.round(g.wall.b) + " and the card's top " + Math.round(foot) + ")", g.chest);
-    const runInto = g.irons.filter((b) => (g.cal && hitBox(b, g.cal)) || (g.board && hitBox(b, g.board)));
-    ok(g.cal && g.board && !runInto.length, "390x844: no kayak bracket or arm runs into the calendar or the corkboard", runInto);
-    ok(!errors.length, "no page errors looking at the room's shape", errors);
-    await ctx.close();
-  }
-
-  // At six sizes: every pegboard hook in plain view (no frame, fade, shelf or
-  // plate over it); every plate smaller than its thing, its type 10 to 12 px
-  // and scaled with the room; just under a plate a tap opens that plate's
-  // place or nothing; and at 320 no two ways in share any tap ground.
-  const SIX = [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }];
-  const fsAt = {};
-  for (const vp of SIX) {
-    const { ctx, page, errors } = await open({ viewport: vp });
-    await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await pinTrip(page);
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-    await page.waitForTimeout(120);
-    const tag = vp.width + "x" + vp.height;
-    const m = await page.evaluate(() => {
-      const v = document.querySelector('[data-view="shop"]'), svg = v.querySelector("svg"), sb = svg.getBoundingClientRect();
-      const mask = getComputedStyle(svg).maskImage || getComputedStyle(svg).webkitMaskImage || "none", fade = Math.max(0, ...[...mask.matchAll(/(\d+(?:\.\d+)?)px/g)].map((x) => +x[1]).filter((x) => x < 200));
-      const B = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-      const owner = (e) => { if (!e) return "nothing"; const l = e.closest("[data-spot-label]"); if (l) return "label:" + l.getAttribute("data-spot-label"); const a = e.closest("svg a"), g = a && a.querySelector("[data-spot]"); if (g) return g.getAttribute("data-spot"); if (e.closest(".dock")) return "dock"; if (e.closest("[data-shop-lines]")) return "lines"; return "nothing"; };
-      const hooks = [...v.querySelectorAll("[data-hook]")].map((h) => { const b = B(h), cx = (b.x + b.r) / 2, cy = (b.y + b.b) / 2, at = document.elementFromPoint(cx, cy); return { cx: Math.round(cx), cy: Math.round(cy), inView: cx >= 0 && cx <= innerWidth && cy >= 0 && cy <= innerHeight, clear: cx - sb.left >= fade + 2 && sb.right - cx >= fade + 2, on: at === h || !!(at && at.closest('[data-spot="pegboard"]') && !at.closest("[data-spot-label]")), what: at ? (at.getAttribute("class") || at.tagName) : null }; });
-      const art = {};
-      v.querySelectorAll("svg g[data-spot]").forEach((g) => { let u = null; g.querySelectorAll("*:not(.sh-hit):not(.sh-cast):not(.sh-touch)").forEach((e) => { if (e.tagName === "g") return; const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : { x: b.left, y: b.top, r: b.right, b: b.bottom }; }); art[g.getAttribute("data-spot")] = u; });
-      const plates = [...v.querySelectorAll("[data-spot-label]")].map((l) => {
-        const b = B(l), id = l.getAttribute("data-spot-label"), st = l.style, ring = ["--rt", "--rr", "--rb", "--rl"].map((k) => parseFloat(st.getPropertyValue(k)) || 0);
-        const under = [];
-        for (const dy of [2, 5, 9]) for (const fx of [0.2, 0.5, 0.8]) { const o = owner(document.elementFromPoint(b.x + b.w * fx, b.b + dy)); if (o !== "label:" + id && o !== id && o !== "nothing" && o !== "lines" && o !== "dock") under.push(dy + "px under at " + fx + ": " + o); }
-        return { id, box: b, fs: parseFloat(getComputedStyle(l).fontSize), ring, tap: { x: b.x - ring[3], y: b.y - ring[0], r: b.r + ring[1], b: b.b + ring[2] }, under };
-      });
-      const grounds = [...v.querySelectorAll("svg g[data-spot]")].map((g) => ({ id: g.getAttribute("data-spot"), boxes: [...g.querySelectorAll(":scope > .sh-hit")].map(B) }));
-      return { fade, hooks, art, plates, grounds };
-    });
-    fsAt[tag] = m.plates.map((p) => p.fs);
-    const hid = m.hooks.filter((h) => !h.inView || !h.clear || !h.on);
-    ok(m.hooks.length === 12 && !hid.length, tag + ": all twelve pegboard hooks are in plain view (none off the edge, under the side fade " + m.fade + " px, a frame, a shelf or a plate)", hid);
-    const big = m.plates.filter((p) => { const a = m.art[p.id]; return !a || p.box.w * p.box.h >= (a.r - a.x) * (a.b - a.y); });
-    ok(m.plates.length === 6 && !big.length, tag + ": every plate is smaller than its thing (" + m.plates.map((p) => { const a = m.art[p.id]; return p.id + " " + Math.round(p.box.w * p.box.h) + "/" + (a ? Math.round((a.r - a.x) * (a.b - a.y)) : "-"); }).join(", ") + ")", big.map((p) => p.id));
-    ok(m.plates.every((p) => p.fs >= 10 && p.fs <= 12), tag + ": the plates' type is 10 to 12 px, scaled with the room, never under the floor (" + m.plates.map((p) => p.id + " " + p.fs).join(", ") + ")", m.plates.map((p) => p.fs));
-    const flush = m.plates.filter((p) => p.under.length);
-    ok(!flush.length, tag + ": just under every plate a tap opens that plate's place or nothing, never a neighbour's", flush.map((p) => [p.id, p.under]));
-    if (vp.width === 320) {
-      const areas = m.grounds.map((g) => ({ id: g.id, boxes: g.boxes.concat([m.plates.find((p) => p.id === g.id).tap]) })), clash = [];
-      for (let i = 0; i < areas.length; i++) for (let j = i + 1; j < areas.length; j++) for (const a of areas[i].boxes) for (const b of areas[j].boxes) if (hitBox(a, b)) clash.push(areas[i].id + "/" + areas[j].id);
-      ok(!clash.length, tag + ": no two ways in share any tap ground (things' grounds and plates' rings)", [...new Set(clash)]);
-    }
-    ok(!errors.length, tag + ": no page errors at this size", errors);
-    await ctx.close();
-  }
-  ok(fsAt["390x844"] && fsAt["768x1024"] && Math.max(...fsAt["390x844"]) < 12 && Math.min(...fsAt["768x1024"]) >= Math.max(...fsAt["390x844"]), "the plates scale with the room: smaller than the old fixed 12 px at 390 by 844, no smaller on a tablet (" + JSON.stringify(fsAt) + ")", fsAt);
-
-  // By night each plate takes the room's light where it hangs (warm, about as
-  // bright as the wall round it), not a cool chip; the calendar's month is
-  // never brighter than the bulbs; the pinned day reads at every size; and a
-  // focused plate's ring reads at 3 to 1 against the painting by day and night.
-  {
-    const { ctx, page, errors } = await open();
-    await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await pinTrip(page);
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-    await sky(page, "night");
-    const boxes = await page.evaluate(() => ({ plates: [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((l) => { const b = l.getBoundingClientRect(); return { id: l.getAttribute("data-spot-label"), x: b.left, y: b.top, r: b.right, b: b.bottom }; }),
-      month: (() => { const b = document.querySelector('[data-view="shop"] .sh-caltext').getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; })(),
-      bulbs: [...document.querySelectorAll('[data-view="shop"] .sh-bulb')].map((e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }) }));
-    const quiet = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label]{color:transparent!important}' });
-    const lit = decodePng(await page.screenshot());
-    await quiet.evaluate((n) => n.remove());
-    const gone = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label]{visibility:hidden!important}' });
-    const bare = decodePng(await page.screenshot());
-    await gone.evaluate((n) => n.remove());
-    const faces = boxes.plates.map((p) => {
-      const f = avg(pxs(lit, { x: p.x + 3, y: p.y + 3, r: p.r - 3, b: p.b - 3 })), wall = pct(pxs(bare, { x: p.x - 8, y: p.y - 6, r: p.r + 8, b: p.b + 6 }), 0.5);
-      return { id: p.id, face: f.map(Math.round), lum: Math.round(L4(f)), wall, warm: Math.round(f[0] - f[2]) };
-    });
-    ok(faces.every((f) => f.warm >= 6 && f.lum >= f.wall * 0.85), "night: each plate takes the room's light where it hangs, warm and about as bright as the wall round it, not a cool chip (" + faces.map((f) => f.id + " " + f.face.join(",") + " on " + f.wall).join("; ") + ")", faces);
-    const mp = pxs(lit, boxes.month), month = pct(mp, 0.98), bulbs = boxes.bulbs.map((b) => Math.round(L4(pxs(lit, { x: b.x - 0.5, y: b.y - 0.5, r: b.x + 0.5, b: b.y + 0.5 })[0])));
-    ok(bulbs.length >= 2 && month < Math.min(...bulbs) - 10, "night: the calendar's month (" + month + ") is never brighter than the bulbs (" + bulbs.join(", ") + ")", { month, bulbs });
-    // the focus ring: its two tones against the painting round the plate
     const rings = [];
-    for (const id of ["night", "golden"]) {
+    for (const id of ["night", "golden", "bright", "rain"]) {
       await sky(page, id);
+      await picReady(page);
       const flat = decodePng(await page.screenshot());
-      for (const p of await page.evaluate(() => [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((l) => l.getAttribute("data-spot-label")))) {
+      for (const p of SPOTS) {
         await page.focus('[data-view="shop"] [data-spot-label="' + p + '"]');
         const r = await page.evaluate(() => { const l = document.activeElement, cs = getComputedStyle(l), b = l.getBoundingClientRect(); const cx = document.createElement("canvas").getContext("2d"); const rgb = (c) => { cx.fillStyle = "#000"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
           const sh = /((?:rgba?|color|oklab|oklch|lab|lch)\([^)]*\)|#[0-9a-f]+)[^,]*?0px 0px 0px (\d+(?:\.\d+)?)px/i.exec(cs.boxShadow) || /0px 0px 0px (\d+(?:\.\d+)?)px ((?:rgba?|color|oklab|oklch|lab|lch)\([^)]*\))/i.exec(cs.boxShadow);
@@ -1052,72 +751,13 @@ try {
         const o = r.off + r.ow + 2;
         const sides = [[r.box.x - o - 5, r.box.y, r.box.x - o, r.box.b], [r.box.r + o, r.box.y, r.box.r + o + 5, r.box.b], [r.box.x, r.box.y - o - 5, r.box.r, r.box.y - o], [r.box.x, r.box.b + o, r.box.r, r.box.b + o + 5]].map(([x, y, rr, bb]) => avg(pxs(flat, { x, y, r: rr, b: bb })));
         const worst = Math.min(...sides.map((c) => Math.max(contrast(r.outline, c), r.halo ? contrast(r.halo, c) : 0)));
-        rings.push({ sky: id, p, ok: r.fv && r.ow >= 3 && worst >= 3 && (!r.halo || contrast(r.outline, r.halo) >= 3), worst: +worst.toFixed(2), r: { ow: r.ow, outline: r.outline, halo: r.halo } });
+        rings.push({ sky: id, p, ok: r.fv && r.ow >= 3 && worst >= 3 && (!r.halo || contrast(r.outline, r.halo) >= 3), worst: +worst.toFixed(2) });
       }
+      await page.evaluate(() => document.activeElement && document.activeElement.blur());
     }
     const weak = rings.filter((x) => !x.ok);
-    ok(rings.length === 12 && !weak.length, "a focused plate's ring reads at 3 to 1 against the painting round it, by day and night (worst " + Math.min(...rings.map((x) => x.worst)) + ")", weak.length ? weak : rings.map((x) => x.sky + " " + x.p + " " + x.worst));
-    ok(!errors.length, "no page errors looking at the plates by night", errors);
-    await ctx.close();
-  }
-  // every word on the shop reads at the small and the tablet sizes too, the pinned day included
-  for (const [vp, ids] of [[{ width: 360, height: 780 }, ["golden", "bright"]], [{ width: 320, height: 568 }, ["golden", "night"]], [{ width: 768, height: 1024 }, ["night"]]]) {
-    const { ctx, page, errors } = await open({ viewport: vp });
-    await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await pinTrip(page);
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-    for (const id of ids) {
-      await sky(page, id);
-      const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true, width: vp.width, height: vp.height });
-      ok(u.n >= 9 && u.seen.some((x) => x.t === "28") && !u.bad.length, vp.width + "x" + vp.height + " " + id + ": every plate and painted word reads, the pinned day included (" + u.n + " measured)", u.bad);
-    }
-    ok(!errors.length, "no page errors reading the small sizes", errors);
-    await ctx.close();
-  }
-
-  // ---- only his gear; this month; the crew's next trip ---------------------
-  {
-    const { ctx, page, errors } = await open();
-    await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    const g = await page.evaluate(() => {
-      const svg = document.querySelector('[data-view="shop"] [data-shop] svg');
-      const kit = RIG.shop.kit;
-      return { kayaks: svg.querySelectorAll("[data-kayak]").length, rods: svg.querySelectorAll("[data-rod]").length, kitKayaks: kit && kit.kayaks, kitRods: kit && kit.rods && kit.rods.length,
-        rack: svg.querySelector("[data-rack]") ? +svg.querySelector("[data-rack]").getAttribute("data-holds") : 0,
-        lures: svg.querySelectorAll("[data-lure]").length, text: svg.textContent, jersey: svg.querySelectorAll("[data-jersey]").length,
-        month: svg.querySelector('[data-spot="calendar"]').getAttribute("data-month"), cal: svg.querySelector('[data-spot="calendar"]').textContent.replace(/\s+/g, " ").trim(),
-        pin: !!svg.querySelector("[data-pin]"), card: !!svg.querySelector("[data-pin-card]") };
-    });
-    ok(g.kitKayaks === 2 && g.kayaks === 2, "two kayaks, his two", g);
-    const kit = await page.evaluate(() => ({ ids: RIG.shop.kit.rods.map((r) => r.id), cap: RIG.shop.rack, drawn: [...document.querySelectorAll('[data-view="shop"] svg [data-rod]')].map((e) => e.getAttribute("data-rod")) }));
-    // (the rack stands them in its own order, a bare rod between reels, so the ids are compared as a set)
-    const STATED = ["surf-1", "surf-2", "river-1", "river-2", "salmon-86", "micro", "fly-4", "baitcaster", "spin-7"];   // what the inventory and run cards state, written here on their own
-    ok(kit.ids.slice().sort().join() === STATED.slice().sort().join() && g.rods === STATED.length, "the rods drawn are the nine the inventory states: a rod with no source in the kit would be caught", kit.ids);
-    ok(kit.ids.length >= 5 && g.rods === Math.min(kit.ids.length, kit.cap) && kit.drawn.slice().sort().join() === kit.ids.slice(0, kit.cap).sort().join(), "the rack holds his rods: one drawn for each rod in RIG.shop.kit, up to the rack's " + kit.cap, kit);
-    // the pegboard is its board and twelve bare hooks (lures arrive in Task 5): every shape in it is the board's or a hook's own
-    const peg = await page.evaluate(() => { const gp = document.querySelector('[data-view="shop"] svg [data-spot="pegboard"]'); return { classes: [...new Set([...gp.querySelectorAll("[class]")].map((e) => e.getAttribute("class")))], other: [...gp.querySelectorAll("text,image,use,[data-lure]")].length, hooks: gp.querySelectorAll("[data-hook]").length }; });
-    const PEGOK = ["sh-hit", "sh-cast", "sh-touch", "sh-pegf", "sh-propl", "sh-peg", "sh-pegsh", "sh-propf", "sh-pegholes", "sh-pegdot", "sh-hookb", "sh-hook", "sh-iron"];
-    ok(peg.hooks === 12 && !peg.other && peg.classes.every((c) => PEGOK.indexOf(c) !== -1) && g.lures === 0, "the pegboard draws only its board and twelve bare hooks: nothing hung there that no data confirms", peg);
-    // the whole drawn markup (labels, titles, data), and the kit's own makes never reach it
-    const markup = await page.evaluate(async () => { const el = RIG.shop.kit.rods[0]; Object.assign(el, { brand: "Zorbo", model: "Quantum Nine", name: "Zorbo Quantum Nine" });
-      try { location.hash = "#/learn"; await new Promise((r) => setTimeout(r, 150)); location.hash = "#/"; await new Promise((r) => setTimeout(r, 250)); return document.querySelector("[data-shop]").innerHTML; } finally { delete el.brand; delete el.model; delete el.name; } });
-    ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|YETI|GRANDE|TORTILLA/i.test(g.text) && g.jersey === 0 && markup.length > 5000 && !/Zorbo|Quantum/.test(markup), "no brand or model names and no jerseys in the drawing; a make in the kit never reaches it", g.text);
-    ok(g.month === "2026-11" && /\bNOV\b/.test(g.cal), "the calendar shows this month", g);
-    ok(g.pin && !g.card, "signed out: the corkboard has an empty pin, no card", g);
-    // a crew trip saved on this phone: pinned
-    await page.evaluate(() => {
-      RIG.crew.session = () => ({ token: "t", userId: "u" });
-      RIG.crew.cached = () => ({ me: { id: "u", name: "Coach" }, crew: { id: "c", name: "Crew" }, members: [], sms: true,
-        trips: [{ id: "t9", date: "2026-12-05", status: "planned", title: "Squid at Redondo", going: [] }, { id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] },
-          { id: "t0", date: "2026-11-20", status: "done", title: "Old one", going: [] }] });
-      location.hash = "#/learn"; location.hash = "#/";
-    });
-    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    const pin = await page.evaluate(() => { const c = document.querySelector('[data-view="shop"] [data-pin-card]'); return c ? { text: [...c.querySelectorAll("text")].map((x) => x.textContent.trim()).join(" "), trip: c.getAttribute("data-pin-card") } : null; });
-    ok(pin && pin.trip === "t1" && /\b28\b/.test(pin.text) && /SAT/.test(pin.text), "a crew trip saved on this phone: its next one is pinned on the corkboard (Sat 28)", pin);
-    ok(!errors.length, "no page errors", errors);
+    ok(rings.length === 24 && !weak.length, "a focused plate's ring reads at 3 to 1 against the picture round it under all four pictures (worst " + Math.min(...rings.map((x) => x.worst)) + ")", weak.length ? weak : rings.map((x) => x.sky + " " + x.p + " " + x.worst));
+    ok(!errors.length, "no page errors focusing the plates", errors);
     await ctx.close();
   }
 
@@ -1145,16 +785,18 @@ try {
     await page.waitForSelector('[data-view="learn"]', { timeout: 5000 }).catch(() => {});
     ok(/#\/learn$/.test(page.url()), "tapping Learn opens Learn", page.url());
     await page.goto(base, { waitUntil: "load" });
-    await page.waitForSelector('[data-view="shop"] svg a');
-    const k = await page.evaluate(() => { const g = document.querySelector('[data-view="shop"] svg [data-spot="kayaks"]'), b = g.getBoundingClientRect(); return { x: b.left + b.width * 0.5, y: b.top + b.height * 0.15 }; });
-    await page.mouse.click(k.x, k.y);
+    await page.waitForSelector('[data-view="shop"] svg.shop-art a');
+    const k = await onThing(page, "kayaks");
+    await page.mouse.click(k ? k.x : 0, k ? k.y : 0);
     await page.waitForSelector('[data-view="trips"]', { timeout: 5000 }).catch(() => {});
     ok(/#\/trips$/.test(page.url()), "tapping the kayaks themselves opens Trips", page.url());
     ok(!errors.length, "no page errors", errors);
     await ctx.close();
   }
 
-  // ---- signed in: opening the shop asks the crew, and the corkboard follows ----
+  // ---- signed in: opening the shop asks the crew for fresh state ------------
+  // (Task 3R: the corkboard is part of the painting and pins nothing; the
+  // fresh state still comes in, for Crew and Catches.)
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
     await fake(ctx, { days: DAYS, now: NOW });
@@ -1167,44 +809,20 @@ try {
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await page.waitForFunction(() => { const c = document.querySelector('[data-view="shop"] [data-pin-card]'); return c && c.getAttribute("data-pin-card") === "t2"; }, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => { try { const c = JSON.parse(localStorage.getItem("rig.crew.v1") || "{}"); return (c.trips || []).some((t) => t.id === "t2"); } catch (e) { return false; } }, null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(300);
-    let pin = await pinOf(page);
-    ok(calls.state === 1 && pin && pin.id === "t2" && /SUN/.test(pin.text) && /\b29\b/.test(pin.text), "opening the shop asks the crew for fresh state once, and the board pins what the crew has now (Sun 29, not the saved Sat 28)", { asked: calls.state, pin });
-    // Back from Messages while on the shop: what the crew did meanwhile is asked for, and the board follows.
+    const saved = () => page.evaluate(() => { try { return (JSON.parse(localStorage.getItem("rig.crew.v1") || "{}").trips || []).map((t) => t.id + ":" + t.status).join(","); } catch (e) { return ""; } });
+    let st = await saved();
+    ok(calls.state === 1 && /t2:planned/.test(st), "opening the shop asks the crew for fresh state once, and the phone keeps what the crew has now (" + st + ")", { asked: calls.state, st });
+    // Back from Messages while on the shop: what the crew did meanwhile is asked for.
     server = [{ id: "t2", date: "2026-11-29", status: "done", title: "Coho on the Green", going: [] }, { id: "t3", date: "2026-11-30", status: "idea", title: "Squid at Redondo", from: 18, going: [] }];
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await page.waitForFunction(() => { const c = document.querySelector('[data-view="shop"] [data-pin-card]'); return c && c.getAttribute("data-pin-card") === "t3"; }, null, { timeout: 5000 }).catch(() => {});
-    pin = await pinOf(page);
-    ok(calls.state === 2 && pin && pin.id === "t3" && /MON/.test(pin.text) && /\b30\b/.test(pin.text), "back on the shop from another app: the crew is asked again and the board repaints (Mon 30)", { asked: calls.state, pin });
-    // All of it gone: the board is an empty pin again.
-    server = [{ id: "t3", date: "2026-11-30", status: "done", title: "Squid at Redondo", going: [] }];
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await page.waitForFunction(() => !document.querySelector('[data-view="shop"] [data-pin-card]') && !!document.querySelector('[data-view="shop"] [data-pin="empty"]'), null, { timeout: 5000 }).catch(() => {});
-    ok(!(await pinOf(page)) && await page.locator('[data-view="shop"] [data-pin="empty"]').count() === 1, "and when nothing is ahead any more, the board is an empty pin");
+    await page.waitForFunction(() => { try { return (JSON.parse(localStorage.getItem("rig.crew.v1") || "{}").trips || []).some((t) => t.id === "t3"); } catch (e) { return false; } }, null, { timeout: 5000 }).catch(() => {});
+    st = await saved();
+    ok(calls.state === 2 && /t3:idea/.test(st), "back on the shop from another app: the crew is asked again (" + st + ")", { asked: calls.state, st });
+    ok(await page.locator('[data-view="shop"] [data-spot-label]').count() === 6 && await page.locator('[data-view="shop"] svg.shop-art').count() === 1, "and the shop still stands, its picture and six plates");
     ok(!calls.other.length, "nothing else is asked of the crew servers", calls.other);
     ok(!errors.length, "no page errors", errors);
-    await ctx.close();
-  }
-
-  // ---- the next trip is worked out once: the board pins Trips' first crew card ----
-  {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
-    await fake(ctx, { days: DAYS, now: NOW });
-    // two on Sunday (the earlier start first), one with no start, one done, one past
-    const trips = [{ id: "late", date: "2026-11-29", status: "idea", title: "Squid", from: 18, going: [] }, { id: "early", date: "2026-11-29", status: "planned", title: "Coho", from: 6, going: [] },
-      { id: "open", date: "2026-11-29", status: "idea", title: "Chum", going: [] }, { id: "gone", date: "2026-11-28", status: "done", title: "Old", going: [] }, { id: "was", date: "2026-11-26", status: "planned", title: "Past", going: [] }];
-    const calls = await crewServer(ctx, () => trips);
-    await signedIn(ctx, trips);
-    const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
-    await page.goto(base + "#/trips", { waitUntil: "load" });
-    await page.waitForSelector("[data-cw-trips] [data-cw-trip]");
-    const first = await page.getAttribute("[data-cw-trips] [data-cw-trip]", "data-cw-trip");
-    await page.click(".dock [data-home]");
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-    const pin = await pinOf(page);
-    ok(first === "early" && pin && pin.id === first, "the corkboard pins the same trip the Trips tab lists first (" + first + ")", { first, pin });
-    ok(!calls.other.length, "nothing else asked", calls.other);
     await ctx.close();
   }
 
@@ -1230,14 +848,15 @@ try {
       if (!e) return null;
       const R = (x) => { const b = x.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; }, b = R(e);
       const hit = document.elementFromPoint((b.x + b.r) / 2, (b.y + b.b) / 2);
-      const others = [...v.querySelectorAll("[data-spot-label], [data-shop-lines], svg [data-kayak], svg [data-rod], svg [data-prop], svg [data-hook], svg [data-pin]")].map(R);
-      const eave = v.querySelector(".sh-header"), dock = document.querySelector(".dock");
+      const others = [...v.querySelectorAll("[data-spot-label], [data-shop-lines]")].map(R);
+      const dock = document.querySelector(".dock");
       return { text: e.textContent.replace(/\s+/g, " ").trim(), href: e.getAttribute("href"), box: b, own: !!(hit && e.contains(hit)), vw: innerWidth, vh: innerHeight,
         clash: others.filter((o) => b.x < o.r - 0.5 && o.x < b.r - 0.5 && b.y < o.b - 0.5 && o.y < b.b - 0.5).length,
-        dock: Math.round(dock.getBoundingClientRect().bottom), eave: eave ? Math.round(eave.getBoundingClientRect().top) : null };
+        dock: Math.round(dock.getBoundingClientRect().bottom), band: (() => { const k = v.querySelector("svg.shop-sky"); return k ? Math.round(k.getBoundingClientRect().bottom) : null; })() };
     });
-    ok(go && go.text === "2 cards in this trip" && go.href === "#/trips" && go.own && go.box.x >= 0 && go.box.r <= go.vw && go.box.y >= go.dock && go.box.b <= go.eave && !go.clash,
-      tag + " with a trip going: the shop says so on its sky (\"2 cards in this trip\"), under the dock, over the roof, covering nothing", go);
+    ok(go && go.text === "2 cards in this trip" && go.href === "#/trips" && go.own && go.box.x >= 0 && go.box.r <= go.vw && go.box.y >= go.dock && !go.clash,
+      tag + " with a trip going: the shop says so under the dock, over the picture's top, covering no plate or line", go);
+    ok(go && go.band != null && (go.band - go.dock < 44 || go.box.b <= go.band + 1), tag + " with a trip going: where the sky band has room for it, the chip is on the sky (band " + (go && go.dock) + " to " + (go && go.band) + ")", go);
     await page.click('[data-shop-line="ready"]', { timeout: 4000 }).catch(() => {});
     await page.waitForFunction(() => /#\/trips\/~/.test(location.hash), null, { timeout: 5000 }).catch(() => {});
     ok(/#\/trips\/~steelhead-tokul\/gear$/.test(page.url()), tag + " with a trip going: tapping Get ready opens its gear", page.url());
@@ -1467,7 +1086,7 @@ try {
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]', { timeout: 8000 }).catch(() => {});
-    const n = await page.evaluate(() => ({ labels: document.querySelectorAll("[data-spot-label]").length, svg: document.querySelectorAll("[data-shop] svg").length, rows: document.querySelectorAll("[data-shop-line]").length }));
+    const n = await page.evaluate(() => ({ labels: document.querySelectorAll("[data-spot-label]").length, svg: document.querySelectorAll("[data-shop] svg.shop-art").length, rows: document.querySelectorAll("[data-shop-line]").length }));
     ok(n.labels === 6 && n.svg === 1 && n.rows >= 2, "throws at " + what + ": the picture and the lines still draw", n);
     ok(!errors.some((e) => /boom/.test(e)), "throws at " + what + ": the throw is caught, not a page error (the boot goes on)", errors);
     await page.click('.dock [data-tab="learn"]');
@@ -1483,8 +1102,11 @@ try {
   }
 
   // The first open at the narrow sizes: the forecast landing changes what
-  // Today says, never the card's height, so the picture is neither repainted
-  // nor moved and the key that was on a plate (or the trip chip) stays on it
+  // Today says; the card follows its words (Task 3R: as tall as its rows,
+  // Today never under its usual one-line head and read), and the picture is
+  // never painted again: the same nodes are moved to sit on the card (or not
+  // moved at all when the card kept its height), so the key that was on a
+  // plate (or the trip chip) stays on it
   for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 375, height: 667 }, { width: 390, height: 844 }]) {
     const ctx = await browser.newContext({ viewport: vp, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
     await fake(ctx, { days: DAYS, now: NOW });
@@ -1502,16 +1124,19 @@ try {
     await page.waitForSelector('[data-view="shop"] [data-shop-going]');
     await page.waitForTimeout(300);
     const snap = () => page.evaluate(() => { const c = document.querySelector("[data-shop-lines]").getBoundingClientRect(), s = document.querySelector("[data-shop]"), a = document.activeElement;
-      return { paints: window.__paints, card: +c.height.toFixed(1), shop: s.clientWidth + "x" + s.clientHeight, top: +c.top.toFixed(1), focus: a.getAttribute("data-spot-label") || (a.hasAttribute("data-shop-going") ? "going" : a.tagName), today: (document.querySelector('[data-shop-line="today"] [data-line-head]') || {}).textContent }; });
+      return { paints: window.__paints, card: +c.height.toFixed(1), shop: s.clientWidth + "x" + s.clientHeight, top: +c.top.toFixed(1), focus: a.getAttribute("data-spot-label") || (a.hasAttribute("data-shop-going") ? "going" : a.tagName), today: (document.querySelector('[data-shop-line="today"] [data-line-head]') || {}).textContent, vb: (document.querySelector("[data-shop] svg.shop-art") || { getAttribute() { return null; } }).getAttribute("viewBox"),
+        same: (window.__art = window.__art || document.querySelector("[data-shop] svg.shop-art")) === document.querySelector("[data-shop] svg.shop-art"),
+        foot: +((document.querySelector('[data-shop] svg.shop-art rect[data-spot="rods"]') || { getBoundingClientRect() { return { bottom: -1 }; } }).getBoundingClientRect().bottom).toFixed(1) }; });
     const tag = vp.width + "x" + vp.height;
     for (const target of ["going", "calendar"]) {
       await page.focus(target === "going" ? "[data-shop-going]" : '[data-view="shop"] [data-spot-label="calendar"]');
+      await page.evaluate(() => { window.__art = null; });
       const a = await snap();
       if (target === "going") { ok(/Checking/.test((await todayText(page))), tag + ": the forecast is still out, Today says it is checking", a); }
       else { release(); await picked(page); await page.waitForTimeout(350); }
       if (target === "going") { release(); await picked(page); await page.waitForTimeout(350); }
       const b = await snap();
-      ok(a.card === b.card && a.shop === b.shop && a.top === b.top && a.paints === b.paints, tag + ": the forecast landing leaves the lines card the same height (" + a.card + " px) and the picture unpainted and unmoved (" + a.paints + " paints, box " + a.shop + ", then " + b.paints + ", " + b.shop + ")", [a, b]);
+      ok(a.shop === b.shop && a.paints === b.paints && b.same && Math.abs(b.foot - (b.top - 8)) <= 1 && (a.card !== b.card || a.vb === b.vb), tag + ": the forecast landing paints nothing again (" + a.paints + " paints, then " + b.paints + "): the card goes from " + a.card + " to " + b.card + " px and the same picture sits on it (the six things' foot " + b.foot + " over its top " + b.top + ")", [a, b]);
       ok(b.focus === target && b.today !== "Today", tag + ": and the key stays on the " + (target === "going" ? "trip chip" : "Seasons plate") + " (" + b.focus + ")", b);
       if (target === "going") { await page.evaluate(() => { location.hash = "#/learn"; location.hash = "#/"; }); await page.waitForSelector('[data-shop-line="today"]'); await page.waitForTimeout(300); }
     }
@@ -1644,79 +1269,407 @@ try {
     ok(u.bad.some((b) => /TINY WORD/.test(b)) && !u.bad.some((b) => /BIG/.test(b)), "the contrast guard measures a painted word at its own size: a scaled-down word is judged as small type, a big one as large", u);
     await ctx.close();
   }
-  // ---- round 5: the picture runs under the card ---------------------------
-  // The card crosses the picture's foot (identity rule 2): the picture's box
-  // runs on under the card, the floor runs under its top edge, no ruled line
-  // closes the room off above it, and the card keeps no blank room for a
-  // longer pick (a longer one grows it up over the near floor, never moving
-  // the picture). The room the eye sees is bigger for it. At seven sizes the
-  // kayaks and the chest keep their shape (a short screen never stretches
-  // them), and each plate stays small by its thing: the back wall's plates no
-  // wider than what they name, and every plate under 45% of its thing.
-  const SEVEN = [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 375, height: 667 }, { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }];
-  const ROOM_MIN = { "320x568": 190, "390x664": 300, "390x844": 470 };
-  for (const vp of SEVEN) {
+  // ---- no blank card band: the card is as tall as its rows ------------------
+  // Jan 15 has no Get ready line: two rows, no room kept for a third, Today
+  // no taller than its words; the picture moves down to sit on the shorter
+  // card (the six things' foot 8 px over its top), at three sizes.
+  for (const vp of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
+    const tag = vp.width + "x" + vp.height, got = {};
+    for (const [when, days] of [[NOW, DAYS], [JAN, JAN_DAYS]]) {
+      const { ctx, page, errors } = await open({ viewport: vp, now: when, days });
+      await page.goto(base, { waitUntil: "load" });
+      await page.waitForSelector('[data-view="shop"] [data-shop-line="learn"]');
+      await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(250);
+      got[when === JAN ? "jan" : "nov"] = await page.evaluate(() => {
+        const c = document.querySelector("[data-shop-lines]"), cb = c.getBoundingClientRect(), cs = getComputedStyle(c);
+        const rs = [...c.querySelectorAll("[data-shop-line]")].map((r) => { const b = r.getBoundingClientRect(), s = getComputedStyle(r), tx = r.querySelector(".tx"); return { k: r.getAttribute("data-shop-line"), h: +b.height.toFixed(1), words: +(tx.getBoundingClientRect().height + parseFloat(s.paddingTop) + parseFloat(s.paddingBottom)).toFixed(1) }; });
+        const rods = document.querySelector('[data-view="shop"] svg.shop-art rect[data-spot="rods"]').getBoundingClientRect();
+        return { card: +cb.height.toFixed(1), top: +cb.top.toFixed(1), pad: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), rows: rs, keepFoot: +rods.bottom.toFixed(1) };
+      });
+      ok(!errors.length, tag + " " + (when === JAN ? "Jan 15" : "Nov 27") + ": no page errors", errors);
+      await ctx.close();
+    }
+    const j = got.jan, n = got.nov, sum = (m) => m.rows.reduce((a, r) => a + r.h, 0);
+    // (a row is never under a thumb's 44 px: a one-line row may be that tall with shorter words)
+    ok(j.rows.length === 2 && j.card - sum(j) - j.pad <= 2 && j.rows.every((r) => r.h - r.words <= 4 || r.h <= 44.5), tag + ": no blank card band on a day with no Get ready line: two rows (" + j.rows.map((r) => r.k + " " + r.h + " for " + r.words).join(", ") + "), card " + j.card, j);
+    ok(n.rows.length === 3 && j.card <= n.card - 40, tag + ": the card is shorter by the missing row (" + n.card + " with three, " + j.card + " with two)", [n.card, j.card]);
+    ok(Math.abs(j.keepFoot - (j.top - 8)) <= 1 && Math.abs(n.keepFoot - (n.top - 8)) <= 1, tag + ": the six things' foot sits 8 px over the card's top either way (" + n.keepFoot + " over " + n.top + "; " + j.keepFoot + " over " + j.top + ")", [n, j]);
+  }
+
+  // ---- landscape scrolls: the card below the picture, every way in reachable ----
+  for (const vp of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await pinTrip(page);
-    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
     await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(200);
-    const tag = vp.width + "x" + vp.height;
-    const m = await page.evaluate(() => {
-      const v = document.querySelector('[data-view="shop"]'), B = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-      const art = (g) => { let u = null; g.querySelectorAll("*:not(.sh-hit):not(.sh-cast):not(.sh-touch)").forEach((e) => { if (e.tagName === "g") return; const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : { x: b.left, y: b.top, r: b.right, b: b.bottom }; }); return u; };
-      const things = {}; v.querySelectorAll("svg g[data-spot]").forEach((g) => { things[g.getAttribute("data-spot")] = art(g); });
-      const today = v.querySelector('[data-shop-line="today"]'), tx = today.querySelector(".tx"), cs = getComputedStyle(today);
-      const cx = document.createElement("canvas").getContext("2d"), lum = (c) => { cx.fillStyle = "#000"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2]; };
-      const lines = B(v.querySelector("[data-shop-lines]")), header = B(v.querySelector(".sh-header"));
-      // a dark rule right across the picture where the room meets the card (the old threshold lip): a flat dark fill, all but the picture's width, a few px tall, seen
-      const seen = (e) => { let o = 1; for (let n = e; n && n !== v; n = n.parentNode) if (n.nodeType === 1) { const c = getComputedStyle(n); if (c.display === "none" || c.visibility === "hidden") return 0; o *= +c.opacity; } return o; };
-      const rules = [...v.querySelectorAll("svg rect, svg path")].filter((e) => { const b = e.getBoundingClientRect(), f = getComputedStyle(e).fill; return b.width >= 0.9 * Math.min(innerWidth, v.getBoundingClientRect().width) && b.height > 0 && b.height <= 6 && b.top >= lines.y - 30 && b.top < lines.b && !/url/.test(f) && seen(e) > 0.3 && lum(f) < 90; }).map((e) => e.getAttribute("class"));
-      return { vw: innerWidth, svg: B(v.querySelector("svg")), lines, header, apron: B(v.querySelector(".sh-apron")), rules,
-        today: { h: +today.getBoundingClientRect().height.toFixed(1), content: +(tx.getBoundingClientRect().height + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)).toFixed(1) },
-        hulls: [...v.querySelectorAll("[data-kayak]")].map((k) => ({ id: k.getAttribute("data-kayak"), hull: B(k.querySelector(".sh-k1, .sh-k2")) })), chest: B(v.querySelector('[data-prop="chest"] .sh-chest')),
-        plates: [...v.querySelectorAll("[data-spot-label]")].map((l) => ({ id: l.getAttribute("data-spot-label"), box: B(l) })), things };
-    });
-    ok(m.svg.b >= m.lines.b - 1, tag + ": the picture runs on under the card (its foot " + Math.round(m.svg.b) + ", the card's " + Math.round(m.lines.b) + ")", [m.svg, m.lines]);
-    ok(m.apron.y >= m.lines.y + 14, tag + ": the floor runs under the card's top edge (the threshold " + Math.round(m.apron.y - m.lines.y) + " px under it)", [m.apron.y, m.lines.y]);
-    ok(!m.rules.length, tag + ": no dark rule runs across the picture between the room and the card", m.rules);
-    ok(m.today.h - m.today.content <= 16, tag + ": the card keeps no blank room: Today's row is its words (" + m.today.content + " px of " + m.today.h + ")", m.today);
-    if (ROOM_MIN[tag]) ok(m.lines.y - m.header.b >= ROOM_MIN[tag], tag + ": the room the eye sees, from the door's top to the card, is " + Math.round(m.lines.y - m.header.b) + " px (at least " + ROOM_MIN[tag] + ")", [m.header.b, m.lines.y]);
-    const shape = m.hulls.map((k) => ({ id: k.id, r: +(k.hull.w / k.hull.h).toFixed(2), h: Math.round(k.hull.h) }));
-    ok(shape.length === 2 && shape.every((k) => k.r >= 3.8 && k.r <= 6.5), tag + ": the kayaks keep their shape, never stretched by the screen (" + shape.map((k) => k.id + " " + k.r + ":1, " + k.h + " px deep").join("; ") + ")", shape);
-    const ch = m.chest ? +(m.chest.w / m.chest.h).toFixed(2) : 0;
-    ok(ch > 1.6 && ch <= 3.2, tag + ": the chest keeps a trunk's shape (its front " + ch + ":1)", m.chest);
-    const area = (b) => (b.r - b.x) * (b.b - b.y);
-    const loud = m.plates.filter((p) => { const t = m.things[p.id]; return !t || p.box.w * p.box.h > 0.45 * area(t) || (["kayaks", "calendar", "board"].indexOf(p.id) !== -1 && p.box.w > t.r - t.x + 0.5); });
-    ok(m.plates.length === 6 && !loud.length, tag + ": each plate stays small by its thing, the back wall's no wider than what they name (" + m.plates.map((p) => { const t = m.things[p.id]; return p.id + " " + Math.round(p.box.w) + "/" + (t ? Math.round(t.r - t.x) : "-") + " w, " + (t ? Math.round(100 * p.box.w * p.box.h / area(t)) : "-") + "%"; }).join(", ") + ")", loud.map((p) => p.id));
-    ok(!errors.length, tag + ": no page errors (round 5)", errors);
+    const tag = vp.width + "x" + vp.height, b = await boxes(page);
+    ok(b.sh > b.vh && b.lines.y >= b.shop.b - 1, tag + ": the card sits below the picture and the page scrolls (page " + b.sh + " in " + b.vh + ", card at " + Math.round(b.lines.y) + ", picture to " + Math.round(b.shop.b) + ")", { lines: b.lines, shop: b.shop, sh: b.sh });
+    const out = b.things.filter((t) => t.box.y < b.dock.b - 0.5 || t.box.b > b.shop.b - 7.5).map((t) => t.id).concat(b.labels.filter((l) => l.box.y < b.dock.b || l.box.b > b.lines.y).map((l) => "plate " + l.id));
+    ok(!out.length, tag + ": the six things and their plates are all in the picture, under the dock and over the card", out);
+    const went = [], missed = [];
+    for (const id of SPOTS) {
+      await page.evaluate(() => { location.hash = "#/"; window.scrollTo(0, 0); });
+      await page.waitForSelector('[data-view="shop"] [data-spot-label]'); await page.waitForTimeout(60);
+      await page.click('[data-view="shop"] [data-spot-label="' + id + '"]', { timeout: 4000 }).catch(() => {});
+      await page.waitForFunction((h) => location.hash === h, WANT[id][1], { timeout: 3000 }).catch(() => {});
+      ((await page.evaluate(() => location.hash)) === WANT[id][1] ? went : missed).push("plate " + id);
+      await page.evaluate(() => { location.hash = "#/"; window.scrollTo(0, 0); });
+      await page.waitForSelector('[data-view="shop"] [data-spot-label]'); await page.waitForTimeout(60);
+      const at = await onThing(page, id);
+      if (at) await page.mouse.click(at.x, at.y);
+      await page.waitForFunction((h) => location.hash === h, WANT[id][1], { timeout: 3000 }).catch(() => {});
+      ((await page.evaluate(() => location.hash)) === WANT[id][1] ? went : missed).push("thing " + id + (at ? "" : " (no point on it)"));
+    }
+    ok(went.length === 12 && !missed.length, tag + ": all six ways in, plate and thing, open their places", missed.length ? missed : went);
+    // scrolled down, the three lines answer
+    await page.evaluate(() => { location.hash = "#/"; });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
+    await page.click('[data-shop-line="ready"]', { timeout: 4000 }).catch(() => {});
+    await page.waitForFunction(() => /#\/trips\/~/.test(location.hash), null, { timeout: 4000 }).catch(() => {});
+    ok(/#\/trips\/~steelhead-tokul\/gear$/.test(page.url()), tag + ": scrolled down, Get ready opens its gear", page.url());
+    ok(!errors.length, tag + ": no page errors in landscape", errors);
     await ctx.close();
   }
 
-  // Rain falls past the door, never inside the garage, and as the scenes'
-  // own fine grain ("rain is grain, not drops", scene.css): under the roof
-  // the rain layer marks nothing; over the sky it shows.
+  // ---- short phones: nothing lies under the card, with the longest real pick ----
+  for (const vp of [{ width: 320, height: 568 }, { width: 341, height: 568 }, { width: 375, height: 548 }, { width: 360, height: 560 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
+    // (fix round 2) the real day (Nov 27: Squid, Redondo, Thursday evening):
+    // the read stays on one line and its time window shows whole, never cut
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(250);
+    const real = await timeShown(page);
+    ok(/^Thursday evening, Go, best/.test(real.read || "") && !real.cut.length && real.lines === 1, vp.width + "x" + vp.height + ": the real day's read keeps its time window whole on one line (" + real.read + ": " + real.time + ")", real);
+    // (fix round 3) and its day shows too, whole (a day word steps down, never cut)
+    const realNow = await readNow(page);
+    ok(/^Thu/.test(realNow.shown) && !realNow.cut.length && realNow.shown.indexOf(real.time) !== -1, vp.width + "x" + vp.height + ": the real day's read shows its day and its time, no word cut (" + realNow.shown + ")", realNow);
+    const head = await longest(page);
+    await page.waitForFunction((h) => { const e = document.querySelector('[data-shop-line="today"] [data-line-head]'); return e && e.textContent === h; }, head);
+    await page.waitForTimeout(250);
+    const tag = vp.width + "x" + vp.height, b = await boxes(page);
+    const under = b.labels.filter((l) => l.box.b > b.lines.y + 0.01).map((l) => "plate " + l.id + " " + l.box.b.toFixed(1)).concat(b.spots.filter((s) => s.box.b > b.lines.y + 0.01).map((s) => "tap " + s.id + " " + s.box.b.toFixed(1)));
+    ok(!under.length, tag + ": with the longest pick (" + head + ") no plate or tap area lies under the card (its top " + b.lines.y.toFixed(1) + ")", under);
+    const hidden = b.things.filter((t) => t.box.y < b.dock.b - 0.5 || t.box.b > b.lines.y - 7.5).map((t) => t.id);
+    ok(!hidden.length && b.sh <= b.vh + 1, tag + ": the six things stay in full view over the card, and the page does not scroll", { hidden, sh: b.sh, vh: b.vh });
+    // (fix round 1) and every tap area still holds a thumb's 44 px: on a short
+    // screen the card never grows past what that leaves (Today's head and its
+    // read take one line each there, so any pick makes the same card)
+    const thin = b.spots.filter((x) => x.box.w < 44 - 0.01 || x.box.h < 44 - 0.01).map((x) => x.id + " " + x.box.w.toFixed(1) + "x" + x.box.h.toFixed(1));
+    ok(b.spots.length === 6 && !thin.length, tag + ": with the longest pick every tap area is still at least 44 by 44 (card " + b.lines.h.toFixed(1) + " tall)", thin);
+    const long = await timeShown(page);
+    ok(!long.cut.length && long.lines === 1, tag + ": and the longest pick's read keeps its time window whole on one line (" + long.read + ")", long);
+    // (fix round 3) a river pick with no gauge reading (read.js: "No river
+    // reading yet, " and its hours), today's own and another day's, and the
+    // hours across noon: the time window whole on one line, no word cut to a
+    // dot dot dot (a word that steps down goes whole), the call's words
+    // there, the day where its short name fits, and on the same card every
+    // tap keeps its 44 px (Get ready still in its long form)
+    for (const c of NOREAD) {
+      await readAs(page, c.v);
+      const t = await timeShown(page), s = await readNow(page), bb = await boxes(page);
+      const thin3 = bb.spots.filter((x) => x.box.w < 44 - 0.01 || x.box.h < 44 - 0.01).map((x) => x.id + " " + x.box.w.toFixed(1) + "x" + x.box.h.toFixed(1));
+      ok(!t.cut.length && t.lines === 1 && !s.cut.length && s.shown.indexOf(t.time) !== -1 && c.say.test(s.shown) && (!c.day || c.day.test(s.shown)),
+        tag + ", " + c.name + ": the time window whole on one line, no word cut" + (c.day ? ", the day shown" : "") + " (" + s.shown + ")", { t, s });
+      ok(bb.spots.length === 6 && !thin3.length && Math.abs(bb.lines.h - b.lines.h) < 0.6, tag + ", " + c.name + ": the card as tall (" + bb.lines.h.toFixed(1) + ") and every tap still at least 44 by 44", { thin3, h: bb.lines.h, was: b.lines.h });
+    }
+    // and a change of width and back (a phone turned; the app fits its other
+    // lines again then) leaves the read's own words and its step as they were
+    {
+      const c = NOREAD[NOREAD.length - 1], before = await readNow(page);
+      await page.setViewportSize({ width: vp.width + 24, height: vp.height });
+      await page.waitForTimeout(200);
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(250);
+      const after = await readNow(page), t = await timeShown(page);
+      ok(after.line === c.v.line && after.shown === before.shown && after.step === before.step && !after.cut.length && !t.cut.length, tag + ": a change of width and back leaves the read as it was (" + after.shown + ")", { before, after, t });
+    }
+    ok(!errors.length, tag + ": no page errors with the longest pick", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 3) where the read has room, it is said in full ----
+  // On a tall phone Today's read may take two lines: the longest one there
+  // is said word for word, no step taken; on a narrow one taller than the
+  // short screens its time window is whole within its two lines.
+  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 700 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
+    await page.waitForTimeout(250);
+    const tag = vp.width + "x" + vp.height, worst = NOREAD[NOREAD.length - 1];
+    await readAs(page, worst.v);
+    const t = await timeShown(page), s = await readNow(page);
+    if (vp.width === 390) ok(s.shown === worst.v.line && !s.step && !s.cut.length && !t.cut.length && t.lines <= 2, tag + ": with room the read is said in full, no word stepped down (" + s.shown + ")", { t, s });
+    else ok(!t.cut.length && t.lines <= 2 && !s.cut.length && s.shown.indexOf(t.time) !== -1, tag + ": in its two lines the read keeps its time window whole, no word cut (" + s.shown + ")", { t, s });
+    ok(!errors.length, tag + ": no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 1) landscape: scrolled down, a refit keeps the picture ----
+  // The dock is sticky: scrolled down, it stays at the screen's top while
+  // the box goes up with the page. A refit then (a phone's bar folding away
+  // fires resize; the forecast landing) measures the dock where it stands in
+  // the page, so back at the top the picture is as big as before. Under the
+  // picture and the card the page is the shop's own dark, never the water
+  // scene behind the app.
+  for (const vp of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    let release; const gate = new Promise((r) => { release = r; });
+    await ctx.route(/api\.open-meteo\.com/, async (route) => { await gate; await route.fallback(); });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForTimeout(250);
+    const tag = vp.width + "x" + vp.height;
+    const fitNow = () => page.evaluate(() => {
+      const M = document.querySelector('[data-view="shop"] svg.shop-art').getScreenCTM(), t = {};
+      document.querySelectorAll('[data-view="shop"] svg.shop-art rect[data-spot]').forEach((r) => { const b = r.getBoundingClientRect(); t[r.getAttribute("data-spot")] = [+b.width.toFixed(1), +b.height.toFixed(1)]; });
+      return { s: +M.a.toFixed(4), keepTop: +(M.d * RIG.shop.room.keep[1] + M.f).toFixed(1), taps: t, sy: scrollY };
+    });
+    const m0 = await fitNow();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(150);
+    const sy = await page.evaluate(() => scrollY);
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    await page.waitForTimeout(200);
+    release();
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150);
+    const m1 = await fitNow();
+    const moved = Object.keys(m0.taps).filter((id) => !m1.taps[id] || Math.abs(m0.taps[id][0] - m1.taps[id][0]) > 0.5 || Math.abs(m0.taps[id][1] - m1.taps[id][1]) > 0.5);
+    ok(sy > 40 && m0.s > 0.2 && Math.abs(m1.s - m0.s) < 0.002 && Math.abs(m1.keepTop - m0.keepTop) < 0.6 && !moved.length,
+      tag + ": a resize and the forecast landing while scrolled down " + sy + " px leave the picture as it was (scale " + m0.s + " then " + m1.s + "; taps " + Object.keys(m1.taps).map((id) => id + " " + m1.taps[id].join("x")).join(", ") + ")", { m0, m1, moved });
+    if (vp.width === 844) ok(Object.values(m1.taps).every((t) => t[0] >= 44 - 0.01 && t[1] >= 44 - 0.01), tag + ": and every tap area is still at least 44 by 44", m1.taps);
+    // the sky band over the picture is as wide as the picture: its foot never shows beside it as a hard line
+    const band = await page.evaluate(() => { const k = document.querySelector('[data-view="shop"] svg.shop-sky'), M = document.querySelector('[data-view="shop"] svg.shop-art').getScreenCTM(), b = k.getBoundingClientRect(); return { x: b.left, r: b.right, h: b.height, px: Math.max(0, M.e), pr: Math.min(innerWidth, M.e + 1080 * M.a) }; });
+    ok(band.h === 0 || (band.x >= band.px - 0.6 && band.r <= band.pr + 0.6), tag + ": the sky band runs no wider than the picture (band " + Math.round(band.x) + " to " + Math.round(band.r) + ", picture " + Math.round(band.px) + " to " + Math.round(band.pr) + ")", band);
+    // the gap between the picture and the card, and the page under the card,
+    // across the whole column: the shop's own dark (never lighter than it)
+    const g = await page.evaluate(() => {
+      const v = document.querySelector('[data-view="shop"]'), sh = document.querySelector("[data-shop]").getBoundingClientRect(), c = document.querySelector("[data-shop-lines]").getBoundingClientRect(), vb = v.getBoundingClientRect();
+      const cx = document.createElement("canvas").getContext("2d"); cx.fillStyle = "#000"; cx.fillStyle = getComputedStyle(document.querySelector("[data-shop]")).backgroundColor; cx.fillRect(0, 0, 1, 1);
+      return { dark: [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3), shop: { x: sh.left, r: sh.right, b: sh.bottom }, card: { x: c.left, y: c.top, r: c.right, b: c.bottom }, col: { x: vb.left, r: vb.right }, page: document.documentElement.scrollHeight };
+    });
+    const full = decodePng(await page.screenshot({ fullPage: true }));
+    const Ld = L4(g.dark), light = [];
+    for (let y = Math.ceil(g.shop.b) + 1; y < full.h - 1; y++) for (let x = Math.ceil(g.col.x) + 2; x < Math.floor(g.col.r) - 2; x += 2) {
+      if (x >= g.card.x - 1 && x <= g.card.r + 1 && y >= g.card.y - 1 && y <= g.card.b + 1) continue;
+      const i = (y * full.w + x) * full.bpp, L = L4([full.px[i], full.px[i + 1], full.px[i + 2]]);
+      if (L - Ld > 10) light.push(x + "," + y + " L" + Math.round(L));
+    }
+    ok(!light.length, tag + ": under the picture and round the card the page is the shop's dark (L " + Math.round(Ld) + "), no scene showing through (" + light.length + " lighter points" + (light.length ? ", first " + light.slice(0, 4).join(" ") : "") + ")", light.slice(0, 12));
+    ok(!errors.length, tag + ": no page errors refitting while scrolled", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 1) the picture's sides: a feather, never over its things ----
+  // Where a side of the picture shows it feathers into the dark over a few
+  // px; the rods, the pegboard and its twelve hooks show as painted (the
+  // screen with the fade and without it differ only in that feather).
+  for (const vp of [{ width: 320, height: 568 }, { width: 341, height: 568 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    await picReady(page);
+    const tag = vp.width + "x" + vp.height;
+    const g = await page.evaluate(() => {
+      const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), room = RIG.shop.room, edge = document.querySelector('[data-view="shop"] .shop-edge');
+      const fade = Math.max(parseFloat(getComputedStyle(a).getPropertyValue("--fade")) || 0, edge ? parseFloat(getComputedStyle(edge).getPropertyValue("--fade")) || 0 : 0);
+      const map = (q) => ({ x: M.a * q[0] + M.e, y: M.d * q[1] + M.f, r: M.a * q[2] + M.e, b: M.d * q[3] + M.f });
+      const hooks = [...a.querySelectorAll("[data-hook]")].map((h) => { const b = h.getBoundingClientRect(); return { x: b.left, r: b.right }; });
+      return { fade, pic: map([0, 0, 1080, 1920]), rods: map(room.things.rods.rect), peg: map(room.things.pegboard.rect), hooks, vw: innerWidth, vh: innerHeight };
+    });
+    const L = Math.max(0, g.pic.x), R = Math.min(g.vw, g.pic.r);
+    const under = g.hooks.filter((h) => h.x < L + g.fade || h.r > R - g.fade).length;
+    ok(g.hooks.length === 12 && !under && g.fade <= 4, tag + ": all twelve pegboard hooks are in plain view, none under the side fade (" + g.fade + " px)", { under, fade: g.fade, L, R, hooks: g.hooks.slice(0, 3) });
+    // the screen as it is, and with the picture's fades taken off
+    const clipOf = (q) => { const x = Math.max(0, Math.floor(q.x)), y = Math.max(0, Math.floor(q.y)); return { x, y, width: Math.max(1, Math.min(g.vw, Math.ceil(q.r)) - x), height: Math.max(1, Math.min(g.vh, Math.ceil(q.b)) - y) }; };
+    const diffOf = async (q) => {
+      const clip = clipOf(q), on = decodePng(await page.screenshot({ clip }));
+      const bare = await page.addStyleTag({ content: '[data-view="shop"] svg.shop-art{-webkit-mask-image:none!important;mask-image:none!important}[data-view="shop"] .shop-edge{display:none!important}' });
+      await page.waitForTimeout(60);
+      const off = decodePng(await page.screenshot({ clip }));
+      await bare.evaluate((n) => n.remove());
+      let worst = 0, at = null;
+      for (let y = 0; y < on.h; y++) for (let x = 0; x < on.w; x++) {
+        const X = clip.x + x + 0.5;
+        if (X < L + 5 || X > R - 5) continue;   // (the feather itself: 4 px at most, and the px it ends on)
+        const i = (y * on.w + x) * on.bpp, d = Math.max(Math.abs(on.px[i] - off.px[i]), Math.abs(on.px[i + 1] - off.px[i + 1]), Math.abs(on.px[i + 2] - off.px[i + 2]));
+        if (d > worst) { worst = d; at = [clip.x + x, clip.y + y]; }
+      }
+      return { worst, at };
+    };
+    const rods = await diffOf(g.rods), peg = await diffOf(g.peg);
+    ok(rods.worst <= 3 && peg.worst <= 3, tag + ": the rods and the pegboard show as painted, the fade on neither (most changed by it: rods " + rods.worst + ", pegboard " + peg.worst + ")", { rods, peg });
+    ok(!errors.length, tag + ": no page errors at the picture's sides", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 2) the picture's sides fade softly, the sky band's too ----
+  // Where a side of the picture shows (short phones, landscape, the column
+  // on a tablet) it never ends on a hard edge: across each side, over the
+  // px lying wholly from 36 px past it to the inner end of its 3 px feather,
+  // no px is more than 40 lighter or darker than the next (inside the
+  // picture, no more than the bare painting itself steps between the same
+  // two px, and 4 for the blend, where that is more: its rods' crisp lines
+  // stay as painted), row by row from
+  // the dock (or the sky band's top) to the six things' foot, under all
+  // four pictures; the sky band's sides and its corner on the painting are
+  // in those rows on a tablet. More than 40 px out the page is the plain
+  // dark. (A raw line of the painting past its fade, fix round 1's finding,
+  // is such a step too.)
+  for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 560 }, { width: 375, height: 548 }, { width: 768, height: 1024 }, { width: 844, height: 390 }, { width: 568, height: 320 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const tag = vp.width + "x" + vp.height, seen = [];
+    for (const id of ["golden", "bright", "rain", "night"]) {
+      await sky(page, id);
+      await picReady(page);
+      const g = await page.evaluate(() => {
+        const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), K = RIG.shop.room.keep, k = document.querySelector('[data-view="shop"] svg.shop-sky');
+        const plates = [...document.querySelectorAll('[data-view="shop"] [data-spot-label], [data-view="shop"] [data-shop-going]')].map((p) => { const b = p.getBoundingClientRect(); return [b.left - 3, b.top - 3, b.right + 3, b.bottom + 3]; });
+        const cx = document.createElement("canvas").getContext("2d"); cx.fillStyle = "#000"; cx.fillStyle = getComputedStyle(document.querySelector("[data-shop]")).backgroundColor; cx.fillRect(0, 0, 1, 1);
+        const kb = k ? k.getBoundingClientRect() : null, c = document.querySelector("[data-shop-lines]").getBoundingClientRect();
+        return { x0: M.e, x1: M.e + 1080 * M.a, top: kb && kb.height ? Math.min(kb.top, M.f) : M.f, y1: M.d * K[3] + M.f, card: c.top, plates, dock: document.querySelector(".dock").getBoundingClientRect().bottom, vw: innerWidth, dark: [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3) };
+      });
+      const img = decodePng(await page.screenshot()), Lx = (x, y) => { const i = (y * img.w + x) * img.bpp; return L4([img.px[i], img.px[i + 1], img.px[i + 2]]); };
+      // (the bare painting: no fade on its sides, nothing past them)
+      const bareCss = await page.addStyleTag({ content: '[data-view="shop"] svg.shop-art{-webkit-mask-image:none!important;mask-image:none!important}[data-view="shop"] .shop-halo{display:none!important}' });
+      await page.waitForTimeout(60);
+      const bare = decodePng(await page.screenshot()), Bx = (x, y) => { const i = (y * bare.w + x) * bare.bpp; return L4([bare.px[i], bare.px[i + 1], bare.px[i + 2]]); };
+      await bareCss.evaluate((n) => n.remove());
+      await page.waitForTimeout(60);
+      const Ld = L4(g.dark), sides = [];
+      if (g.x0 > 0.5) sides.push([-1, g.x0]);
+      if (g.x1 < g.vw - 0.5) sides.push([1, g.x1]);
+      let rows = 0, worstStep = 0, worstFar = 0, at = null;
+      for (let y = Math.ceil(Math.max(g.top, g.dock + 2)); y < Math.floor(Math.min(g.y1, g.card - 2)); y++) {
+        for (const [side, e] of sides) {
+          // (the px lying wholly in the side's treatment: from 36 px past it to
+          // its feather's inner end, 3 px in; past that the painting shows as
+          // painted, its rods' own crisp lines and all)
+          const lo = side < 0 ? e - 36 : e - 3, hi = side < 0 ? e + 3 : e + 36, xs = [];
+          for (let x = Math.max(0, Math.ceil(lo)); x + 1 <= hi && x < img.w; x++) xs.push(x);
+          if (g.plates.some((p) => y >= p[1] && y <= p[3] && Math.min(...xs) <= p[2] && Math.max(...xs) >= p[0])) continue;
+          rows++;
+          for (let k = 1; k < xs.length; k++) {
+            const a = xs[k - 1], c = xs[k], inside = side < 0 ? a >= e : c + 1 <= e, own = inside ? Math.abs(Bx(c, y) - Bx(a, y)) : 0;
+            // (measured against 40: a step the painting has itself is allowed its own size and 4)
+            const st = Math.abs(Lx(c, y) - Lx(a, y)) - Math.max(0, own + 4 - 40);
+            if (st > worstStep) { worstStep = st; at = [id, c, y]; }
+          }
+          for (let x = side < 0 ? Math.floor(e - 41) : Math.ceil(e + 40); x >= 0 && x < img.w && Math.abs(x + 0.5 - e) <= 120; x += side < 0 ? -1 : 1) worstFar = Math.max(worstFar, Lx(x, y) - Ld);
+        }
+      }
+      seen.push({ id, rows, sides: sides.length, worstStep: Math.round(worstStep), worstFar: Math.round(worstFar), at });
+    }
+    // (the whisper of tooth over the shop lifts its dark by up to about 10 at night, when the ink is light)
+    const bad = seen.filter((x) => x.rows < 60 || !x.sides || x.worstStep > 40 || x.worstFar > 14);
+    ok(!bad.length, tag + ": under all four pictures each side of the picture fades softly into the dark (largest step from one px to the next across it " + Math.max(...seen.map((x) => x.worstStep)) + ", 40 at most) and past 40 px the page is the plain dark (lightest " + Math.max(...seen.map((x) => x.worstFar)) + " over it)", seen);
+    ok(!errors.length, tag + ": no page errors at the picture's sides", errors);
+    await ctx.close();
+  }
+
+  // ---- (fix round 1) the sky meets the painting softly, and is only sky ----
+  // By day the painting's top (the door's underside) fades into the sky band
+  // over it, never a straight cut; the band draws no ridge or firs. A dark sky
+  // (dusk too) shows the lamp-lit night picture.
+  for (const [vp, ids] of [[{ width: 390, height: 844 }, ["golden", "rain", "bright"]], [{ width: 768, height: 1024 }, ["golden"]]]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const tag = vp.width + "x" + vp.height, seams = [];
+    for (const id of ids) {
+      await sky(page, id);
+      await picReady(page);
+      const g = await page.evaluate(() => {
+        const a = document.querySelector('[data-view="shop"] svg.shop-art'), M = a.getScreenCTM(), b = a.getBoundingClientRect();
+        return { top: M.f, x0: Math.max(b.left, M.e) + 24, x1: Math.min(b.right, M.e + 1080 * M.a) - 24, drawn: document.querySelectorAll('[data-view="shop"] svg.shop-sky .w-l1, [data-view="shop"] svg.shop-sky .w-l2, [data-view="shop"] svg.shop-sky .w-mist').length };
+      });
+      const img = decodePng(await page.screenshot()), row = (y) => L4(avg(pxs(img, { x: g.x0, y, r: g.x1, b: y + 1 })));
+      let step = 0, at = null;
+      for (let y = Math.max(1, Math.round(g.top) - 10); y < Math.round(g.top) + 44; y++) { const d = Math.abs(row(y) - row(y - 1)); if (d > step) { step = d; at = y; } }
+      seams.push({ id, top: Math.round(g.top), step: +step.toFixed(1), at, drawn: g.drawn, over: Math.round(row(Math.round(g.top) - 12)), under: Math.round(row(Math.round(g.top) + 44)) });
+    }
+    const bad = seams.filter((x) => x.step > 16 || x.drawn);
+    ok(!bad.length, tag + ": the painting's top fades into the sky band, no straight cut (largest step from one px row to the next: " + seams.map((x) => x.id + " " + x.step).join(", ") + "), and the band draws no ridge or firs", seams);
+    ok(!errors.length, tag + ": no page errors at the sky's join", errors);
+    await ctx.close();
+  }
   {
     const { ctx, page, errors } = await open();
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
-    await sky(page, "rain");
-    await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-going]{visibility:hidden!important}' });
-    await page.waitForTimeout(150);
-    const geo = await page.evaluate(() => { const v = document.querySelector('[data-view="shop"]'), B = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
-      return { header: B(v.querySelector(".sh-header")), lines: B(v.querySelector("[data-shop-lines]")), dock: B(document.querySelector(".dock")),
-        layers: [...v.querySelectorAll("[data-rain]")].map((e) => ({ tag: e.tagName.toLowerCase(), marks: e.querySelectorAll("path, line, rect, circle").length, bg: getComputedStyle(e).backgroundImage.slice(0, 40), op: +getComputedStyle(e).opacity })) }; });
-    const on = decodePng(await page.screenshot());
-    const hideRain = await page.addStyleTag({ content: '[data-view="shop"] [data-rain]{visibility:hidden!important}' });
-    const off = decodePng(await page.screenshot());
-    await hideRain.evaluate((n) => n.remove());
-    const diff = (b) => { let n = 0, t = 0; for (let y = Math.max(0, Math.round(b.y)); y < Math.min(on.h, Math.round(b.b)); y++) for (let x = Math.max(0, Math.round(b.x)); x < Math.min(on.w, Math.round(b.r)); x++) { const i = (y * on.w + x) * on.bpp; t++; if (Math.abs(on.px[i] - off.px[i]) + Math.abs(on.px[i + 1] - off.px[i + 1]) + Math.abs(on.px[i + 2] - off.px[i + 2]) > 6) n++; } return { n, t }; };
-    const inside = diff({ x: 0, y: geo.header.b + 1, r: on.w, b: geo.lines.y - 1 }), over = diff({ x: 0, y: geo.dock.b, r: on.w, b: geo.header.y - 1 });
-    ok(inside.n === 0 && over.n >= 0.02 * over.t, "rain falls past the door, never inside the garage: under the roof the rain marks " + inside.n + " px, over the sky " + over.n + " of " + over.t, { inside, over });
-    ok(geo.layers.length >= 1 && geo.layers.every((l) => l.marks === 0 && /repeating-linear-gradient/.test(l.bg) && l.op >= 0.5), "rain is the scenes' own fine grain, not drawn streaks", geo.layers);
-    ok(!errors.length, "no page errors in the rain", errors);
+    const got = [];
+    for (const id of ["dusk", "firstLight", "dawn"]) { await sky(page, id); const p = await picNow(page); got.push(id + " " + p.file + (p.file === p.want ? "" : " (wants " + p.want + ")")); }
+    ok(got.join() === "dusk img/shop-night.webp,firstLight img/shop-night.webp,dawn img/shop-golden.webp", "dusk and first light (dark skies, the lamps on) show the night picture; dawn the golden one (" + got.join(", ") + ")", got);
+    ok(!errors.length, "no page errors at dusk", errors);
+    await ctx.close();
+  }
+
+  // ---- picture fails: offline with an empty cache, a bad file, blocked -----
+  // The plates and taps still work on a plain dark wall from the sky's own
+  // colours; nothing throws.
+  for (const how of ["blocked", "broken"]) {
+    const { ctx, page, errors } = await open();
+    await ctx.route(/\/rigs\/img\/shop-[a-z]+\.webp/, (r) => (how === "blocked" ? r.abort() : r.fulfill({ status: 200, contentType: "image/webp", body: "not a picture" })));
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const m = await page.evaluate(() => {
+      const a = document.querySelector('[data-view="shop"] svg.shop-art'), cs = a ? getComputedStyle(a) : null;
+      const cx = document.createElement("canvas").getContext("2d"); cx.fillStyle = "#000"; cx.fillStyle = cs ? cs.backgroundColor : "#fff"; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data;
+      return { labels: document.querySelectorAll('[data-view="shop"] [data-spot-label]').length, taps: document.querySelectorAll('[data-view="shop"] svg.shop-art a rect[data-spot]').length, wall: [d[0], d[1], d[2], d[3]], rows: document.querySelectorAll("[data-shop-line]").length };
+    });
+    ok(m.labels === 6 && m.taps === 6 && m.rows >= 2, how + " picture: the six plates, six tap areas and the lines still stand", m);
+    ok(m.wall[3] === 255 && L4(m.wall) < 90, how + " picture: they stand on a plain dark wall (" + m.wall.slice(0, 3).join(",") + ")", m.wall);
+    const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true });
+    ok(u.n >= 6 && !u.bad.length, how + " picture: every plate still reads on the wall", u.bad);
+    await page.click('[data-view="shop"] [data-spot-label="pegboard"]', { timeout: 4000 }).catch(() => {});
+    await page.waitForFunction(() => location.hash === "#/gear", null, { timeout: 3000 }).catch(() => {});
+    const h1 = await page.evaluate(() => location.hash);
+    await page.evaluate(() => { location.hash = "#/"; });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const at = await onThing(page, "kayaks");
+    if (at) await page.mouse.click(at.x, at.y);
+    await page.waitForFunction(() => location.hash === "#/trips", null, { timeout: 3000 }).catch(() => {});
+    const h2 = await page.evaluate(() => location.hash);
+    ok(h1 === "#/gear" && h2 === "#/trips", how + " picture: a plate and a tap area still open their places (" + h1 + ", " + h2 + ")", [h1, h2]);
+    ok(!errors.length, how + " picture: no page errors", errors);
+    await ctx.close();
+  }
+
+  // ---- offline: the four pictures are in the shell, and come with no signal ----
+  {
+    const sw = readFileSync(resolve(ROOT, "rigs", "sw.js"), "utf8"), shell = (/const SHELL = \[([\s\S]*?)\];/.exec(sw) || [])[1] || "";
+    const four = ["shop-night", "shop-golden", "shop-bright", "shop-rain"].map((f) => "/rigs/img/" + f + ".webp");
+    ok(four.every((f) => shell.indexOf('"' + f + '"') !== -1), "sw.js SHELL lists the four pictures", four.filter((f) => shell.indexOf('"' + f + '"') === -1));
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/Los_Angeles" });
+    await fake(ctx, { days: DAYS, now: NOW });
+    const page = await ctx.newPage(); watchPics(page); await page.clock.setFixedTime(NOW);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(base, { waitUntil: "load" });
+    await page.evaluate(async () => {
+      const wait = new Promise((r) => setTimeout(() => r(null), 8000));
+      await Promise.race([navigator.serviceWorker.ready, wait]);
+      for (let i = 0; i < 80 && !navigator.serviceWorker.controller; i++) await new Promise((r) => setTimeout(r, 100));
+    });
+    const cached = await page.evaluate(async (four) => { const out = []; for (const f of four) out.push(!!(await caches.match(f))); return out; }, four);
+    ok(cached.length === 4 && cached.every(Boolean), "after one open with signal the four pictures are in the offline cache", cached);
+    await ctx.setOffline(true);
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    const p = await picNow(page), lift = await picLift(page);
+    ok(!!p.want && p.file === p.want && lift >= 20, "offline, the shop opens with its picture (" + p.file + ", the white kayak " + lift.toFixed(1) + " off the wall)", { p, lift });
+    ok(!errors.length, "no page errors offline", errors);
     await ctx.close();
   }
 
@@ -1954,77 +1907,156 @@ try {
     await ctx.close();
   }
 
-  // welcome on the shop: after Join the note sits in the sky above the room
-  for (const [vw, vh] of [[320, 568], [360, 640], [390, 844], [430, 932]]) {
-    // a trip of two cards going puts the chip in the sky band; a 60 letter crew name is the longest the box takes
-    const LONG = "Bonney Lake Cougars Fishing Crew And Friends Of The Dock";
-    // pinned: the crew has a trip, so the corkboard repaints the picture (and a fresh chip) while the note is up;
+  // welcome on the shop, on the picture (Task 4's note after the merge with
+  // Task 3R): after Join the note sits in the sky band, or where the band
+  // cannot hold it (the shortest phones), over the picture's top above its
+  // six things; it covers no plate, tap area, trip chip, dock or line, and
+  // the first screen does not scroll. Where even the picture's top over the
+  // six things is too short for it, the picture is fitted that much lower
+  // while the note is up (the taps keep their 44 px) and goes back to its
+  // own fit when the note goes. A trip going: the chip sits under the note's
+  // foot when the band cannot hold both, never on a plate. In landscape
+  // (the card below, the page scrolls) the note sits at the top of the
+  // picture, fixed on the screen, on no plate.
+  // A 60 letter crew name is the longest the box takes.
+  const LONG = "Bonney Lake Cougars Fishing Crew And Friends Of The Dock";
+  // Join (or the texted code) with the note's own stubs. late: the crew's
+  // state and the forecast land while the note is up (the forecast is held
+  // until the note shows), so the picture is fitted again under it.
+  async function welcomeJoin(vw, vh, crewName, going, late, signIn) {
+    const { ctx, page, errors } = await open({ viewport: { width: vw, height: vh } });
+    if (going) await tripGoing(ctx);
+    const calls = await crewServer(ctx, () => late ? [{ id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] }] : []);
+    let release = () => {};
+    if (late) { const gate = new Promise((r) => { release = r; }); await ctx.route(/api\.open-meteo\.com/, async (route) => { await gate; await route.fallback(); }); }
+    await ctx.route(/functions\/v1\/castai-crew/, (r) => {
+      const b = JSON.parse(r.request().postData() || "{}");
+      if (b.action !== "join") return r.fallback();
+      return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify(Object.assign({ ok: true, name: "Russell Grande", crew: crewName || "The crew", by: "Coach", nameOpen: !crewName }, b.peek ? {} : { token_hash: "h1" })) });
+    });
+    await ctx.route(/\/auth\/v1\/verify/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ access_token: "tok-123", refresh_token: "ref-123", expires_in: 3600, user: { id: "u-coach" } }) }));
+    // every refit of the picture, counted
+    const countPlace = () => page.evaluate(() => { const p = RIG.shop.place; window.__placed = 0; RIG.shop.place = function () { window.__placed++; return p.apply(this, arguments); }; });
+    if (signIn) {
+      await ctx.route(/\/auth\/v1\/otp/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" }));
+      await page.goto(base + "#/crew", { waitUntil: "load" });
+      await countPlace();
+      await page.locator("[data-phone]").fill("(253) 555-0147");
+      await page.click("[data-sendcode]");
+      await page.locator("[data-code]").fill("123456");
+      await page.click("[data-verify]");
+    } else {
+      await page.goto(base + "#/join/Ab3_dEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCd", { waitUntil: "load" });
+      await page.waitForSelector("[data-join-go]");
+      await countPlace();
+      await page.click("[data-join-go]");
+    }
+    await page.waitForSelector('[data-view="shop"]');
+    await page.waitForSelector("[data-welcome]");
+    let placed0 = 0;
+    if (late) {
+      // the forecast lands under the note: Today fills, the card may change, the picture is fitted again
+      await page.waitForTimeout(300);
+      placed0 = await page.evaluate(() => window.__placed);
+      release();
+      await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 8000 }).catch(() => {});
+    }
+    await page.waitForTimeout(500);
+    return { ctx, page, errors, calls, placed0 };
+  }
+  // The note and everything round it, as drawn now (screen px).
+  const welcomeNow = (page) => page.evaluate(() => {
+    const R = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
+    const hit = (a, b) => a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
+    const t = document.querySelector("[data-welcome]"), tb = t ? R(t) : null, v = document.querySelector('[data-view="shop"]');
+    const shop = document.querySelector("[data-shop]"), sb = R(shop), art = v.querySelector("svg.shop-art"), M = art ? art.getScreenCTM() : null;
+    const dock = R(document.querySelector(".dock")), card = document.querySelector("[data-shop-lines]"), cb = card ? R(card) : null, below = !!cb && cb.y >= sb.b - 0.5;
+    const spots = [...v.querySelectorAll("svg.shop-art a rect[data-spot]")].map((e) => ["spot " + e.getAttribute("data-spot"), R(e)]);
+    const plates = [...v.querySelectorAll("[data-spot-label]")].map((e) => ["plate " + e.getAttribute("data-spot-label"), R(e)]);
+    const others = [...document.querySelectorAll("[data-shop-going],.dock,[data-shop-lines],[data-shop-line]")].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => [e.className || e.tagName, R(e)]);
+    const band = document.querySelector("[data-rain]"), chip = document.querySelector("[data-shop-going]");
+    const chipBox = chip ? R(chip) : null, chipShown = !!chip && getComputedStyle(chip).visibility !== "hidden";
+    const nb = t ? t.querySelector("b") : null, cx = chipBox ? (chipBox.x + chipBox.r) / 2 : 0, cy = chipBox ? (chipBox.y + chipBox.b) / 2 : 0, atChip = chipBox ? document.elementFromPoint(cx, cy) : null;
+    const tops = (list) => Math.min(...list.map((x) => x[1].y));
+    const s = M ? M.a : 0, picL = M ? Math.max(sb.x, M.e) : 0, picR = M ? Math.min(sb.r, M.e + 1080 * M.a) : 0;
+    // the scale the picture's own fit gives this box (shop.js fit: the keep region, 1080 by 940, between the dock's foot and the card less 8)
+    const sFull = Math.min(shop.clientWidth / 1080, ((below || !cb ? sb.b : Math.min(sb.b, cb.y)) - 8 - dock.b) / 940);
+    const bandB = band ? R(band).b : null;
+    return { text: t ? t.textContent.replace(/\s+/g, " ").trim() : null, hash: location.hash, box: tb, h: tb ? tb.b - tb.y : 0, pos: t ? getComputedStyle(t).position : null, face: !!(t && t.querySelector(".av")),
+      noClip: !!nb && nb.scrollHeight <= nb.clientHeight + 1 && nb.scrollWidth <= nb.clientWidth + 1,
+      dockB: dock.b, bandB, bandH: bandB === null ? 0 : bandB - dock.b, below, s, sFull, picL, picR, picY: M ? M.f : 0, col: [sb.x, sb.r],
+      firstThing: Math.min(tops(spots), tops(plates)), firstPlate: tops(plates), minTap: Math.min(...spots.map((x) => Math.min(x[1].r - x[1].x, x[1].b - x[1].y))),
+      covers: tb ? spots.concat(plates, others).filter((x) => x[1].r - x[1].x > 0 && hit(tb, x[1])).map((x) => x[0]) : [],
+      chip: !!chip, chipShown, chipBox, chipTop: chip ? chip.style.top : null, top0: !!chip && chip.hasAttribute("data-top0"),
+      chipCovered: !!chip && !!tb && chipShown && hit(tb, chipBox), chipOnLabel: !!chipBox && plates.some((l) => hit(chipBox, l[1])), chipHit: !!(atChip && atChip.closest("[data-shop-going]")), chipInView: !!chipBox && chipBox.y >= 0 && chipBox.b <= innerHeight,
+      sy: scrollY, sh: document.documentElement.scrollHeight, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth,
+      inView: !!tb && tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, pin: !!document.querySelector('[data-view="shop"] [data-pin-card]'), placed: window.__placed || 0 };
+  });
+  const r1w = (v) => Math.round(v * 10) / 10;
+  // A tap puts the note away: the chip goes back to the place the picture's
+  // own fit gives it (a fresh refit leaves it there), in the sky band where
+  // the band holds it, and the picture goes back to its own fit.
+  async function welcomeAway(page, tag, going) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.click("[data-welcome]");
+    await page.waitForTimeout(250);
+    const a = await welcomeNow(page);
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    await page.waitForTimeout(250);
+    const b = await welcomeNow(page);
+    ok(a.text === null, tag + "a tap puts the note away");
+    if (going) ok(a.chipBox && !a.top0 && /px$/.test(a.chipTop) && Math.abs(a.chipBox.y - b.chipBox.y) < 0.5 && Math.abs(a.chipBox.x - b.chipBox.x) < 0.5 && (a.bandH < 44 || a.chipBox.b <= a.bandB + 0.5),
+      tag + "and the chip goes back to the picture's own place for it (" + (a.chipBox ? r1w(a.chipBox.y) + " to " + r1w(a.chipBox.b) : "none") + (a.bandH >= 44 ? ", in the sky band to " + r1w(a.bandB) : "") + ")", { a: [a.chipBox, a.chipTop, a.top0, a.bandB], b: b.chipBox });
+    ok(Math.abs(a.s - a.sFull) < 0.002 && Math.abs(a.s - b.s) < 0.0005, tag + "and the picture is back to its own fit (scale " + a.s.toFixed(4) + ", its own " + a.sFull.toFixed(4) + ")", { s: a.s, sFull: a.sFull, after: b.s });
+  }
+
+  // a phone held upright
+  for (const [vw, vh, few] of [[320, 568], [341, 568, 1], [360, 640], [375, 667, 1], [390, 844], [430, 932]]) {
+    // late: the crew's state and the forecast land while the note is up (the picture is fitted again, the chip with it);
     // signIn: in by the texted code ("You are signed in."), not a link
-    for (const [crewName, going, pinned, signIn] of [["ZZTEST crew", false], ["", false], [LONG, false], ["ZZTEST crew", true], [LONG, true], ["ZZTEST crew", true, true], ["", true, true, true]]) {
-      const { ctx, page, errors } = await open({ viewport: { width: vw, height: vh } });
-      if (going) await tripGoing(ctx);
-      const calls = await crewServer(ctx, () => pinned ? [{ id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] }] : []);
-      await ctx.route(/functions\/v1\/castai-crew/, (r) => {
-        const b = JSON.parse(r.request().postData() || "{}");
-        if (b.action !== "join") return r.fallback();
-        return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
-          body: JSON.stringify(Object.assign({ ok: true, name: "Russell Grande", crew: crewName || "The crew", by: "Coach", nameOpen: !crewName }, b.peek ? {} : { token_hash: "h1" })) });
-      });
-      await ctx.route(/\/auth\/v1\/verify/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ access_token: "tok-123", refresh_token: "ref-123", expires_in: 3600, user: { id: "u-coach" } }) }));
-      if (signIn) {
-        await ctx.route(/\/auth\/v1\/otp/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" }));
-        await page.goto(base + "#/crew", { waitUntil: "load" });
-        await page.locator("[data-phone]").fill("(253) 555-0147");
-        await page.click("[data-sendcode]");
-        await page.locator("[data-code]").fill("123456");
-        await page.click("[data-verify]");
-      } else {
-        await page.goto(base + "#/join/Ab3_dEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCd", { waitUntil: "load" });
-        await page.waitForSelector("[data-join-go]");
-        await page.click("[data-join-go]");
-      }
-      await page.waitForSelector('[data-view="shop"]');
-      await page.waitForSelector("[data-welcome]");
-      // the crew's trip lands while the note is up: the picture is painted again, with a new chip
-      if (pinned) await page.waitForSelector('[data-view="shop"] [data-pin-card]');
-      await page.waitForTimeout(500);
-      const w = await page.evaluate(() => {
-        const R = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
-        const t = document.querySelector("[data-welcome]"), tb = R(t);
-        const hit = (a, b) => a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
-        const things = [...document.querySelectorAll('[data-view="shop"] svg a')].map((e) => ["spot " + ((e.querySelector("[data-spot]") || {}).getAttribute?.("data-spot")), R(e)])
-          .concat([...document.querySelectorAll("[data-shop-going],.dock,[data-shop-lines],[data-shop-line],[data-spot-label]")].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => [e.className || e.tagName, R(e)])).filter((x) => x[1].r - x[1].x > 0);
-        const band = document.querySelector("[data-rain]"), chip = document.querySelector("[data-shop-going]");
-        const chipBox = chip ? R(chip) : null, chipShown = !!chip && getComputedStyle(chip).visibility !== "hidden";
-        const nb = t.querySelector("b"), cx = chipBox ? (chipBox.x + chipBox.r) / 2 : 0, cy = chipBox ? (chipBox.y + chipBox.b) / 2 : 0, atChip = chipBox ? document.elementFromPoint(cx, cy) : null;
-        return { noClip: nb.scrollHeight <= nb.clientHeight + 1 && nb.scrollWidth <= nb.clientWidth + 1, chipOnLabel: !!chipBox && [...document.querySelectorAll("[data-spot-label]")].some((l) => hit(chipBox, R(l))), chipHit: !!(atChip && atChip.closest("[data-shop-going]")), chipInView: !!chipBox && chipBox.y >= 0 && chipBox.b <= innerHeight,
-          text: t.textContent.replace(/\s+/g, " ").trim(), hash: location.hash, box: tb, bandB: band ? R(band).b : null, h: tb.b - tb.y, chip: !!chip, chipShown, chipBox,
-          chipCovered: !!chip && chipShown && hit(tb, chipBox), covers: things.filter((x) => hit(tb, x[1])).map((x) => x[0]), sy: scrollY, sh: document.documentElement.scrollHeight, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth,
-          inView: tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, face: !!t.querySelector(".av"), pin: !!document.querySelector('[data-view="shop"] [data-pin-card]') };
-      });
-      const tag = vw + "x" + vh + (signIn ? " signed in" : crewName === LONG ? " long name" : crewName ? " named" : " unnamed") + (going ? " going" : "") + (pinned ? " crew trip pinned" : "") + ": ";
+    const cases = few ? [[LONG, true], ["ZZTEST crew", false], ["ZZTEST crew", true, true]]
+      : [["ZZTEST crew", false], ["", false], [LONG, false], ["ZZTEST crew", true], [LONG, true], ["ZZTEST crew", true, true], ["", true, true, true]];
+    for (const [crewName, going, late, signIn] of cases) {
+      const { ctx, page, errors, calls, placed0 } = await welcomeJoin(vw, vh, crewName, going, late, signIn);
+      const w = await welcomeNow(page);
+      const tag = vw + "x" + vh + (signIn ? " signed in" : crewName === LONG ? " long name" : crewName ? " named" : " unnamed") + (going ? " going" : "") + (late ? ", crew and forecast land under the note" : "") + ": ";
       ok(w.hash === "#/", tag + (signIn ? "the code" : "Join") + " lands on the shop, not Hot Trips", w.hash);
-      ok(w.text === (signIn ? "You are signed in." : "You are in, Russell." + (crewName ? " Welcome to " + crewName + "." : "")), tag + "the note says who is in" + (signIn ? "" : crewName ? " and the crew's name" : ", and no crew name is made up") , w.text);
-      ok(!pinned || (calls.state > 0 && w.pin), tag + "the crew's trip is on the corkboard (the picture was painted again under the note)", { state: calls.state, pin: w.pin });
+      ok(w.text === (signIn ? "You are signed in." : "You are in, Russell." + (crewName ? " Welcome to " + crewName + "." : "")), tag + "the note says who is in" + (signIn ? "" : crewName ? " and the crew's name" : ", and no crew name is made up"), w.text);
+      ok(!late || (calls.state > 0 && !w.pin && w.placed > placed0), tag + "the crew's state and the forecast landed while the note was up: the picture was fitted again under it (the corkboard pins nothing: Task 3R)", { state: calls.state, pin: w.pin, placed: [placed0, w.placed] });
       ok(!/crew's week/.test(w.text), tag + "never the crew's week on the shop");
       ok(w.covers.length === 0 && w.inView, tag + "the note covers no plate, tap spot, trip chip, dock or line", w);
-      ok(w.bandB && w.box.b <= w.bandB + 0.5 && w.box.y >= 0, tag + "the note sits inside the sky band (bottom " + Math.round(w.box.b) + " of " + Math.round(w.bandB) + "), one line (" + Math.round(w.h) + "px)", w);
-      ok(!going || (w.chip && w.chipShown && w.chipHit && w.chipInView && !w.chipOnLabel && !w.chipCovered), tag + "a trip going: the chip stays visible, in view, and a tap at its centre lands on it (the note does not cover it)", w);
+      ok(w.box.y >= w.dockB - 0.5 && w.box.b <= w.firstThing + 0.5 && (w.bandH < w.h + 4 || w.box.b <= w.bandB + 0.5) && (w.bandH >= w.h + 4 || w.picY <= w.box.y + 0.5),
+        tag + (w.bandH >= w.h + 4 ? "the note sits in the sky band (" + r1w(w.box.y) + " to " + r1w(w.box.b) + ", the band to " + r1w(w.bandB) + ")" : "the band cannot hold it (" + r1w(Math.max(0, w.bandH)) + " px): the note sits over the picture's top (" + r1w(w.box.y) + " to " + r1w(w.box.b) + "), above its six things (the first at " + r1w(w.firstThing) + ")") + ", " + Math.round(w.h) + " px tall", w);
+      ok(w.minTap >= 44 - 0.01, tag + "while the note is up every tap area is still at least 44 by 44 (" + r1w(w.minTap) + ", scale " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + ")", { minTap: w.minTap, s: w.s, sFull: w.sFull });
+      ok(!going || (w.chip && w.chipShown && w.chipHit && w.chipInView && !w.chipOnLabel && !w.chipCovered), tag + "a trip going: the chip stays visible, in view, on no plate, and a tap at its centre lands on it (the note does not cover it)", w);
       ok(crewName === LONG || w.noClip, tag + "the crew's name is shown whole, not cut by an ellipsis", w);
       ok(w.sh <= w.vh && w.sw <= w.vw, tag + "the first screen still does not scroll", w);
-      if (vw === 390 && !crewName && !pinned) {
-        await page.click("[data-welcome]");
-        ok(await page.locator("[data-welcome]").count() === 0, "a tap puts the note away");
-      }
-      if (pinned) {
-        // the note goes: the chip is back where the picture put it, in the sky band
-        await page.click("[data-welcome]");
-        const back = await page.evaluate(() => {
-          const c = document.querySelector("[data-shop-going]"), b = c && c.getBoundingClientRect(), band = document.querySelector("[data-rain]");
-          return c ? { top0: c.hasAttribute("data-top0"), top: c.style.top, y: b.top, b: b.bottom, bandB: band ? band.getBoundingClientRect().bottom : null } : null;
-        });
-        ok(await page.locator("[data-welcome]").count() === 0 && back && !back.top0 && /%$/.test(back.top) && back.bandB && back.b <= back.bandB + 0.5, tag + "a tap puts the note away and the chip goes back to its place in the sky", back);
-      }
+      await welcomeAway(page, tag, going);
+      ok(!errors.length, tag + "no page errors", errors);
+      await ctx.close();
+    }
+  }
+  // landscape: the card below the picture, the page scrolls
+  for (const [vw, vh] of [[844, 390], [568, 320]]) {
+    for (const [crewName, going, late] of [[LONG, true], ["ZZTEST crew", false], ["ZZTEST crew", true, true]]) {
+      const { ctx, page, errors, calls, placed0 } = await welcomeJoin(vw, vh, crewName, going, late);
+      const w = await welcomeNow(page);
+      const tag = vw + "x" + vh + (crewName === LONG ? " long name" : " named") + (going ? " going" : "") + (late ? ", crew and forecast land under the note" : "") + ": ";
+      ok(w.hash === "#/" && w.text === "You are in, Russell. Welcome to " + crewName + ".", tag + "Join lands on the shop and the note says who is in and the crew's name", w.text);
+      ok(!late || (calls.state > 0 && !w.pin && w.placed > placed0), tag + "the crew's state and the forecast landed while the note was up: the picture was fitted again under it", { state: calls.state, placed: [placed0, w.placed] });
+      const covers = w.covers.filter((c) => !/^spot /.test(c));
+      ok(w.below && w.box.y >= w.dockB - 0.5 && w.box.y <= w.dockB + 6 && Math.abs((w.box.x + w.box.r) / 2 - (w.picL + w.picR) / 2) < 1 && w.box.x >= w.col[0] + 16 - 0.5 && w.box.r <= w.col[1] - 16 + 0.5 && !covers.length && w.inView,
+        tag + "the note sits at the top of the picture, centred on it, a toast's width in the column (" + r1w(w.box.x) + " to " + r1w(w.box.r) + "; the picture " + r1w(w.picL) + " to " + r1w(w.picR) + "; from " + r1w(w.box.y) + " under the dock), on no plate, chip, dock or line", w);
+      ok(w.firstPlate >= w.box.b - 0.5, tag + "every plate lies under the note (the first at " + r1w(w.firstPlate) + ", the note's foot " + r1w(w.box.b) + ")", w);
+      ok(!going || (w.chip && w.chipShown && w.chipHit && w.chipInView && !w.chipOnLabel && !w.chipCovered), tag + "a trip going: the chip stays visible, in view, on no plate, and a tap at its centre lands on it", w);
+      ok(crewName === LONG || w.noClip, tag + "the crew's name is shown whole, not cut by an ellipsis", w);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(200);
+      const sc = await welcomeNow(page);
+      ok(sc.sy > 40 && sc.pos === "fixed" && sc.box && Math.abs(sc.box.y - w.box.y) < 0.5 && Math.abs(sc.box.x - w.box.x) < 0.5 && sc.inView,
+        tag + "the note is fixed on the screen like other toasts: scrolled down " + Math.round(sc.sy) + " px it stays where it was", { pos: sc.pos, before: w.box, after: sc.box });
+      await welcomeAway(page, tag, going);
       ok(!errors.length, tag + "no page errors", errors);
       await ctx.close();
     }

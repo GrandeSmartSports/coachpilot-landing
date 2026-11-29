@@ -33,6 +33,9 @@ const BARE_ONLY = new URL(self.registration.scope).pathname === "/rigs";
 // library.js is CastAI's knots and casts (written by
 // scripts/import-castai-library.mjs), and guides.js the Rig Card's own
 // guides, gear and About the fish; both load after the first screen.
+// The four shop pictures (rigs/img/shop-*.webp, one per light) are the
+// first screen itself: the sky's own one is shown at once, the others when
+// their sky comes, so all four must be here for a pier with no signal.
 const SHELL = [
   "/rigs/index.html",
   "/rigs/kit.css",
@@ -55,7 +58,11 @@ const SHELL = [
   "/rigs/rules.js",
   "/rigs/waters.js",
   "/rigs/lakes.js",
-  "/rigs/lakefish.js"
+  "/rigs/lakefish.js",
+  "/rigs/img/shop-golden.webp",
+  "/rigs/img/shop-bright.webp",
+  "/rigs/img/shop-rain.webp",
+  "/rigs/img/shop-night.webp"
 ];
 
 // Nice to have. One of these failing should not cost the offline story.
