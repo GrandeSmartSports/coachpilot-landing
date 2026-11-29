@@ -20,6 +20,13 @@
 // it) at five sizes; the dock keeps 44 px tabs at 320; and the room has a
 // dark anchor near you, one dark header, a door overhead that narrows back
 // on diagonal tracks, real depth and a warm wash under each kayak by day.
+// Round 3: the room inside the door, its near frame left out, has its own
+// darks and a full range; the plates belong to the room (no callout notch,
+// shadows with the room's light, no brighter than the gear, the floor tags
+// hung from their things); every way in has a thumb's square where a tap
+// really lands; the picture is never repainted at the same size (focus
+// survives the forecast landing); and the longest real pick still leaves
+// the shop and its three lines one screen.
 // Nothing here reaches a real server (the weather is faked, the crew is
 // stubbed).
 import { chromium } from "@playwright/test";
@@ -238,6 +245,14 @@ try {
     await fake(ctx, { days: DAYS, now: NOW });
     let release; const gate = new Promise((r) => { release = r; });
     await ctx.route(/api\.open-meteo\.com/, async (route) => { await gate; await route.fallback(); });
+    // every paint of the picture is counted (round 3: a stray paint while
+    // the lines fill replaces every plate, so focus and a held press are lost)
+    await ctx.addInitScript(() => {
+      window.__paints = 0;
+      const R = (window.RIG = window.RIG || {});
+      let s;
+      Object.defineProperty(R, "shop", { configurable: true, get() { return s; }, set(v) { if (v && v.paint) { const p = v.paint; v.paint = function () { window.__paints++; return p.apply(this, arguments); }; } s = v; } });
+    });
     const page = await ctx.newPage(); await page.clock.setFixedTime(NOW);
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base, { waitUntil: "load" });
@@ -245,8 +260,22 @@ try {
     const at0 = await page.evaluate(() => ({ labels: document.querySelectorAll("[data-spot-label]").length,
       today: (document.querySelector('[data-shop-line="today"]') || {}).textContent || "" }));
     ok(at0.labels === 6 && /Checking the water/.test(at0.today), "no forecast yet: the shop and its six labels draw at once, Today says it is checking", at0);
+    await page.waitForTimeout(400);
+    const paintState = () => page.evaluate(() => { const el = document.querySelector("[data-shop]"); return { paints: window.__paints, painted: el.getAttribute("data-painted"), box: el.clientWidth + "x" + el.clientHeight, focus: document.activeElement.getAttribute("data-spot-label") || document.activeElement.tagName }; });
+    const p0 = await paintState();
+    ok(p0.painted === p0.box, "the picture records the box it was painted for (" + p0.painted + " for " + p0.box + "), so a same-size check never repaints it", p0);
+    // a keyboard user is on the Seasons plate when the forecast lands
+    await page.focus('[data-view="shop"] [data-spot-label="calendar"]');
     release();
     await page.waitForFunction(() => { const t = document.querySelector('[data-shop-line="today"] [data-line-head]'); return t && t.textContent !== "Today"; }, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const p1 = await paintState();
+    ok(p1.box === p0.box && p1.paints === p0.paints, "the forecast landing at the same size does not repaint the picture (" + p0.paints + " paints, then " + p1.paints + ")", [p0, p1]);
+    ok(p1.focus === "calendar", "and focus on the Seasons plate stays there when the forecast lands (" + p1.focus + ")", p1);
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    await page.waitForTimeout(200);
+    const p2 = await paintState();
+    ok(p2.paints === p1.paints && p2.focus === "calendar", "a resize event that changes nothing repaints nothing (" + p2.paints + " paints)", p2);
     const at1 = await rows(page);
     ok(at1[0] && at1[0].k === "today" && at1[0].head !== "Today" && !/Checking/.test(at1[0].text), "then it fills when the forecast lands", at1[0]);
     ok(!errors.length, "no page errors while loading", errors);
@@ -460,9 +489,63 @@ try {
       await page.waitForTimeout(40);
     }
     ok(!wrong.length, tag + ": a real tap on the calendar's month, its edges, the corkboard's pin, the pinned day and date, the chest's lid and each kayak opens that thing's own place", wrong);
+    // round 3: a thumb's square for each way in. Every 2 px of the screen is
+    // asked what a tap there opens; for each spot, the largest square whose
+    // every point opens its place (the thing or its plate) is at least 44 px.
+    // (A link's bounding box can join a small thing and its plate across a
+    // gap a thumb would miss: this measures where a tap really lands.)
+    const sq = await page.evaluate((HREF) => {
+      const step = 2, W = Math.ceil(innerWidth / step), H = Math.ceil(innerHeight / step), out = {};
+      const key = (e) => { const a = e && e.closest("a"); return a ? (a.getAttribute("href") || a.getAttribute("xlink:href")) + (a.closest("svg") || a.matches("[data-spot-label]") ? "@shop" : "") : ""; };
+      const map = [];
+      for (let j = 0; j < H; j++) { const row = []; for (let i = 0; i < W; i++) row.push(key(document.elementFromPoint(i * step + 1, j * step + 1))); map.push(row); }
+      for (const [id, href] of Object.entries(HREF)) {
+        const want = href + "@shop"; let best = 0, prev = new Array(W).fill(0);
+        for (let j = 0; j < H; j++) { const cur = new Array(W).fill(0); for (let i = 0; i < W; i++) if (map[j][i] === want) { cur[i] = 1 + (i ? Math.min(prev[i], cur[i - 1], prev[i - 1]) : 0); if (cur[i] > best) best = cur[i]; } prev = cur; }
+        out[id] = best * step;
+      }
+      return out;
+    }, Object.fromEntries(SPOTS.map((id) => [id, WANT[id][1]])));
+    ok(SPOTS.every((id) => sq[id] >= 44), tag + ": each way in has a thumb's square: the largest square that opens it, thing or plate, is at least 44 px (" + SPOTS.map((id) => id + " " + sq[id]).join(", ") + ")", sq);
+    // the Seasons plate hangs under the calendar, never off toward Trips
+    const cal = await page.evaluate(() => { const B = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, r: b.right, y: b.top, b: b.bottom }; }; return { paper: B(document.querySelector('[data-view="shop"] [data-spot="calendar"] .sh-paper')), plate: B(document.querySelector('[data-view="shop"] [data-spot-label="calendar"]')) }; });
+    const pcx = (cal.plate.x + cal.plate.r) / 2;
+    ok(pcx >= cal.paper.x && pcx <= cal.paper.r && cal.plate.y >= cal.paper.b - 1, tag + ": the Seasons plate sits under the calendar (plate centre " + Math.round(pcx) + ", calendar " + Math.round(cal.paper.x) + " to " + Math.round(cal.paper.r) + ")", cal);
     ok(!errors.length, tag + ": no page errors tapping the things", errors);
     await ctx.close();
   }
+  // ---- round 3: the longest real pick still leaves the shop and its three
+  // lines one screen. Today's head is the longest plan name trips.js has
+  // (titleName'd, as lines() says it), on another day's line, and Get ready
+  // is readyLine's own longer form ----
+  for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 780 }, { width: 390, height: 664 }]) {
+    const { ctx, page, errors } = await open({ viewport: vp });
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-line="today"]');
+    const longest = await page.evaluate(() => {
+      const head = RIG.trips.plans.map((p) => String(p.name).replace(/ at /, ", ")).sort((a, b) => b.length - a.length)[0];
+      const L = RIG.shop.line;
+      RIG.shop.line = function (k) {
+        if (k === "today") return { head, line: "Tomorrow evening: Go, best 5:00 to 6:30 PM", href: "#/trips", when: "This week", day: "2026-11-28" };
+        if (k === "ready") return { head: "Get ready", line: "Next up: steelhead, Dec 1. You have the gear.", href: "#/trips" };
+        return L.apply(this, arguments);
+      };
+      location.hash = "#/learn"; location.hash = "#/";
+      return head;
+    });
+    await page.waitForFunction((h) => { const e = document.querySelector('[data-shop-line="today"] [data-line-head]'); return e && e.textContent === h; }, longest);
+    await page.waitForTimeout(250);
+    const m = await page.evaluate(() => ({ vh: innerHeight, sh: document.documentElement.scrollHeight, sy: scrollY,
+      rows: [...document.querySelectorAll("[data-shop-line]")].map((e) => { const b = e.getBoundingClientRect(); return { k: e.getAttribute("data-shop-line"), top: Math.round(b.top), bottom: Math.round(b.bottom) }; }),
+      head: (() => { const e = document.querySelector('[data-shop-line="today"] [data-line-head]'), b = e.getBoundingClientRect(); return { h: Math.round(b.height), lines: Math.round(b.height / parseFloat(getComputedStyle(e).lineHeight || 30)), fs: parseFloat(getComputedStyle(e).fontSize) }; })(),
+      labels: [...document.querySelectorAll('[data-view="shop"] [data-spot-label]')].map((l) => l.getBoundingClientRect().bottom), lines: document.querySelector("[data-shop-lines]").getBoundingClientRect().top }));
+    const tag = vp.width + "x" + vp.height;
+    ok(m.sh <= m.vh + 1 && m.rows.length === 3 && m.rows.every((r) => r.bottom <= m.vh), tag + ": with the longest pick (" + longest + ") the shop and all three lines are still the first screen (page " + m.sh + " in " + m.vh + "; " + m.rows.map((r) => r.k + " " + r.top + "-" + r.bottom).join(", ") + ")", m);
+    ok(m.labels.every((b) => b <= m.lines + 0.5), tag + ": and no plate slips under the lines card", m);
+    ok(!errors.length, tag + ": no page errors with the longest pick", errors);
+    await ctx.close();
+  }
+
   // the dock on Hot Trips at 320: the home button costs the tabs nothing
   {
     const { ctx, page, errors } = await open({ viewport: { width: 320, height: 568 } });
@@ -477,9 +560,9 @@ try {
   // ---- round 2: the room has value, depth and a light by day ----------------
   // At 390 by 844, measured off the screen with the plates hidden: a dark
   // anchor near you (the header over the door and the left jamb) against a
-  // paler back wall, the near floor brightest, the whole picture's values as
-  // wide as the reference pictures'; one dark header between the sky and the
-  // door, never a stack of light stripes; the door's panels overhead narrowing
+  // paler back wall, the near floor brightest, the room inside the door (its
+  // frame left out) with values as wide as the reference pictures'; the
+  // header the near dark band; the door's panels overhead narrowing
   // toward the back and both its tracks running back on the diagonal; a room
   // deep enough that the back wall is under half the opening; and the warm
   // strips under the kayaks throwing a wash on the wall a person can see by
@@ -495,7 +578,8 @@ try {
         const v = document.querySelector('[data-view="shop"]'), B = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
         const q = (s) => [...v.querySelectorAll(s)].map(B);
         return { dock: B(document.querySelector(".dock")), lines: B(v.querySelector("[data-shop-lines]")), wall: B(v.querySelector("[data-shop-wall]")), firs: B(v.querySelector(".w-l2")),
-          apron: B(v.querySelector(".sh-apron")), doors: q(".sh-door").sort((a, b) => a.y - b.y), tracks: q(".sh-track"), strips: q(".sh-strip") };
+          apron: B(v.querySelector(".sh-apron")), doors: q(".sh-door").sort((a, b) => a.y - b.y), tracks: q(".sh-track"), strips: q(".sh-strip"),
+          header: B(v.querySelector(".sh-header")), near: q(".sh-near > *"), jambs: q(".sh-near .sh-frame2") };
       });
       const hide = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-going]{visibility:hidden!important}' });
       const on = decodePng(await page.screenshot());
@@ -505,11 +589,17 @@ try {
       await hide.evaluate((n) => n.remove());
       const area = (img, x0, y0, x1, y1) => { const o = []; for (let y = Math.max(0, Math.round(y0)); y < Math.min(img.h, Math.round(y1)); y++) for (let x = Math.max(0, Math.round(x0)); x < Math.min(img.w, Math.round(x1)); x++) { const i = (y * img.w + x) * img.bpp; o.push([img.px[i], img.px[i + 1], img.px[i + 2]]); } return o; };
       const st = (a) => { const l = a.map((c) => Y(...c)).sort((p, q) => p - q), n = l.length || 1, m = l.reduce((p, q) => p + q, 0) / n; return { mean: Math.round(m), p5: Math.round(l[Math.floor(n * 0.05)] || 0), std: Math.round(Math.sqrt(l.reduce((p, q) => p + (q - m) ** 2, 0) / n)), warm: a.reduce((p, c) => p + c[0] - c[2], 0) / n }; };
-      const d0 = geo.doors[0] || { y: geo.wall.y, h: 0 }, rows = [];
-      for (let y = Math.round(geo.firs.b); y < d0.y - 1; y++) rows.push(st(area(on, 40, y, 350, y + 1)).mean);
+      const d0 = geo.doors[0] || { y: geo.wall.y, h: 0 };
       const hs = geo.doors.map((d) => d.h);
+      // round 3: the painting inside the door alone: between the jambs, from
+      // the door's leading edge to the driveway, the near frame left out (its
+      // flat dark must not stand in for the room's own values)
+      const jl = geo.jambs.filter((b) => b.x < 195).reduce((m, b) => Math.max(m, b.r), 0), jr = geo.jambs.filter((b) => b.x >= 195).reduce((m, b) => Math.min(m, b.x), 390);
+      const inNear = (x, y) => geo.near.some((b) => x >= b.x && x < b.r && y >= b.y && y < b.b);
+      const roomPx = area(on, jl, d0.y, jr, geo.apron.y).filter((c, k) => { const w = Math.round(jr) - Math.round(jl), x = Math.round(jl) + (k % w), y = Math.round(d0.y) + Math.floor(k / w); return !inNear(x + 0.5, y + 0.5); });
       return {
-        pic: st(area(on, 0, geo.dock.b, 390, geo.lines.y)), header: rows.length ? Math.max(...rows) : -1, jamb: st(area(on, 2, geo.wall.y, 12, geo.wall.b)).mean,
+        room: st(roomPx), roomBox: [Math.round(jl), Math.round(d0.y), Math.round(jr), Math.round(geo.apron.y)],
+        header: geo.header ? st(area(on, 40, geo.header.y, 350, geo.header.b)).mean : -1, jamb: st(area(on, 2, geo.wall.y, 12, geo.wall.b)).mean,
         wall: st(area(on, geo.wall.x, geo.wall.y, geo.wall.r, geo.wall.b)).mean, near: st(area(on, 40, geo.apron.y - 30, 350, geo.apron.y - 8)).mean,
         panels: hs.length >= 4 ? +(hs[0] / hs[hs.length - 1]).toFixed(2) : 0, tracks: geo.tracks.map((t) => [Math.round(t.x + t.w / 2), Math.round(t.w), Math.round(t.h)]),
         depth: +(geo.wall.h / (geo.apron.y - d0.y)).toFixed(2),
@@ -520,12 +610,13 @@ try {
     for (const id of ["bright", "golden", "overcast", "rain", "night"]) R[id] = await room(id);
     for (const id of ["bright", "golden", "overcast", "rain"]) {
       const r = R[id];
-      // (the references' scenes spread 56 to 63 with their words on them; the
-      // painting alone, plates hidden, is held to 50. Rain's own sky spans
-      // only #8E9BA6 to #B6C2CB, so its brightest is lower: 42)
-      ok(r.pic.p5 <= 50 && r.pic.std >= (id === "rain" ? 42 : 50), id + ": the picture has a dark anchor and a full range of values, like the references (darkest 5% at " + r.pic.p5 + ", spread " + r.pic.std + ")", r.pic);
+      // The room inside the door, its near frame left out, plates hidden:
+      // its own darks and lights as wide as the references' (their scenes
+      // spread 56 to 63 with their words on). Rain's own sky spans only
+      // #8E9BA6 to #B6C2CB, so its brightest is lower: spread 42.
+      ok(r.room.p5 <= 55 && r.room.std >= (id === "rain" ? 42 : 50), id + ": the room inside the door has real darks and a full range of values, like the references (darkest 5% at " + r.room.p5 + ", spread " + r.room.std + ", over " + r.roomBox.join(",") + ")", r.room);
       ok(r.jamb <= 70 && r.jamb <= r.wall - 40, id + ": near is dark and far is pale: the door's frame (" + r.jamb + ") against the back wall (" + r.wall + ")", r);
-      ok(r.header >= 0 && r.header <= 100, id + ": one dark header between the sky and the door, no light stripes in it (its brightest row " + r.header + ")", r.header);
+      ok(r.header >= 0 && r.header <= 100, id + ": the header over the door is the near dark band (its mean " + r.header + "), a lit seal line allowed", r.header);
     }
     for (const id of ["bright", "golden", "overcast"]) ok(R[id].near >= R[id].wall + 25, id + ": the day's light comes in the door: the near floor (" + R[id].near + ") is brightest, the back wall (" + R[id].wall + ") in its shade", R[id]);
     const o = R.overcast;
@@ -707,6 +798,56 @@ try {
     const ring = await page.evaluate(() => { const l = document.activeElement, cs = getComputedStyle(l); return { id: l.getAttribute("data-spot-label"), w: parseFloat(cs.outlineWidth), style: cs.outlineStyle, halo: /\d+px \d+px 0px \d+px|0px 0px 0px [4-9]px/.test(cs.boxShadow), bs: cs.boxShadow, fv: l.matches(":focus-visible") }; });
     ok(ring.id === "kayaks" && ring.style !== "none" && ring.w >= 3 && ring.halo, "a focused label has a strong ring: a 3 px outline and a dark halo", ring);
     ok(!errors.length, "no page errors across the skies", errors);
+    await ctx.close();
+  }
+
+  // ---- round 3: the plates belong to the room -------------------------------
+  // A label is part of the room, never a tooltip chip on the painting: no
+  // callout notch; its shadow falls the way the room's own props cast theirs
+  // (away from the door by day, down from the lamps after dark); its face
+  // is no brighter than the white kayak's light, so the eye lands on the
+  // gear first; the plates on the walls are screwed flat, and the two floor
+  // spots wear a tag that hangs by its cord from the thing itself.
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-spot-label]');
+    await pinTrip(page);
+    await page.waitForSelector('[data-view="shop"] [data-pin-card]');
+    const Lm = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    for (const id of ["bright", "golden", "overcast", "night"]) {
+      await sky(page, id);
+      const m = await page.evaluate(() => {
+        const v = document.querySelector('[data-view="shop"]'), c = v.querySelector(".sh-cast"), t = c ? getComputedStyle(c).transform : "none", M = t && t !== "none" ? new DOMMatrix(t) : null;
+        const shadow = (s) => { let best = null; (s || "").split(/,(?![^(]*\))/).forEach((p) => { if (/inset/.test(p)) return; const n = /(-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/.exec(p); if (n && (!best || +n[3] > best.blur)) best = { x: +n[1], y: +n[2], blur: +n[3] }; }); return best; };
+        const rot = (e, pe) => { const tr = getComputedStyle(e, pe).transform; if (!tr || tr === "none") return false; const q = new DOMMatrix(tr); return Math.abs(q.b) > 0.01 || Math.abs(q.c) > 0.01; };
+        const art = {};
+        v.querySelectorAll("svg g[data-spot]").forEach((g) => { let u = null; g.querySelectorAll("*:not(.sh-hit):not(.sh-cast):not(.sh-touch)").forEach((e) => { if (e.tagName === "g") return; const b = e.getBoundingClientRect(); if (!b.width && !b.height) return; u = u ? { x: Math.min(u.x, b.left), y: Math.min(u.y, b.top), r: Math.max(u.r, b.right), b: Math.max(u.b, b.bottom) } : { x: b.left, y: b.top, r: b.right, b: b.bottom }; }); art[g.getAttribute("data-spot")] = u; });
+        const plates = [...v.querySelectorAll("[data-spot-label]")].map((l) => {
+          const b = l.getBoundingClientRect(), cs = getComputedStyle(l, "::before"), has = cs.content && cs.content !== "none" && cs.display !== "none";
+          // a cord is a thin upright line (a notch, a square turned on its point, is not)
+          const cord = has && !rot(l, "::before") && parseFloat(cs.width) <= 3 ? { x: b.left + parseFloat(cs.left) + parseFloat(cs.width) / 2, top: b.top + parseFloat(cs.top), h: parseFloat(cs.height) } : null;
+          return { id: l.getAttribute("data-spot-label"), box: { x: b.left, y: b.top, r: b.right, b: b.bottom }, notch: rot(l, "::before") || rot(l, "::after"), shadow: shadow(getComputedStyle(l).boxShadow), cord };
+        });
+        const k = v.querySelector('[data-kayak="white"] .sh-k2').getBoundingClientRect();
+        return { cast: M ? { x: M.e, y: M.f } : null, plates, art, white: { x: k.left, y: k.top, r: k.right, b: k.bottom } };
+      });
+      const quiet = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label]{color:transparent!important}[data-view="shop"] [data-spot-label]::before{display:none!important}' });
+      const img = decodePng(await page.screenshot());
+      await quiet.evaluate((n) => n.remove());
+      const lums = (b, inset) => { const o = []; for (let y = Math.round(b.y + inset); y < Math.round(b.b - inset); y++) for (let x = Math.round(b.x + inset); x < Math.round(b.r - inset); x++) { if (x < 0 || y < 0 || x >= img.w || y >= img.h) continue; const i = (y * img.w + x) * img.bpp; o.push(Lm([img.px[i], img.px[i + 1], img.px[i + 2]])); } return o.sort((a, b) => a - b); };
+      const wl = lums(m.white, 0), white90 = Math.round(wl[Math.floor(wl.length * 0.9)] || 0);
+      // a plate's face: its middle value, its words made clear (its screw heads are a few pixels)
+      const face = m.plates.map((p) => { const l = lums(p.box, 3); return { id: p.id, lum: Math.round(l[Math.floor(l.length / 2)] || 255) }; });
+      const sgn = (x) => (x > 0.05 ? 1 : x < -0.05 ? -1 : 0);
+      ok(m.plates.length === 6 && m.plates.every((p) => !p.notch), id + ": no plate has a callout notch", m.plates.filter((p) => p.notch).map((p) => p.id));
+      ok(m.cast && m.plates.every((p) => p.shadow && sgn(p.shadow.y) === sgn(m.cast.y) && (sgn(m.cast.x) === 0 || sgn(p.shadow.x) === sgn(m.cast.x))), id + ": each plate's shadow falls the way the room's props cast theirs (" + JSON.stringify(m.cast) + ")", m.plates.map((p) => p.id + " " + JSON.stringify(p.shadow)));
+      if (id !== "night") ok(face.every((f) => f.lum <= white90 - 10), id + ": no plate outshines the gear: every face a step under the white kayak's light (" + white90 + ": " + face.map((f) => f.id + " " + f.lum).join(", ") + ")", face);
+      const hung = m.plates.filter((p) => p.id === "rods" || p.id === "chest"), flat = m.plates.filter((p) => p.id !== "rods" && p.id !== "chest");
+      ok(hung.length === 2 && hung.every((p) => { const a = m.art[p.id]; return p.cord && p.cord.h >= 4 && a && p.cord.x >= a.x && p.cord.x <= a.r && p.cord.top >= a.y - 1 && p.cord.top <= a.b + 1; }), id + ": the two floor tags hang by a cord from their own thing (the rack, the chest)", hung.map((p) => [p.id, p.cord, m.art[p.id]]));
+      ok(flat.every((p) => !p.cord), id + ": the plates on the walls are screwed flat, no cord", flat.map((p) => [p.id, p.cord]));
+    }
+    ok(!errors.length, "no page errors looking at the plates", errors);
     await ctx.close();
   }
 

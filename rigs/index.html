@@ -3086,7 +3086,10 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
         // need no repaint. top: where the dock's foot is, so sky shows under it.
         // going: a trip in progress says so on the picture's sky (its bar stays on Hot Trips).
         var kit = RIG.shop.kit || {}, dock = document.querySelector(".dock"), top = dock ? dock.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0, pin = shopPin();
+        // a plate that has the keyboard keeps it through a new paint
+        var had = document.activeElement, keep = had && had !== el && el.contains(had) ? had.getAttribute("data-spot-label") : null;
         RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, glow: null, today: todayIso(), pin: pin, top: top, going: state.cards.length });
+        if (keep) { var back = el.querySelector('[data-spot-label="' + keep + '"]'); if (back) back.focus(); }
         shopPinKey = pinKey(pin);
         el.classList.remove("bare");
         return;
