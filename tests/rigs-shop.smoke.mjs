@@ -1917,14 +1917,16 @@ try {
   // own fit when the note goes. A trip going: the chip sits under the note's
   // foot when the band cannot hold both, never on a plate. In landscape
   // (the card below, the page scrolls) the note sits at the top of the
-  // picture, fixed on the screen, on no plate.
+  // picture, fixed on the screen, on no plate and no tap area (a tap there
+  // would only put the note away): the picture is fitted that much lower
+  // while the note is up, as on the shortest phones.
   // A 60 letter crew name is the longest the box takes.
   const LONG = "Bonney Lake Cougars Fishing Crew And Friends Of The Dock";
   // Join (or the texted code) with the note's own stubs. late: the crew's
   // state and the forecast land while the note is up (the forecast is held
   // until the note shows), so the picture is fitted again under it.
-  async function welcomeJoin(vw, vh, crewName, going, late, signIn) {
-    const { ctx, page, errors } = await open({ viewport: { width: vw, height: vh } });
+  async function welcomeJoin(vw, vh, crewName, going, late, signIn, now) {
+    const { ctx, page, errors } = await open({ viewport: { width: vw, height: vh }, now });
     if (going) await tripGoing(ctx);
     const calls = await crewServer(ctx, () => late ? [{ id: "t1", date: "2026-11-28", status: "idea", title: "Chum on the Green", going: [] }] : []);
     let release = () => {};
@@ -1991,7 +1993,8 @@ try {
       chip: !!chip, chipShown, chipBox, chipTop: chip ? chip.style.top : null, top0: !!chip && chip.hasAttribute("data-top0"),
       chipCovered: !!chip && !!tb && chipShown && hit(tb, chipBox), chipOnLabel: !!chipBox && plates.some((l) => hit(chipBox, l[1])), chipHit: !!(atChip && atChip.closest("[data-shop-going]")), chipInView: !!chipBox && chipBox.y >= 0 && chipBox.b <= innerHeight,
       sy: scrollY, sh: document.documentElement.scrollHeight, vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth,
-      inView: !!tb && tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, pin: !!document.querySelector('[data-view="shop"] [data-pin-card]'), placed: window.__placed || 0 };
+      inView: !!tb && tb.x >= 0 && tb.r <= innerWidth && tb.y >= 0 && tb.b <= innerHeight, pin: !!document.querySelector('[data-view="shop"] [data-pin-card]'), placed: window.__placed || 0,
+      pic: RIG.shop && RIG.shop.pictures ? RIG.shop.pictures[document.documentElement.getAttribute("data-sky")] || null : null };
   });
   const r1w = (v) => Math.round(v * 10) / 10;
   // A tap puts the note away: the chip goes back to the place the picture's
@@ -2009,6 +2012,7 @@ try {
     if (going) ok(a.chipBox && !a.top0 && /px$/.test(a.chipTop) && Math.abs(a.chipBox.y - b.chipBox.y) < 0.5 && Math.abs(a.chipBox.x - b.chipBox.x) < 0.5 && (a.bandH < 44 || a.chipBox.b <= a.bandB + 0.5),
       tag + "and the chip goes back to the picture's own place for it (" + (a.chipBox ? r1w(a.chipBox.y) + " to " + r1w(a.chipBox.b) : "none") + (a.bandH >= 44 ? ", in the sky band to " + r1w(a.bandB) : "") + ")", { a: [a.chipBox, a.chipTop, a.top0, a.bandB], b: b.chipBox });
     ok(Math.abs(a.s - a.sFull) < 0.002 && Math.abs(a.s - b.s) < 0.0005, tag + "and the picture is back to its own fit (scale " + a.s.toFixed(4) + ", its own " + a.sFull.toFixed(4) + ")", { s: a.s, sFull: a.sFull, after: b.s });
+    return a;
   }
 
   // a phone held upright
@@ -2039,16 +2043,17 @@ try {
   }
   // landscape: the card below the picture, the page scrolls
   for (const [vw, vh] of [[844, 390], [568, 320]]) {
-    for (const [crewName, going, late] of [[LONG, true], ["ZZTEST crew", false], ["ZZTEST crew", true, true]]) {
-      const { ctx, page, errors, calls, placed0 } = await welcomeJoin(vw, vh, crewName, going, late);
+    // (night: the lamp-lit picture, its things at the same places)
+    for (const [crewName, going, late, now] of [[LONG, true], ["ZZTEST crew", false], ["ZZTEST crew", true, true], ["", false], ["", true, false, NIGHT_AT]]) {
+      const { ctx, page, errors, calls, placed0 } = await welcomeJoin(vw, vh, crewName, going, late, false, now);
       const w = await welcomeNow(page);
-      const tag = vw + "x" + vh + (crewName === LONG ? " long name" : " named") + (going ? " going" : "") + (late ? ", crew and forecast land under the note" : "") + ": ";
-      ok(w.hash === "#/" && w.text === "You are in, Russell. Welcome to " + crewName + ".", tag + "Join lands on the shop and the note says who is in and the crew's name", w.text);
+      const tag = vw + "x" + vh + (crewName === LONG ? " long name" : crewName ? " named" : " unnamed") + (going ? " going" : "") + (now ? " at night" : "") + (late ? ", crew and forecast land under the note" : "") + ": ";
+      ok(w.hash === "#/" && w.text === "You are in, Russell." + (crewName ? " Welcome to " + crewName + "." : ""), tag + "Join lands on the shop and the note says who is in" + (crewName ? " and the crew's name" : ", and no crew name is made up"), w.text);
       ok(!late || (calls.state > 0 && !w.pin && w.placed > placed0), tag + "the crew's state and the forecast landed while the note was up: the picture was fitted again under it", { state: calls.state, placed: [placed0, w.placed] });
-      const covers = w.covers.filter((c) => !/^spot /.test(c));
-      ok(w.below && w.box.y >= w.dockB - 0.5 && w.box.y <= w.dockB + 6 && Math.abs((w.box.x + w.box.r) / 2 - (w.picL + w.picR) / 2) < 1 && w.box.x >= w.col[0] + 16 - 0.5 && w.box.r <= w.col[1] - 16 + 0.5 && !covers.length && w.inView,
-        tag + "the note sits at the top of the picture, centred on it, a toast's width in the column (" + r1w(w.box.x) + " to " + r1w(w.box.r) + "; the picture " + r1w(w.picL) + " to " + r1w(w.picR) + "; from " + r1w(w.box.y) + " under the dock), on no plate, chip, dock or line", w);
-      ok(w.firstPlate >= w.box.b - 0.5, tag + "every plate lies under the note (the first at " + r1w(w.firstPlate) + ", the note's foot " + r1w(w.box.b) + ")", w);
+      if (now) ok(w.pic === "img/shop-night.webp", tag + "the shop shows the night picture", w.pic);
+      ok(w.below && w.box.y >= w.dockB - 0.5 && w.box.y <= w.dockB + 6 && Math.abs((w.box.x + w.box.r) / 2 - (w.picL + w.picR) / 2) < 1 && w.box.x >= w.col[0] + 16 - 0.5 && w.box.r <= w.col[1] - 16 + 0.5 && !w.covers.length && w.inView,
+        tag + "the note sits at the top of the picture, centred on it, a toast's width in the column (" + r1w(w.box.x) + " to " + r1w(w.box.r) + "; the picture " + r1w(w.picL) + " to " + r1w(w.picR) + "; from " + r1w(w.box.y) + " under the dock), on no plate, tap area, chip, dock or line", w.covers.length ? w.covers : w);
+      ok(w.firstThing >= w.box.b - 0.5, tag + "every plate and tap area lies under the note (the first at " + r1w(w.firstThing) + ", the first plate at " + r1w(w.firstPlate) + ", the note's foot " + r1w(w.box.b) + ")", w);
       ok(!going || (w.chip && w.chipShown && w.chipHit && w.chipInView && !w.chipOnLabel && !w.chipCovered), tag + "a trip going: the chip stays visible, in view, on no plate, and a tap at its centre lands on it", w);
       ok(crewName === LONG || w.noClip, tag + "the crew's name is shown whole, not cut by an ellipsis", w);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -2056,7 +2061,10 @@ try {
       const sc = await welcomeNow(page);
       ok(sc.sy > 40 && sc.pos === "fixed" && sc.box && Math.abs(sc.box.y - w.box.y) < 0.5 && Math.abs(sc.box.x - w.box.x) < 0.5 && sc.inView,
         tag + "the note is fixed on the screen like other toasts: scrolled down " + Math.round(sc.sy) + " px it stays where it was", { pos: sc.pos, before: w.box, after: sc.box });
-      await welcomeAway(page, tag, going);
+      const a = await welcomeAway(page, tag, going);
+      // (lowered, never shrunk: the page scrolls here. At 568x320 the picture's own taps are 40.4 px, Task 3R: only 844x390 holds 44)
+      ok(Math.abs(w.s - a.s) < 0.002 && w.minTap >= a.minTap - 0.01 && (vw !== 844 || w.minTap >= 44 - 0.01),
+        tag + "while the note was up the picture kept its own size (scale " + w.s.toFixed(4) + ", its own " + a.s.toFixed(4) + ") and every tap area its own size (the smallest " + r1w(w.minTap) + ", its own " + r1w(a.minTap) + ")", { s: [w.s, a.s], minTap: [w.minTap, a.minTap] });
       ok(!errors.length, tag + "no page errors", errors);
       await ctx.close();
     }

@@ -3074,6 +3074,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // where it stands in the page, its height under the top of the app it
   // comes first in, never where it is held now.
   function shopBox(el) {
+    // (the room a welcome note took in landscape is given back first: welcomeRoom)
+    if (el.style.height) el.style.height = "";
     var dock = document.querySelector(".dock"), card = app.querySelector("[data-shop-lines]"), at = el.getBoundingClientRect().top, top = 0, h = el.clientHeight;
     if (dock) {
       var d = dock.getBoundingClientRect(), up = dock.parentNode;
@@ -4640,13 +4642,15 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   }
   // The room the note takes on the shop. While it is up the picture keeps
   // under it what it must not cover: its six things (their tap areas and
-  // plates) on a phone held upright, its plates in landscape (below: the
-  // card under the picture, the page scrolling under the note). Where the
-  // sky band and the picture's top over its six things cannot hold the
-  // note (the shortest phones), the picture is fitted that much lower and
-  // smaller (RIG.shop.fit asked for the highest top that clears the note;
-  // the taps keep their 44 px) until the note goes. o: shopBox's; returns
-  // the top to fit the picture under, o.top when nothing needs to move.
+  // plates). Where the sky band and the picture's top over its six things
+  // cannot hold the note (the shortest phones), the picture is fitted that
+  // much lower and smaller (RIG.shop.fit asked for the highest top that
+  // clears the note; the taps keep their 44 px) until the note goes. In
+  // landscape (below: the card under the picture, the page scrolling under
+  // the note) the box grows that much instead, so the picture sits that
+  // much lower at its own size (shopBox gives the room back). o: shopBox's
+  // (o.bottom moves with a box that grows); returns the top to fit the
+  // picture under, o.top when nothing needs to move.
   var WELCOME_GAP = 2;
   function welcomeRoom(el, o, below) {
     var n = welcomeEl, S = RIG.shop;
@@ -4656,7 +4660,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var first = function (t) {
       box.top = t;
       var f = S.fit(box), m = Infinity;
-      S.order.forEach(function (id) { if (!below) m = Math.min(m, f.taps[id][1]); m = Math.min(m, f.plates[id][1]); });
+      S.order.forEach(function (id) { m = Math.min(m, f.taps[id][1], f.plates[id][1]); });
       return m;
     };
     // (its foot, the note shaped as it will be)
@@ -4664,7 +4668,15 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     n.classList.add("shopnote");
     welcomeShape(n, below ? welcomeSpan(r) : null);
     var want = o.top + WELCOME_GAP + n.offsetHeight + WELCOME_GAP;
-    if (first(o.top) >= want) return o.top;
+    var got = first(o.top);
+    if (got >= want) return o.top;
+    // (landscape: the whole picture that much lower, the box that much taller)
+    if (below) {
+      var d = Math.ceil(want - got);
+      el.style.height = el.getBoundingClientRect().height + d + "px";
+      o.bottom += d;
+      return o.top + d;
+    }
     var lo = o.top, hi = want;
     for (var i = 0; i < 24; i++) { var mid = (lo + hi) / 2; if (first(mid) >= want) hi = mid; else lo = mid; }
     return hi;
@@ -4686,7 +4698,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       // picture's top above its six things, which the picture made room
       // for (shopBox: welcomeRoom). In landscape (the card below, the page
       // scrolling) at the top of the picture, centred on it, fixed on the
-      // screen like a toast. The trip chip rides the band: while the note
+      // screen like a toast, the picture lowered under it to clear its six
+      // things (welcomeRoom). The trip chip rides the band: while the note
       // is up it sits under the note's foot (still seen, still tapped),
       // slid off any plate there, and goes back when the note goes.
       var box = shop.querySelector("[data-shop]"), band = shop.querySelector("[data-rain]"), art = shop.querySelector("svg.shop-art"), chip = shop.querySelector("[data-shop-going]");
