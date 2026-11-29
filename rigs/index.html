@@ -6119,7 +6119,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   //   tellIds(key)         the ticked ids, or null when there is no row
   //   withTell(body, key)  adds body.tell when there is a row. Returns body.
   function tellHtml(key) {
-    var who = RIG.crew.canTell(), off = cwT.tell[key] || {};
+    var who = RIG.crew.canTell(key), off = cwT.tell[key] || {};
     if (!who.length) return "";
     return '<div class="cw-tell" data-cw-tell="' + key + '" role="group" aria-label="Who gets an alert"><span class="cw-tell-h">Tell:</span>' +
       who.map(function (m) {
@@ -6128,7 +6128,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       }).join("") + "</div>";
   }
   function tellIds(key) {
-    var who = RIG.crew.canTell(), off = cwT.tell[key] || {};
+    var who = RIG.crew.canTell(key), off = cwT.tell[key] || {};
     return who.length ? who.filter(function (m) { return !off[m.id]; }).map(function (m) { return m.id; }) : null;
   }
   function withTell(body, key) { var ids = tellIds(key); if (ids) body.tell = ids; return body; }

@@ -27,7 +27,6 @@ export function normalizePhone(raw) {
   say("That does not look like a US phone number.");
 }
 
-// Only the owner adds people. Everyone else is along for the ride.
 export const ROLES = ["member", "watcher"];
 export const WATCHER_NO_GOING = "You are watching, so there is nothing to answer.";
 
@@ -59,6 +58,7 @@ export function roleRefusal({ owner, self, targetRole, onCrew } = {}) {
   return null;
 }
 
+// Only the owner adds people. Everyone else is along for the ride.
 export function canInvite(member) {
   return !!member && member.role === "owner";
 }

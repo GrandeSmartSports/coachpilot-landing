@@ -272,7 +272,10 @@ export async function memberRole(ctx: Ctx, body: Body) {
   if (no) refuse(no.status, no.words);
   if (target!.role !== role) {
     must(await db.from(MEMBERS).update({ role }).eq("crew_id", ctx.crew.id).eq("user_id", userId), "member role");
-    if (role === "watcher") await forgetOnTrips(ctx.crew.id, userId);
+    if (role === "watcher") {
+      await forgetOnTrips(ctx.crew.id, userId);
+      await forgetAlerts(ctx.crew.id, userId, true);
+    }
   }
   return { ok: true, userId, role };
 }

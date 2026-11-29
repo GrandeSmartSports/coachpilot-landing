@@ -184,8 +184,11 @@ export async function announce(ctx: Ctx, ev: Happened) {
 }
 
 // Someone left the crew: nothing still waiting from it should reach them.
-export async function forgetAlerts(crewId: string, userId: string) {
-  must(await db.from(OUTBOX).delete().eq("crew_id", crewId).eq("to_user", userId).eq("status", "queued"), "forget alerts");
+// keepCatches: a person who turned into a watcher still hears of catches.
+export async function forgetAlerts(crewId: string, userId: string, keepCatches = false) {
+  let q = db.from(OUTBOX).delete().eq("crew_id", crewId).eq("to_user", userId).eq("status", "queued");
+  if (keepCatches) q = q.neq("kind", "catch");
+  must(await q, "forget alerts");
 }
 
 // ---- sending ---------------------------------------------------------------

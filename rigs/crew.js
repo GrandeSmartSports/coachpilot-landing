@@ -120,7 +120,7 @@
 //   markSeen(tripId)               -> remembers it as seen now                                 (sync)
 //   textLink(body)                 -> "sms:&body=..." on iPhone and iPad, "sms:?body=..." elsewhere  (sync)
 //   say(answer, fallback)          -> one sentence for an answer that is not a success         (sync)
-//   canTell()                      -> [{ id, name }]: the others on the crew with alerts on, for a "Tell" row  (sync)
+//   canTell(key)                   -> [{ id, name }]: the others on the crew with alerts on, for a "Tell" row  (sync; watchers only for key "catch")
 //   shrinkPhoto(file, max?) (async, may reject) -> a JPEG Blob no more than 1600 px on the long side
 //
 // On the phone: rig.session.v1 (the sign-in), rig.crew.v1 (last state),
@@ -1420,10 +1420,11 @@
 
   // The people a "Tell" row can offer: everyone else on the crew who has
   // alerts switched on. Names only.
-  function canTell() {
+  // Watchers are left out, except on a catch, which they hear about.
+  function canTell(key) {
     var c = cached();
     if (!c) return [];
-    return c.members.filter(function (m) { return m.alerts && m.id !== c.me.id; }).map(function (m) { return { id: m.id, name: m.name }; });
+    return c.members.filter(function (m) { return m.alerts && m.id !== c.me.id && (m.role !== "watcher" || key === "catch"); }).map(function (m) { return { id: m.id, name: m.name }; });
   }
 
   // ---- handing off to Messages ----------------------------------------------

@@ -461,6 +461,10 @@ ok(plain(WATCHER_NO_GOING) && plain(roleRefusal({ owner: false }).words), "the w
   ok(!audience({ kind: "catch", by: B, members: crew4, going: [], maker: B, prefs: allOn, watchers: [X] }).includes(X), "someone off the crew is never told, watcher or not");
 }
 ok(/watcher/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/trips.ts", import.meta.url), "utf8")) && /refuse\(403, WATCHER_NO_GOING\)/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/trips.ts", import.meta.url), "utf8")), "answering going is refused for a watcher on the server");
+const src = (f) => readFileSync(new globalThis.URL("../supabase/functions/castai-crew/" + f, import.meta.url), "utf8");
+ok(/forgetAlerts\(ctx\.crew\.id, userId, true\)/.test(src("people.ts")), "switching to watcher clears their queued alerts, keeping catches");
+ok(/keepCatches/.test(src("alerts.ts")) && /\.neq\("kind", "catch"\)/.test(src("alerts.ts")), "the keep-catches clear spares catch rows");
+ok(/if \(!ctx\.watching\.has\(ctx\.me\)\)[\s\S]{0,80}upsert\(\{ trip_id: row\.id/.test(src("trips.ts")), "a watcher who makes a trip is not saved as going");
 ok(/\["member_role", memberRole\]/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/index.ts", import.meta.url), "utf8")), "the switch is a registered action");
 ok(/if \(no\) refuse\(no\.status, no\.words\)/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/people.ts", import.meta.url), "utf8")) && /roleRefusal/.test(readFileSync(new globalThis.URL("../supabase/functions/castai-crew/people.ts", import.meta.url), "utf8")), "the switch runs the owner-only rule before any write");
 

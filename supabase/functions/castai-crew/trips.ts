@@ -181,10 +181,12 @@ export async function tripCreate(ctx: Ctx, body: Body) {
     crew_id: ctx.crew.id, created_by: ctx.me, plan_id: f.planId, spot_id: f.spotId, species: f.species, title: f.title,
     trip_date: f.date, from_hour: f.from, to_hour: f.to, status: f.status, note: f.note,
   }, clientId(body));
-  // The maker is going. Sent twice, this never overwrites an answer changed since.
+  // The maker is going, unless the maker only watches. Sent twice, this never overwrites an answer changed since.
   if (fresh || row.created_by === ctx.me) {
-    must(await db.from(GOING).upsert({ trip_id: row.id, user_id: ctx.me, answer: "going" },
-      { onConflict: "trip_id,user_id", ignoreDuplicates: true }), "maker going");
+    if (!ctx.watching.has(ctx.me)) {
+      must(await db.from(GOING).upsert({ trip_id: row.id, user_id: ctx.me, answer: "going" },
+        { onConflict: "trip_id,user_id", ignoreDuplicates: true }), "maker going");
+    }
     if (seed.length) await seedList(row.id, ctx.me, seed);
   }
   if (fresh) await announce(ctx, { kind: "trip_new", trip: row, tell });
