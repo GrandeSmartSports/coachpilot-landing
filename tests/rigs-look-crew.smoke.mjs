@@ -108,7 +108,8 @@ const GROUPS = [
   { who: "member", open: true, screens: [
     { name: "naming the crew, just after joining", hash: "#/crew/name", view: "crewname", scene: "pier", first: "[data-namepick-card]", wait: "[data-namepick-card] [data-namepick-own]",
       act: async (p) => { if (await p.locator('[data-namepick="Two Fish Pros"][aria-pressed="true"]').count()) return; await p.click('[data-namepick="Two Fish Pros"]'); } },
-    { name: "the crew, a member, while it has no name", hash: "#/crew", view: "crew", scene: "pier", first: "[data-namepick-card]", wait: "[data-namepick-card] [data-namepick-own]" }] },
+    { name: "the crew, a member, while it has no name", hash: "#/crew", view: "crew", scene: "pier", first: "[data-namepick-card]", wait: "[data-crew-name-later], [data-namepick-card] [data-namepick-own]",
+      act: async (p) => { if (!(await p.locator("[data-namepick-own]").count())) await p.click("[data-namepick-open]"); await p.waitForSelector("[data-namepick-card] [data-namepick-own]"); } }] },
   { who: "owner", open: true, screens: [
     { name: "the crew, the owner, while it has no name", hash: "#/crew", view: "crew", scene: "pier", first: "[data-crew-card]", wait: "[data-crew-name-open]" }] },
   { who: "member", stopped: true, screens: [
