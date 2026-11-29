@@ -3050,53 +3050,37 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   }
   function onShop() { return !!app.querySelector('[data-view="shop"]'); }
   function shopWarn(what, e) { try { console.warn("shop: " + what + ": " + (e && e.message ? e.message : e)); } catch (x) { /* nowhere to say it */ } }
-  // The crew's next trip that this phone has saved, for the corkboard.
-  function shopPin() {
-    var st = null;
-    try { st = crewIn(); } catch (e) { st = null; }
-    var next = st ? nextCrewTrip(st) : null;
-    if (!next) return null;
-    var d = isoDay(next.date);
-    return isNaN(d) ? null : { id: next.id, dow: DAY3[d.getDay()], day: d.getDate() };
-  }
-  // The pin as last painted. Fresh crew state repaints the picture only when
-  // the board would change.
-  var shopPinKey = "";
-  function pinKey(p) { return p ? p.id + "|" + p.dow + "|" + p.day : ""; }
-  function shopPinSync() {
-    if (!onShop()) return;
-    var p = null;
-    try { p = shopPin(); } catch (e) { p = null; }
-    if (pinKey(p) !== shopPinKey) shopPaint();
-  }
   // Opening the shop signed in asks the crew for its fresh state, once, as
-  // Hot Trips did when it was the first screen; the board follows what comes.
-  // Signed out, nobody is asked for anything.
+  // Hot Trips did when it was the first screen, so Crew and Catches open on
+  // what the crew has now. Signed out, nobody is asked for anything.
   function shopCrewLoad() {
     if (!RIG.crew || !RIG.crew.session()) return;
-    RIG.crew.state({ onFresh: shopPinSync }).then(shopPinSync, function () { /* the saved pin stands */ });
+    RIG.crew.state().then(null, function () { /* the saved state stands */ });
+  }
+  // Where the picture may go in its box, as shop.js wants it: the dock's
+  // foot (top) and the lines card's top (bottom; the box's foot when the
+  // card sits below the picture, in landscape, or is not there), in CSS px
+  // from the box's top. going: the cards in the trip in progress.
+  function shopBox(el) {
+    var dock = document.querySelector(".dock"), card = app.querySelector("[data-shop-lines]"), at = el.getBoundingClientRect().top;
+    var top = dock ? dock.getBoundingClientRect().bottom - at : 0, h = el.clientHeight;
+    var bottom = card && !card.hidden && card.offsetHeight ? Math.min(h, card.getBoundingClientRect().top - at) : h;
+    return { glow: null, top: top, bottom: bottom, going: state.cards.length };
   }
   function shopPaint() {
     var el = app.querySelector("[data-shop]");
     if (!el) return;
     if (RIG.shop && RIG.shop.paint) {
       try {
-        // Day or night is not passed: the room lights itself from the sky
-        // (scene.css), so the Sky button and a phone waking into daylight
-        // need no repaint. top: where the dock's foot is, so sky shows under it.
-        // going: a trip in progress says so on the picture's sky (its bar stays on Hot Trips).
-        // under: how far up the picture the card usually reaches (--cardh), most: at its tallest
-        // (--cardmax), never what it says now: the floor runs on under its top edge, every way
-        // in stays clear of it, and the picture never waits on the card.
-        var kit = RIG.shop.kit || {}, dock = document.querySelector(".dock"), top = dock ? dock.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0, pin = shopPin();
-        var view = el.parentNode, vs = view && view.getAttribute && view.getAttribute("data-view") === "shop" ? getComputedStyle(view) : null;
-        var under = vs ? parseFloat(vs.getPropertyValue("--cardh")) || 0 : 0, most = vs ? parseFloat(vs.getPropertyValue("--cardmax")) || 0 : 0;
+        // Day or night is not passed: scene.css shows the sky's picture, so
+        // the Sky button and a phone waking into daylight need no repaint.
+        // The picture fits between the dock and the lines card (shopBox);
+        // a trip in progress says so over its top (its bar stays on Hot Trips).
         // a plate that has the keyboard keeps it through a new paint
         // (the trip chip too: it has no label, so it is kept by its own mark)
         var had = document.activeElement, keep = had && had !== el && el.contains(had) ? (had.getAttribute("data-spot-label") || (had.hasAttribute("data-shop-going") ? "*going" : null)) : null;
-        RIG.shop.paint(el, { owned: { kayaks: kit.kayaks, rods: kit.rods ? kit.rods.length : null }, glow: null, today: todayIso(), pin: pin, top: top, under: under, most: most, going: state.cards.length });
+        RIG.shop.paint(el, shopBox(el));
         if (keep) { var back = el.querySelector(keep === "*going" ? "[data-shop-going]" : '[data-spot-label="' + keep + '"]'); if (back) back.focus(); }
-        shopPinKey = pinKey(pin);
         el.classList.remove("bare");
         return;
       } catch (e) { shopWarn("the painting", e); }
@@ -3147,12 +3131,15 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     host.hidden = !host.innerHTML;
     shopFit();
   }
-  // The picture is painted to its own box: the whole screen under the dock,
-  // the card lying over its foot (so the lines never change it). When the
-  // box changes (the phone turned, the window moved), it is painted again.
+  // The picture sits between the dock and the card: when either moves (the
+  // card grows a line, the phone turns, the window moves) it is fitted
+  // again, the same nodes moved and nothing drawn again, so a plate with
+  // the keyboard keeps it. Painted once, the first time.
   function shopFit() {
     var el = app.querySelector("[data-shop]");
-    if (el && el.getAttribute("data-painted") !== "bare" && el.getAttribute("data-painted") !== el.clientWidth + "x" + el.clientHeight) shopPaint();
+    if (!el || el.getAttribute("data-painted") === "bare") return;
+    if (!el.getAttribute("data-painted") || !RIG.shop || !RIG.shop.place) { shopPaint(); return; }
+    try { RIG.shop.place(el, shopBox(el)); } catch (e) { shopWarn("the picture's fit", e); }
   }
   var shopFitWait = 0;
   window.addEventListener("resize", function () {
@@ -6987,8 +6974,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       // saying it is waiting.
       if (/^#\/?crew\/?$/.test(h) && (w.kind === "state" || (w.kind === "queue" && "dropped" in w))) { nameLanded(); return; }
       if (/^#\/?crew\/trip\//.test(h)) { tripRedraw(); return; }
-      // the shop: the corkboard pins the crew's next trip as this phone now has it
-      if (onShop()) { shopPinSync(); return; }
+      // the shop shows nothing of the crew's (its corkboard is part of the painting)
+      if (onShop()) return;
       if (/^#\/?trips\/?$/.test(h)) crewTripsDraw();
     });
   }

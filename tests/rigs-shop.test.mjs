@@ -4,7 +4,7 @@
 // tide predictions for Tacoma that night (the same as tests/rigs-read.test.mjs).
 // The forecast only covers the four squid piers, so the week's best trip is
 // squid (a razor clam dig tonight would otherwise win the call).
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -237,39 +237,17 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
 
   // painted into a stand-in element (no layout: the default shape)
   const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
-  S.paint(el, { owned: { kayaks: 2, rods: 9 }, night: false, glow: null, today: "2026-11-27", pin: null });
+  const got = S.paint(el, { glow: null, today: "2026-11-27" });
   const h = el.innerHTML, count = (re) => (h.match(re) || []).length;
-  ok(count(/<svg /g) === 1 && count(/data-spot="/g) === 6 && count(/data-spot-label="/g) === 6, "one SVG, six spots, six labels", [count(/<svg /g), count(/data-spot="/g), count(/data-spot-label="/g)]);
-  ok(count(/data-rod="/g) === 9 && count(/data-kayak="/g) === 2 && count(/data-hook/g) === 12, "nine rods, two kayaks and the pegboard's twelve hooks", [count(/data-rod="/g), count(/data-kayak="/g), count(/data-hook/g)]);
-  // The pegboard is the board and its twelve hooks and nothing hung on them
-  // (lures arrive with Task 5): every shape in it is the board's or a hook's
-  // own, whatever else is drawn there (a lure, a tag, a word) fails this.
-  const PEG = ["sh-hit", "sh-cast", "sh-touch", "sh-pegf", "sh-propl", "sh-peg", "sh-pegsh", "sh-propf", "sh-pegholes", "sh-pegdot", "sh-hookb", "sh-hook", "sh-iron"];
-  const pegSpot = (/<g data-spot="pegboard"[\s\S]*?<\/g><\/a>/.exec(h) || [""])[0];
-  const pegCls = [...new Set([...pegSpot.matchAll(/class="([^"]+)"/g)].map((m) => m[1]))], pegExtra = pegCls.filter((c) => PEG.indexOf(c) === -1);
-  const pegData = [...new Set([...pegSpot.matchAll(/\s(data-[a-z-]+)=/g)].map((m) => m[1]))].filter((d) => ["data-spot", "data-on-wall", "data-prop", "data-hook"].indexOf(d) === -1);
-  ok(pegSpot.length > 500 && !pegExtra.length && !pegData.length && !/<(text|image|use)\b/.test(pegSpot), "the pegboard draws only its board and twelve bare hooks: nothing hangs on them that no data confirms", { pegExtra, pegData });
-  ok(/data-month="2026-11"/.test(h) && />NOV</.test(h), "the calendar is November 2026");
-  ok(/data-pin="empty"/.test(h) && !/data-pin-card/.test(h), "no crew trip: an empty pin");
-  const words = (h.match(/<text[^>]*>([^<]*)<\/text>/g) || []).map((x) => x.replace(/<[^>]+>/g, ""));
-  ok(words.length === 1 && words[0] === "NOV", "the only words drawn are the month", words);
-  ok(!/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|jersey/i.test(h), "no brand, model or jersey in the drawing");
-  // and the painter never prints what a kit entry says about its make: give
-  // a rod a brand, a model and a name, and none of it reaches the drawing
-  {
-    const r0 = S.kit.rods[0], extra = { brand: "Zorbo", model: "Quantum Nine", name: "Zorbo Quantum Nine", title: "Zorbo Quantum Nine", label: "Zorbo Quantum Nine", make: "Zorbo" }, e4 = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} };
-    try {
-      Object.assign(r0, extra);
-      S.paint(e4, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: null });
-    } finally { Object.keys(extra).forEach((k) => { delete r0[k]; }); }
-    ok(e4.innerHTML.length > 5000 && !/Zorbo|Quantum/i.test(e4.innerHTML), "a rod's make, model or name in the kit never reaches the drawing (no brand or model on the drawn gear)", (/.{30}(Zorbo|Quantum).{30}/i.exec(e4.innerHTML) || [""])[0]);
-  }
-  S.paint(el, { owned: { kayaks: 1, rods: 3 }, today: "2027-01-15", pin: { id: "t1", dow: "Sat", day: 28 } });
-  const h2 = el.innerHTML;
-  ok((h2.match(/data-rod="/g) || []).length === 3 && (h2.match(/data-kayak="/g) || []).length === 1, "fewer owned, fewer drawn", h2.length);
-  ok(/data-pin-card="t1"/.test(h2) && />SAT</.test(h2) && />28</.test(h2) && /data-month="2027-01"/.test(h2) && />JAN</.test(h2), "a pinned trip shows its day; January is January");
+  ok(count(/<svg[ >][^>]*class="shop-art"/g) === 1 && count(/data-spot="/g) === 6 && count(/data-spot-label="/g) === 6, "one picture, six tap spots, six labels", [count(/class="shop-art"/g), count(/data-spot="/g), count(/data-spot-label="/g)]);
+  ok(S.spots.every((x) => new RegExp('<a href="' + x.href.replace(/[/#]/g, "\\$&") + '"[^>]*><rect[^>]*data-spot="' + x.id + '"').test(h)), "each tap spot is a link to its own place", S.spots.map((x) => x.id));
+  ok(!/<text\b/.test(h) && !/Shimano|Scimitar|Abu|Garcia|Black Max|Valor|Ascend|Ryobi|Yeti|jersey/i.test(h), "no words and no brand, model or jersey in the picture's markup");
+  // the hooks: twelve points over the pegboard, in the picture's own pixels, for Task 5's tag
+  const peg = (S.room && S.room.things && S.room.things.pegboard && S.room.things.pegboard.rect) || [0, 0, 0, 0];
+  ok(got && Array.isArray(got.hooks) && got.hooks.length === 12 && got.hooks.every((p) => p.x >= peg[0] && p.x <= peg[2] && p.y >= peg[1] && p.y <= peg[3]) && count(/data-hook="/g) === 12,
+    "paint returns twelve hooks spread over the pegboard (data-hook on each)", got && got.hooks);
   S.paint(el, { glow: "rods", today: "2026-11-27" });
-  ok(/<a [^>]*data-glow[^>]*><g data-spot="rods"/.test(el.innerHTML), "glow marks its spot (room for the Get ready glow)");
+  ok(/<a [^>]*data-glow[^>]*><rect[^>]*data-spot="rods"/.test(el.innerHTML), "glow marks its spot (room for the Get ready glow)");
 }
 
 // ---- review round 1: the painter's own hand, and only what is on record ----
@@ -279,16 +257,6 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(W && ["rnd", "poly", "smooth", "conifer", "clamp"].every((k) => typeof W[k] === "function"), "scene.js shares its tools (RIG.water.tools: rnd, poly, smooth, conifer, clamp)", W && Object.keys(W));
   const copies = ["rnd", "n1", "poly", "smooth", "clamp", "fir", "conifer"].filter((f) => new RegExp("function " + f + "\\s*\\(").test(src));
   ok(!copies.length, "shop.js keeps no copy of the scene painter's tools", copies);
-
-  const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
-  S.paint(el, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: { id: "t1", dow: "Sat", day: 28 } });
-  const h = el.innerHTML;
-  // each rod's own group: a reel is drawn only where the kit says one is on record
-  const rodSvg = {};
-  (h.match(/<g data-rod="[^"]+">[\s\S]*?<\/g>/g) || []).forEach((g) => { rodSvg[/data-rod="([^"]+)"/.exec(g)[1]] = g; });
-  const noReel = S.kit.rods.filter((r) => !r.reel), withReel = S.kit.rods.filter((r) => r.reel);
-  ok(noReel.length >= 1 && noReel.every((r) => rodSvg[r.id] && !/sh-reel/.test(rodSvg[r.id])), "a rod with no reel on record is drawn with no reel", noReel.map((r) => r.id + ":" + /sh-reel/.test(rodSvg[r.id] || "")));
-  ok(withReel.every((r) => /class="sh-reel"/.test(rodSvg[r.id] || "")), "a rod with its reel on record is drawn with it", withReel.map((r) => r.id));
 
   // the kit is the one authority on reels, and each entry's own source note
   // is what it answers to: a rod says it has a reel only where its note names
@@ -305,26 +273,6 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   });
   ok(!wrong.length, "each rod's reel flag matches what its own source note says (a reel only where one is named)", wrong);
   ok(!unquoted.length, "every phrase a rod's note quotes from runs.js or content.js is in that file", unquoted);
-
-  // every prop has value: a main tone, a lit edge toward the light, a shaded
-  // fold, a tight contact shadow and a wide soft one
-  const spot = (id) => { const m = new RegExp('<g data-spot="' + id + '"[\\s\\S]*?</g></a>').exec(h); return m ? m[0] : ""; };
-  const props = ["kayaks", "rods", "calendar", "board", "pegboard", "chest"].map((id) => ({ id, lit: /class="sh-propl"/.test(spot(id)), fold: /class="sh-propf"/.test(spot(id)), touch: /class="sh-touch"/.test(spot(id)), cast: /class="sh-cast"/.test(spot(id)) }));
-  ok(props.every((p) => p.lit && p.fold && p.touch && p.cast), "the kayaks, rods, calendar, corkboard, pegboard and chest each have a lit edge, a shaded fold, a contact shadow and a soft one", props);
-
-  // never mirrored: seen from the door line a step left of its middle (round
-  // 4's art direction), the right wall angling toward you, and the two lamps
-  // not a pair
-  const eye = /data-eye="([\d.-]+),([\d.-]+)"/.exec(h);
-  ok(eye && 195 - +eye[1] >= 20, "the room is never seen mirrored: the eye stands left of the middle (" + (eye && eye[1]) + ")", eye && eye[0]);
-  ok(/class="sh-sidew"/.test(h) && /data-wall="right"/.test(h) && /<g data-spot="pegboard"[^>]*data-on-wall="right"/.test(h), "the right wall angles toward you and holds the pegboard", /data-on-wall="[a-z]+"/.exec(h));
-  const lamps = [...h.matchAll(/data-lamp="([\d.-]+),([\d.-]+)"/g)].map((m) => [+m[1], +m[2]]);
-  ok(lamps.length === 2 && (Math.abs((lamps[0][0] + lamps[1][0]) / 2 - 195) >= 10 || Math.abs(lamps[0][1] - lamps[1][1]) >= 6), "the two lamps are not a mirrored pair", lamps);
-  // no brand, no logo, no number on the drawn gear, the mat included
-  ok(!/<text[^>]*>[^<]*\d[^<]*<\/text>/.test(h.replace(/<g data-pin-card[\s\S]*?<\/g>/, "")) && !/data-logo|sh-logo/.test(h), "no numbers, logos or words on the gear or the mat (only the calendar's month and the pinned day)");
-  // the lights follow the sky in the CSS: nothing in the drawing is fixed on or off
-  const lit = (night) => { const e = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} }; S.paint(e, { owned: { kayaks: 2 }, night, glow: null, today: "2026-11-27", pin: null }); return e.innerHTML; };
-  ok(lit(true) === lit(false) && !/\sdata-on(?=[\s=>])|data-night/.test(lit(true)), "the drawing carries no fixed day or night: the sky's own flag lights it (scene.css), so a sky change needs no repaint");
 
   // the CSS that paints it: no rule for a class the painter never draws, and
   // no switch the painter never sets (a dead [data-on])
@@ -362,7 +310,7 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
     if (reelSaid.length && !r.reel) wrong.push(r.id + ": a record names its reel (\"" + reelSaid[0].slice(0, 90) + "\") but the kit draws none");
     mine.concat(rows.filter((x) => !/~|I think/.test(x))).forEach((x) => lengths(x).forEach((ft) => { if (Math.abs(ft - r.ft) > 0.01) wrong.push(r.id + ": a record says " + ft + " ft (\"" + x.slice(0, 90) + "\") but the kit draws " + r.ft + " ft"); }));
   });
-  ok(!wrong.length, "each rod is drawn as the records say it is: its reel where any record names one, its length where any states it", wrong);
+  ok(!wrong.length, "each rod in the kit is as the records say it is: its reel where any record names one, its length where any states it", wrong);
   // the rods in the kit are the rods on record: each one named in the run
   // cards (one he has) or the inventory, and each rod on record in the kit
   const have = repo.split("\n").filter((l) => /s: "have"/.test(l));
@@ -374,66 +322,143 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok((!inv || !unsourced.length) && !short.length && !unmatched.length, "the kit holds the rods on record: each named by a run card or the inventory, and each inventory rod in the kit" + (inv ? "" : " (inventory not on this machine: not named by a run card, unchecked: " + unsourced.join(", ") + ")"), { unsourced, short, unmatched, inventory: !!inv });
   const kinds = S.kit.rods.reduce((m, r) => { m[r.kind] = (m[r.kind] || 0) + 1; return m; }, {});
   ok(kinds.surf === 2 && kinds.fly === 1 && kinds.cast === 1 && kinds.spin === 5, "two surf rods, one fly rod, one baitcaster and five spinning rods", kinds);
-  // and the drawing follows the kit: each rod is drawn as long as the kit says
-  const el = { clientWidth: 0, clientHeight: 0, innerHTML: "", setAttribute() {} };
-  S.paint(el, { owned: { kayaks: 2, rods: 9 }, today: "2026-11-27", pin: null });
-  const drawnFt = {};
-  (el.innerHTML.match(/<g data-rod="[^"]+">[\s\S]*?<\/g>/g) || []).forEach((g) => {
-    const d = (/class="sh-blank" d="([^"]+)"/.exec(g) || [])[1] || "", ys = [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => +m[2]);
-    drawnFt[/data-rod="([^"]+)"/.exec(g)[1]] = ys.length ? +((Math.max(...ys) - Math.min(...ys)) / 22).toFixed(2) : 0;
-  });
-  const off = S.kit.rods.filter((r) => Math.abs((drawnFt[r.id] || 0) - r.ft) > 0.05).map((r) => r.id + " " + drawnFt[r.id] + " vs " + r.ft);
-  ok(!off.length, "each rod is drawn its own length on record (" + Object.keys(drawnFt).map((k) => k + " " + drawnFt[k]).join(", ") + ")", off);
-  // a fly rod with its reel on record wears a fly reel: a round reel at its butt, never a spinning or casting reel
-  const fly = (el.innerHTML.match(/<g data-rod="fly-4">[\s\S]*?<\/g>/) || [""])[0], flyKit = S.kit.rods.filter((r) => r.id === "fly-4")[0];
-  ok(!flyKit.reel || (/data-reel="fly"/.test(fly) && /class="sh-reel"/.test(fly)), "the fly rod with its large arbor reel on record is drawn wearing a fly reel", fly.slice(0, 200));
 }
 
 // ---- review round 1 (behaviour): the crew's next trip is worked out once ----
 {
-  // The corkboard and the Trips tab's crew group both need "the soonest trip
-  // not done, today or later". One function answers both, so they can never
-  // pin and list different trips.
+  // The crew screen's picture and the Trips tab's crew group both need "the
+  // soonest trip not done, today or later". One function answers both, so
+  // they can never name different trips. (Task 3R: the shop's corkboard is
+  // part of the painting now and pins nothing.)
   const html = readFileSync(resolve(ROOT, "rigs", "index.html"), "utf8");
   const body = (name) => { const i = html.indexOf("function " + name + "("); if (i < 0) return ""; const j = html.indexOf("\n  function ", i + 10); return html.slice(i, j < 0 ? i + 4000 : j); };
   const rule = (html.match(/\(a\.from == null \? 99 : a\.from\)/g) || []).length;
   const split = (html.match(/function crewTripsSplit\(/g) || []).length;
   ok(rule === 1 && split === 1, "the next-trip rule (date, then the start hour) is written once in index.html (" + rule + " copies)", { rule, split });
   const reads = (name) => /crewTripsSplit\(|nextCrewTrip\(/.test(body(name)) && !/\.sort\(/.test(body(name));
-  ok(reads("shopPin") && reads("crewTripsHtml") && /crewTripsSplit\(/.test(body("nextCrewTrip")) && !/\.sort\(/.test(body("nextCrewTrip")),
-    "the corkboard (shopPin), the crew screen's picture (nextCrewTrip) and the Trips tab's crew group (crewTripsHtml) all read it from crewTripsSplit", { shopPin: body("shopPin").slice(0, 300) });
+  ok(reads("crewTripsHtml") && /crewTripsSplit\(/.test(body("nextCrewTrip")) && !/\.sort\(/.test(body("nextCrewTrip")),
+    "the crew screen's picture (nextCrewTrip) and the Trips tab's crew group (crewTripsHtml) both read it from crewTripsSplit", { nextCrewTrip: body("nextCrewTrip").slice(0, 300) });
+  ok(!/function shopPin\(|shopPinSync|pin: pin/.test(html), "the shop passes no pin to the picture: nothing drawn shows it", (/function shopPin\(|shopPinSync|pin: pin/.exec(html) || [""])[0]);
 }
 
 // ---- review round 4 (paint): the room recomposed ----
 {
   const src = readFileSync(resolve(ROOT, "rigs", "shop.js"), "utf8");
   const el = { clientWidth: 390, clientHeight: 670, innerHTML: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  S.paint(el, { glow: null, today: "2026-11-27", top: 70 });
   S.paint(el, { owned: { kayaks: 2, rods: 9 }, glow: null, today: "2026-11-27", pin: { id: "t1", dow: "Sat", day: 28 }, top: 70 });
   const h = el.innerHTML;
-  // the far tree line over the roof is the scene painter's ridge (soft swells,
+  // the far tree line in the sky band over the door is the scene painter's ridge (soft swells,
   // small rounded crowns), never a row of teeth
   const W = RIG.water && RIG.water.tools;
   ok(W && typeof W.ridgeLine === "function", "scene.js shares its far ridge (RIG.water.tools.ridgeLine)", W && Object.keys(W));
   const far = /class="w-l1" d="([^"]+)"/.exec(h), farD = far ? far[1] : "";
   ok((farD.match(/Q/g) || []).length >= 20 && (farD.match(/L/g) || []).length <= 3, "the far tree line is a ridge of rounded crowns, never teeth (" + (farD.match(/Q/g) || []).length + " curves, " + (farD.match(/L/g) || []).length + " straight runs)", farD.slice(0, 120));
-  // nothing on the kayaks but the boat: no rod holder, handle or hatch the
-  // app has no record of; each one its hull, deck, sheer, cockpit and seat
-  const BOAT = ["sh-cast", "sh-k1", "sh-k2", "sh-hullsh", "sh-deck", "sh-decklit", "sh-sheer", "sh-cockpit", "sh-coaming", "sh-seatb", "sh-klit", "sh-keel"];
-  const boats = (h.match(/<g data-kayak="[^"]+">[\s\S]*?<\/g>/g) || []).map((g) => ({ id: /data-kayak="([^"]+)"/.exec(g)[1], cls: [...new Set([...g.matchAll(/class="([^"]+)"/g)].map((m) => m[1]))] }));
-  ok(boats.length === 2 && boats.every((b) => b.cls.every((c) => BOAT.indexOf(c) !== -1) && b.cls.indexOf("sh-cockpit") !== -1 && b.cls.indexOf("sh-deck") !== -1 && b.cls.indexOf("sh-sheer") !== -1),
-    "each kayak is only the boat: hull, deck, sheer line, dark cockpit and seat; no rod holder, handle or hatch", boats.map((b) => b.id + ": " + b.cls.filter((c) => BOAT.indexOf(c) === -1).join(",")));
-  // the rod rack throws no slab of shadow: its soft shadows hug the foot and the rods
-  const rods = (/<g data-spot="rods"[\s\S]*?<\/g><\/a>/.exec(h) || [""])[0];
-  const slabs = [...rods.matchAll(/class="sh-cast" d="M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)Z"/g)].map((m) => { const xs = [m[1], m[3], m[5], m[7]].map(Number); return Math.max(...xs) - Math.min(...xs); }).filter((w) => w > 10);
-  ok(rods && !slabs.length, "the rod rack casts no solid rectangle of shadow (" + slabs.length + " wide four-cornered shadows)", slabs);
   // the shop's CSS keeps the sky palette's own names: --dim is the palette's
   // dim ink colour, never redeclared as a number for the shop
   const css = readFileSync(resolve(ROOT, "rigs", "scene.css"), "utf8"), shopCss = css.slice(css.indexOf("the shop: the first screen"));
   ok(!/--dim\s*:/.test(shopCss) && !/var\(--dim\)/.test(shopCss), "the shop's CSS never redeclares or misuses --dim (the palette's dim ink colour)", (shopCss.match(/[^;{]*--dim[^;}]*/g) || []).slice(0, 4));
-  // a short screen paints the same room (a different shape, every part there)
+  // a short screen shows the same picture, all twelve hooks there
   const e2 = { clientWidth: 320, clientHeight: 374, innerHTML: "", setAttribute() {} };
-  S.paint(e2, { owned: { kayaks: 2, rods: 9 }, today: "2026-11-27", pin: null, top: 70 });
-  ok((e2.innerHTML.match(/data-hook="/g) || []).length === 12 && (e2.innerHTML.match(/data-kayak="/g) || []).length === 2 && (e2.innerHTML.match(/data-bracket/g) || []).length === 4, "320 wide: twelve hooks, two kayaks, four brackets", e2.innerHTML.length);
+  S.paint(e2, { today: "2026-11-27", top: 70 });
+  ok((e2.innerHTML.match(/data-hook="/g) || []).length === 12 && (e2.innerHTML.match(/class="shop-art"/g) || []).length === 1, "320 wide: the picture and its twelve hooks", e2.innerHTML.length);
+}
+
+// ---- Task 3R: the shop is a realistic painting of the garage ----------------
+{
+  const SKIES8 = ["night", "firstLight", "dawn", "overcast", "rain", "bright", "golden", "dusk"];
+  const WANTPIC = { night: "img/shop-night.webp", firstLight: "img/shop-night.webp", dawn: "img/shop-golden.webp", golden: "img/shop-golden.webp", dusk: "img/shop-golden.webp", bright: "img/shop-bright.webp", overcast: "img/shop-rain.webp", rain: "img/shop-rain.webp" };
+  // picture per sky: each of the eight skies maps to its file, the file is
+  // in the checkout and in the offline shell, and the CSS swaps it by the
+  // sky's own flag (no paint, no script, when the sky changes)
+  const P = S.pictures || {};
+  ok(SKIES8.every((id) => P[id] === WANTPIC[id]) && Object.keys(P).length === 8, "picture per sky: night (and first light) the night picture, dawn, golden and dusk the golden one, bright its own, overcast and rain the rain one", P);
+  const files = [...new Set(Object.values(WANTPIC))];
+  const sw = readFileSync(resolve(ROOT, "rigs", "sw.js"), "utf8"), shell = (/const SHELL = \[([\s\S]*?)\];/.exec(sw) || [])[1] || "";
+  ok(files.length === 4 && files.every((f) => existsSync(resolve(ROOT, "rigs", f)) && shell.indexOf('"/rigs/' + f + '"') !== -1), "the four pictures are in rigs/img and in sw.js SHELL", files.map((f) => f + " " + existsSync(resolve(ROOT, "rigs", f)) + " " + (shell.indexOf('"/rigs/' + f + '"') !== -1)));
+  const size = (f) => (existsSync(resolve(ROOT, "rigs", f)) ? statSync(resolve(ROOT, "rigs", f)).size : -1);
+  ok(files.every((f) => size(f) > 0 && size(f) < 120 * 1024), "each picture is a small webp (under 120 KB)", files.map((f) => f + " " + size(f)));
+  const css = readFileSync(resolve(ROOT, "rigs", "scene.css"), "utf8");
+  // (a rule may name several skies: each sky is found in its selector list)
+  const ruleFor = (id) => { const re = /([^{}]*\.shop-art[^{}]*)\{([^}]*url\([^)]*\)[^}]*)\}/g; let m, hit = null; while ((m = re.exec(css))) { if (m[1].split(",").some((sel) => new RegExp(':root\\[data-sky="' + id + '"\\]\\s+\\.shop-art\\s*$').test(sel.trim()))) hit = (/url\(["']?([^"')]+)/.exec(m[2]) || [])[1]; } return hit; };
+  ok(SKIES8.every((id) => ruleFor(id) === WANTPIC[id]), "scene.css shows each sky's picture by [data-sky] on .shop-art, the same map", SKIES8.map((id) => id + " " + ruleFor(id)));
+
+  ok(typeof S.fit === "function" && !!(S.room && S.room.things && S.room.keep) && Array.isArray(S.order), "RIG.shop.fit, RIG.shop.room and RIG.shop.order exist (the picture's fit and its things in picture pixels)", Object.keys(S));
+  if (typeof S.fit === "function" && S.room && S.room.things && S.room.keep && Array.isArray(S.order)) {
+    // keep region fits: the six things fit above the card, under the dock, at
+    // the largest scale that fits, the keep region's foot 8 px over the card.
+    // Box: the column (430 at most) by the screen less the 28 px under the
+    // view; the dock's foot is 70 px down (measured on the app); the card is
+    // 190 px with three rows, 140 with two, 255 with the longest pick. Under
+    // 500 px tall the card sits below the picture (bottom = the box's foot).
+    const K = S.room.keep, sizes = [[320, 568], [341, 568], [360, 780], [375, 667], [390, 664], [390, 844], [430, 932], [768, 1024], [1280, 800], [844, 390]];
+    const bad = [];
+    for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, under = vh < 500, bottom = under ? hgt : hgt - card;
+      const f = S.fit({ w, h: hgt, top: 70, bottom });
+      const k = [f.x + K[0] * f.s, f.y + K[1] * f.s, f.x + K[2] * f.s, f.y + K[3] * f.s], tag = vw + "x" + vh + (under ? " (card below)" : " card " + card);
+      if (!(f.s > 0)) bad.push(tag + ": scale " + f.s);
+      if (k[0] < -0.5 || k[2] > w + 0.5) bad.push(tag + ": keep runs off the side " + k.map(Math.round));
+      if (k[1] < 70 - 0.5) bad.push(tag + ": keep under the dock " + k.map(Math.round));
+      if (Math.abs(k[3] - (bottom - 8)) > 0.5) bad.push(tag + ": keep's foot not 8 px over the card " + Math.round(k[3]) + " vs " + bottom);
+      if (Math.abs(k[2] - k[0] - w) > 0.5 && Math.abs(k[3] - k[1] - (bottom - 8 - 70)) > 0.5) bad.push(tag + ": not the largest scale " + f.s);
+      if (Math.abs(f.pw - 1080 * f.s) > 0.01 || Math.abs(f.ph - 1920 * f.s) > 0.01) bad.push(tag + ": the picture is stretched");
+    }
+    ok(!bad.length, "keep region fits at ten sizes and three card heights: inside the box, under the dock, its foot 8 px over the card, at the largest scale, never stretched", bad);
+
+    // tap rects: at 320 by 568 each is at least 44 px each way after growth,
+    // each holds its whole thing, none overlaps another, none reaches under
+    // the card or the dock; at every other size and card, the same but 44
+    const over = (a, b) => a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01;
+    const tapBad = [], small = [];
+    for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, under = vh < 500, bottom = under ? hgt : hgt - card, f = S.fit({ w, h: hgt, top: 70, bottom }), tag = vw + "x" + vh + " " + card;
+      const ids = Object.keys(f.taps);
+      if (ids.length !== 6) tapBad.push(tag + ": " + ids.length + " taps");
+      ids.forEach((id, i) => {
+        const t = f.taps[id], r = S.room.things[id].rect, own = [f.x + r[0] * f.s, f.y + r[1] * f.s, f.x + r[2] * f.s, f.y + r[3] * f.s];
+        // (at most 2 px of a thing's edge may go to a neighbour's thumb square, and only where 44 px needs it)
+      if (t[0] > own[0] + 2.01 || t[1] > own[1] + 2.01 || t[2] < own[2] - 2.01 || t[3] < own[3] - 2.01) tapBad.push(tag + ": " + id + " does not hold its thing");
+      if (vw >= 390 && card === 190 && (t[0] > own[0] + 0.01 || t[1] > own[1] + 0.01 || t[2] < own[2] - 0.01 || t[3] < own[3] - 0.01)) tapBad.push(tag + ": " + id + " gives up its edge where there is room");
+        if (t[3] > bottom - 8 + 0.01 || t[1] < 70 - 0.01 || t[0] < -0.01 || t[2] > w + 0.01) tapBad.push(tag + ": " + id + " leaves the room between dock and card " + t.map(Math.round));
+        ids.slice(i + 1).forEach((j) => { if (over(t, f.taps[j])) tapBad.push(tag + ": " + id + " overlaps " + j); });
+        if (vw === 320 && vh === 568 && card === 190 && (t[2] - t[0] < 44 - 0.01 || t[3] - t[1] < 44 - 0.01)) small.push(id + " " + (t[2] - t[0]).toFixed(1) + "x" + (t[3] - t[1]).toFixed(1));
+      });
+    }
+    ok(!small.length, "tap rects at 320 by 568: each at least 44 by 44 CSS px after growth", small);
+    ok(!tapBad.length, "tap rects at every size: each holds its thing (all of it where there is room, never less than all but 2 px of an edge), none overlaps another, none under the card or the dock", tapBad.slice(0, 12));
+
+    // plates: small, one per thing, beside or on the lower edge of it, never
+    // over any thing's key shape (the hulls, the chest's face, the calendar
+    // sheet, the corkboard face, the pegboard face, the reels), never on one
+    // another, always between the dock and the card and inside the box
+    const plateBad = [];
+    for (const [vw, vh] of sizes) for (const card of [190, 140, 255]) {
+      const w = Math.min(vw, 430), hgt = vh - 28, under = vh < 500, bottom = under ? hgt : hgt - card, f = S.fit({ w, h: hgt, top: 70, bottom }), tag = vw + "x" + vh + " " + card;
+      const ids = Object.keys(f.plates);
+      if (ids.length !== 6) plateBad.push(tag + ": " + ids.length + " plates");
+      ids.forEach((id, i) => {
+        const p = f.plates[id];
+        Object.keys(S.room.things).forEach((t) => S.room.things[t].key.forEach((k) => { const kk = [f.x + k[0] * f.s, f.y + k[1] * f.s, f.x + k[2] * f.s, f.y + k[3] * f.s]; if (over(p, kk)) plateBad.push(tag + ": " + id + " plate on the " + t + "'s key shape"); }));
+        ids.slice(i + 1).forEach((j) => { if (over(p, f.plates[j])) plateBad.push(tag + ": " + id + " plate on " + j + "'s"); });
+        if (p[3] > bottom - 0.01 || p[1] < 70 || p[0] < 4 - 0.01 || p[2] > w - 4 + 0.01) plateBad.push(tag + ": " + id + " plate out of the room " + p.map(Math.round));
+      });
+      if (f.fs < 10 || f.fs > 12) plateBad.push(tag + ": plate type " + f.fs);
+    }
+    ok(!plateBad.length, "plates at every size: 10 to 12 px type, none over a key shape or another plate, all between the dock and the card", plateBad.slice(0, 12));
+    // the keyboard order is the picture's: top to bottom, left to right
+    const f390 = S.fit({ w: 390, h: 816, top: 70, bottom: 626 });
+    const read = Object.keys(f390.plates).map((id) => ({ id, x: (f390.plates[id][0] + f390.plates[id][2]) / 2, y: (f390.plates[id][1] + f390.plates[id][3]) / 2, h: f390.plates[id][3] - f390.plates[id][1] }))
+      .sort((a, b) => (Math.abs(a.y - b.y) < a.h ? a.x - b.x : a.y - b.y)).map((x) => x.id);
+    ok(S.order && S.order.join() === read.join(), "the plates' keyboard order follows the picture: " + read.join(", "), [S.order, read]);
+    const e3 = { clientWidth: 390, clientHeight: 816, innerHTML: "", setAttribute() {} };
+    S.paint(e3, { top: 70, bottom: 626 });
+    const dom = [...e3.innerHTML.matchAll(/data-spot-label="([a-z]+)"/g)].map((m) => m[1]);
+    ok(dom.join() === read.join(), "and the plates are written in that order", dom);
+    // the old drawn room is gone: none of its parts are drawn
+    const OLD = /sh-(wall|door|k1|k2|deck|chest|chlid|peg|pegf|rack|blank|reel|cork|mat|bulb|strip|cone|wet|header|floor|paper|caltext)\b|data-(kayak|rod|prop|pin|month|lamp|bracket)=/;
+    ok(!OLD.test(e3.innerHTML), "none of the old drawn room's parts are drawn (walls, door, kayaks, rack, rods, chest, pegboard, mat, lamps, strips, rain)", (OLD.exec(e3.innerHTML) || [""])[0]);
+  }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

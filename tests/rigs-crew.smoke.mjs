@@ -159,7 +159,7 @@ try {
     await p.waitForSelector('[data-view="shop"] [data-spot-label]');
     const words = await screenText(p);
     ok(await p.locator("[data-crew-gate], [data-signin], [data-phone]").count() === 0 && !/\bsign(ed|ing)?[ -]?(in|up)\b|\blog ?in\b|\bjoin\b/i.test(words), "signed out, the shop demands no sign-in", words.match(/\bsign(ed|ing)?[ -]?(in|up)\b|\blog ?in\b|\bjoin\b/i));
-    ok(await p.locator('[data-view="shop"] [data-pin="empty"]').count() === 1 && await p.locator("[data-pin-card]").count() === 0, "signed out, the corkboard has its empty pin");
+    ok(await p.locator('[data-view="shop"] svg.shop-art').count() === 1 && await p.locator("[data-pin-card]").count() === 0, "signed out, the shop shows its picture and pins no crew trip");
     await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await later(400);
     ok(calls.fn.length === 0 && calls.other.length === 0, "signed out, the shop asks the crew servers for nothing, back from another app too", calls.fn.concat(calls.other));
