@@ -5,6 +5,7 @@
 // function are all stand-ins, and a catch-all route fails the test if the
 // page asks Supabase for anything a test did not expect.
 import { chromium } from "@playwright/test";
+import { BRAND } from "./helpers/brand.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "./helpers/rigs-server.mjs";
@@ -172,7 +173,7 @@ try {
     const ctx = await browser.newContext(phone);
     const { calls } = await crew(ctx);
     await weather(ctx);
-    const p = await open(ctx, base);
+    const p = await open(ctx, base + "#/trips");
     await p.waitForSelector("[data-call] [data-call-go]");
     ok((await text(p, "[data-call-headline]")).trim() === "Thursday evening. Razor clams, Copalis and Mocrocks.", "the call says when and what, in plain words", await text(p, "[data-call-headline]"));
     ok((await text(p, "[data-call-why]")).trim() === "Best 5:35 to 6:35 PM. WDFW dig at Copalis, low 7:35 PM, -1.8 ft.",
@@ -223,7 +224,7 @@ try {
     const ctx = await browser.newContext(phone);
     await crew(ctx);
     await weather(ctx, { windy: "all" });
-    const p = await open(ctx, base);
+    const p = await open(ctx, base + "#/trips");
     await p.waitForSelector("[data-call][data-call-none]");
     ok((await text(p, "[data-call-headline]")).trim() === "Nothing worth the drive this week.", "a week with nothing good says so", await text(p, "[data-call-headline]"));
     ok((await text(p, "[data-call-why]")).trim() === "Gusts to 42 mph today, and weather every day after.", "and why, from the days' own notes", await text(p, "[data-call-why]"));
@@ -254,7 +255,7 @@ try {
     const wed = trips.find((t) => t.id === "t-wed");
     await seed(p, "rig.crew.v1", { me: COACH, crew: { id: "c1", name: "ZZTEST crew", role: "owner" }, members: MEMBERS, trips: [wed], sms: true, at: NOW.getTime() - 6e5 });
     await seed(p, "rig.crewseen.v1", { "t-wed": wed.updatedAt, "t-far": trips.find((t) => t.id === "t-far").updatedAt });
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
     await p.waitForSelector("[data-cw-trips] [data-cw-trip]");
     ok(calls.landed.filter((b) => b.action === "state").length === 0 && await p.locator("[data-cw-trip]").count() === 1 && await p.locator('[data-cw-trip="t-wed"]').count() === 1,
       "the saved crew trips show at once, before the server has answered", calls.landed.length);
@@ -324,7 +325,7 @@ try {
     const ctx2 = await browser.newContext(phone);
     await crew(ctx2, { noCrew: true });
     await weather(ctx2);
-    const p2 = await open(ctx2, base, "owner");
+    const p2 = await open(ctx2, base + "#/trips", "owner");
     await p2.waitForSelector("[data-call]");
     await later(400);
     ok(await p2.locator("[data-cw-trips]").count() === 0, "signed in but on no crew: no crew trips group");
@@ -337,7 +338,7 @@ try {
     const ctx = await browser.newContext(phone);
     const { calls, db, ctl } = await crew(ctx, { who: "member" });
     await weather(ctx);
-    const p = await open(ctx, base, "member");
+    const p = await open(ctx, base + "#/trips", "member");
     await p.waitForSelector('[data-day="2026-11-24"] [data-hot="squid-redondo"]');
     await p.locator('[data-day="2026-11-24"] [data-hot="squid-redondo"]').click();
     await p.waitForSelector('[data-view="hot"] [data-cw-do="planned"]');
@@ -810,7 +811,7 @@ try {
     const ctx = await browser.newContext(phone);
     const { calls, db } = await crew(ctx, { who: "member", trips });
     await weather(ctx);
-    const p = await open(ctx, base, "member");
+    const p = await open(ctx, base + "#/trips", "member");
     await p.waitForSelector('[data-cw-trip="t-idea"]');
     let a = await at(p, "t-idea");
     ok(a === "planned:It is on", "a member on someone else's idea: It is on, and nothing else", a);
@@ -878,7 +879,7 @@ try {
     const ctx2 = await browser.newContext(phone);
     const o = await crew(ctx2, { who: "owner", trips });
     await weather(ctx2);
-    const q = await open(ctx2, base, "owner");
+    const q = await open(ctx2, base + "#/trips", "owner");
     await q.waitForSelector('[data-cw-trip="t-idea"]');
     a = await at(q, "t-mine");
     ok(a === "idea:Call it off | done:Mark it done | edit | delete", "the owner on someone else's planned trip: everything the maker has", a);
@@ -912,7 +913,7 @@ try {
     const ctx = await browser.newContext(phone);
     const { calls, db, ctl } = await crew(ctx, { who: "member", trips });
     const sky = await weather(ctx);
-    const p = await open(ctx, base, "member");
+    const p = await open(ctx, base + "#/trips", "member");
     await p.waitForSelector('[data-cw-trip="t-sat"]');
     await p.locator('[data-cw-trip="t-sat"]').click();
     await p.waitForSelector('[data-view="crewtrip"] [data-cw-cond][data-status="ok"]');
@@ -987,7 +988,7 @@ try {
     const p2 = await open(ctx2, base + "#/crew/new");
     await p2.waitForSelector("[data-signin]");
     ok(await p2.locator('[data-view="crewnew"]').count() === 0, "signed out, the plan a trip address shows the sign-in screen too");
-    await p2.locator("[data-join-paste]").fill("Coach added you to the fishing crew on Rig Card. Tap to join: " + SITE + "#/join/" + TOKEN);
+    await p2.locator("[data-join-paste]").fill("Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: " + SITE + "#/join/" + TOKEN);
     await p2.locator("[data-join-send]").click();
     await p2.waitForSelector('[data-view="crewnew"] [data-cw-what]');
     ok(p2.url().endsWith("#/crew/new"), "and a link pasted there signs in and stays on the page they were headed for", p2.url());

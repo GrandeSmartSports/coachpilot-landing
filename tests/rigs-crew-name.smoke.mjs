@@ -10,6 +10,7 @@
 // Nothing here reaches Supabase: the crew is a stub named ZZTEST crew, with
 // Sam Owner running it and Russell joining.
 import { chromium } from "@playwright/test";
+import { BRAND } from "./helpers/brand.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "./helpers/rigs-server.mjs";
@@ -139,7 +140,7 @@ async function openJoin(p) {
 async function joinToStep(p) {
   await openJoin(p);
   await p.locator("[data-join-go]").click();
-  await p.waitForSelector('[data-view="trips"]');
+  await p.waitForSelector('[data-view="shop"]');
   await p.waitForSelector("[data-welcome]");
   await p.locator("[data-welcome]").click(); // the join's own welcome, put away so the next one is the one read
   await p.waitForSelector("[data-welcome]", { state: "detached" });
@@ -189,8 +190,8 @@ try {
     ok((await text(p, "[data-join-who]")).trim() === "Sam Owner added you to Two Fish Pros, Russell." && (await title(p)).trim() === "Two Fish Pros" && await p.locator("[data-join-names]").count() === 0,
       "a crew with a name: the join screen says it, title and sentence, and nothing about naming it", await text(p, "[data-join-who]"));
     await p.locator("[data-join-go]").click();
-    await p.waitForSelector('[data-view="trips"]');
-    ok(await p.locator("[data-namepick-card]").count() === 0 && (await text(p, "[data-welcome]")).trim() === "You are in, Russell. Here is the crew's week.", "and joining it goes straight to the week, as before", await text(p, "[data-welcome]"));
+    await p.waitForSelector('[data-view="shop"]');
+    ok(await p.locator("[data-namepick-card]").count() === 0 && (await text(p, "[data-welcome]")).trim() === "You are in, Russell. Welcome to Two Fish Pros.", "and joining it lands on the shop, welcomed to its name", await text(p, "[data-welcome]"));
     await ctx.close();
   }
 
@@ -200,7 +201,7 @@ try {
     await openJoin(p);
     await p.locator("[data-join-go]").click();
     await p.waitForSelector("[data-welcome]");
-    ok(/#\/trips$/.test(p.url()) && (await text(p, "[data-welcome]")).trim() === "You are in, Russell. Here is the crew's week.", "after Join on a crew with naming open: the week, and the welcome", p.url());
+    ok(/#\/$/.test(p.url()) && (await text(p, "[data-welcome]")).trim() === "You are in, Russell.", "after Join on a crew with naming open: the shop, and a welcome with no name made up", p.url());
     ok(await p.locator("[data-namepick-card]").count() === 0 && renames(calls).length === 0, "no naming card, and nothing named");
     await later(400);
     ok(!/crew\/name/.test(p.url()), "and the page never went to the naming step", p.url());
@@ -574,7 +575,7 @@ try {
     await p.locator("[data-invite-send]").click();
     await p.waitForSelector("[data-share-text]");
     const words = decodeURIComponent(String(await p.locator("[data-share-text]").getAttribute("href")).replace(/^sms:[?&]body=/, ""));
-    ok(words === "Sam added you to the fishing crew on Rig Card. Tap to join: " + LINK && !/name it/i.test(words),
+    ok(words === "Sam added you to the fishing crew on " + BRAND.name + ". Tap to join: " + LINK && !/name it/i.test(words),
       named ? "with a named crew, the text is as it was" : "while the name is open, the text no longer says anything about naming", words);
     await ctx.close();
   }

@@ -319,7 +319,7 @@ try {
     await weather(ctx);
     const p = await open(ctx, null, "member");
     await seed(p, "rig.crewseen.v1", {});
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
     await p.waitForSelector('[data-cw-trip="t-sat"] [data-cw-new]');
     ok(true, "a trip this phone has not opened has a dot on the Trips tab");
     await p.locator('[data-cw-trip="t-sat"]').click();
@@ -480,7 +480,8 @@ try {
     await p.waitForFunction(() => !JSON.parse(localStorage.getItem("rig.crewseen.v1") || "{}")["~t-sat"]);
     db.comments["t-sat"].push({ id: "c9", section: "gear", body: "Mine is 8 ft", by: "u-dad", at: "2026-11-23T19:30:00Z" });
     db.trips[0].updatedAt = stamp();
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
+    await p.reload({ waitUntil: "load" }); // a full load, as the bare address was (the same page with a new #/ is only a jump within it)
     await p.waitForSelector('[data-cw-trip="t-sat"] [data-cw-new]');
     ok(true, "something new from the crew puts the dot back on the Trips tab");
     await p.locator('[data-cw-trip="t-sat"]').click();
@@ -914,7 +915,7 @@ try {
     const ctx = await browser.newContext(phone);
     const { calls } = await crew(ctx, { who: "member", trips, alerts: ["u-coach", "u-dad", "u-russ"] });
     await weather(ctx);
-    const p = await open(ctx, base, "member");
+    const p = await open(ctx, base + "#/trips", "member");
     await p.waitForSelector('[data-day="2026-11-24"] [data-hot="squid-redondo"]');
     const names = async (key) => (await texts(p, `[data-cw-tell="${key}"] [data-cw-tell-id]`)).join();
     const ticked = async (key) => (await attrs(p, `[data-cw-tell="${key}"] [data-cw-tell-id]`, "aria-pressed")).join();
@@ -935,7 +936,8 @@ try {
     ok(same(last("trip_create").tell, ["u-coach"]), "planning sends the ticked ids as tell", last("trip_create").tell);
 
     // A Hot Trip.
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
+    await p.reload({ waitUntil: "load" }); // a full load, as the bare address was (the same page with a new #/ is only a jump within it)
     await p.waitForSelector('[data-day="2026-11-24"] [data-hot="squid-redondo"]');
     await p.locator('[data-day="2026-11-24"] [data-hot="squid-redondo"]').click();
     await p.waitForSelector('[data-view="hot"] [data-cw-tell="hot"]');
@@ -1001,7 +1003,7 @@ try {
     const ctx2 = await browser.newContext(phone);
     const o = await crew(ctx2, { who: "owner", trips: today, alerts: ["u-coach"] });
     await weather(ctx2);
-    const q = await open(ctx2, base, "owner");
+    const q = await open(ctx2, base + "#/trips", "owner");
     await q.waitForSelector('[data-day="2026-11-24"] [data-hot="squid-redondo"]');
     const none = async (what) => ok(await q.locator("[data-cw-tell]").count() === 0, "nobody else has alerts on: no Tell row on " + what, await q.locator("[data-cw-tell]").count());
     const lastO = (action) => o.calls.landed.filter((b) => b.action === action).pop() || {};
@@ -1046,7 +1048,8 @@ try {
     await later(300);
     ok(await p.locator('[data-view="crewtrip"], [data-cw-note], [data-cw-item], [data-cw-catch], [data-cw-tell]').count() === 0, "signed out, a section link shows the sign-in screen and nothing of the trip");
     ok(calls.fn.every((b) => b.action === "hello") && calls.rest.length === 0 && calls.store.length === 0 && calls.photoGets === 0, "and asks the servers for nothing but hello", calls.fn.map((b) => b.action));
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
+    await p.reload({ waitUntil: "load" }); // a full load, as the bare address was (the same page with a new #/ is only a jump within it)
     await p.waitForSelector("[data-call]");
     ok(await p.locator("[data-cw-tell], [data-cw-note], [data-cw-item], [data-cw-catch]").count() === 0, "signed out, the Trips tab has none of it either");
     ok(p.errs.length === 0, "no page errors", p.errs.join(" | "));

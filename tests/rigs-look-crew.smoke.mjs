@@ -260,7 +260,7 @@ try {
     for (const v of [{ who: "owner", long: true, hash: "#/crew", wait: "[data-crew-next]", what: "the crew screen" },
       { who: "member", long: true, hash: "#/crew/trip/t-sat", wait: '[data-cw-names="maybe"] .rs-p', what: "a crew trip" },
       { who: "owner", long: true, meLong: true, hash: "#/join/" + TOKEN, wait: "[data-join-switch]", what: "a join link, signed in with a long name" },
-      { who: null, joinLong: true, hash: "#/join/" + TOKEN, wait: "[data-join-go]", what: "Hot Trips just after a long name joins", join: true }]) {
+      { who: null, joinLong: true, hash: "#/join/" + TOKEN, wait: "[data-join-go]", what: "the shop just after a long name joins", join: true }]) {
       const ctx = await browser.newContext({ viewport: { width: W, height: 800 }, timezoneId: "America/Los_Angeles", serviceWorkers: "block" });
       await fake(ctx);
       await crew(ctx, v);
@@ -272,7 +272,7 @@ try {
       await page.waitForSelector("[data-day] [data-hot]");
       await page.evaluate((h) => { location.hash = h; }, v.hash);
       await page.waitForSelector(v.wait);
-      if (v.join) { await page.click("[data-join-go]"); await page.waitForSelector("[data-welcome]"); await page.waitForSelector('[data-view="trips"] [data-cw-trip]'); }
+      if (v.join) { await page.click("[data-join-go]"); await page.waitForSelector("[data-welcome]"); await page.waitForSelector('[data-view="shop"]'); }
       await page.waitForTimeout(200);
       const r = await page.evaluate(() => {
         const out = { wide: document.documentElement.scrollWidth, cut: [], broken: [] };

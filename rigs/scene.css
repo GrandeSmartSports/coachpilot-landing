@@ -567,3 +567,230 @@
 /* a pane that holds the sky (a building's windows are never one even dark row) */
 .w-panesky{fill:color-mix(in oklab,var(--hz) 58%,var(--r3));opacity:.9}
 :root[data-dark="1"] .w-panesky{fill:color-mix(in oklab,var(--r3) 70%,var(--hz));opacity:.8}
+
+/* ================= the shop: the first screen (rigs/shop.js paint) =================
+   A painting of Coach's own garage (rigs/img/shop-*.webp), one for each
+   light, under a band of the live sky. shop.js fits it between the dock
+   and the lines card at the largest size that keeps the six things whole;
+   the floor and the mat run on under the card. The picture follows the sky
+   here, by the root's [data-sky], never in the paint: a change of sky swaps
+   it with no repaint, and a picture is asked for only when its sky comes.
+   Where a side of the picture shows it never ends on a hard edge: its own
+   light, blurred, runs on past it and fades into the shop's dark
+   (--shopdark), never over its things; its top fades into the sky band;
+   where the picture cannot load, the plates stand on that dark as a plain
+   wall. The view slides under the dock and fills the
+   first screen; the three lines are one card across the picture's foot. */
+:root{--shopdark:color-mix(in oklab,var(--shore) 86%,var(--hz))}
+[data-view="shop"]{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);margin:calc(-70px - env(safe-area-inset-top)) -16px 0;
+  height:calc(100vh - 28px - env(safe-area-inset-bottom));height:calc(100dvh - 28px - env(safe-area-inset-bottom))}
+.shop{grid-area:1/1;position:relative;min-height:0;overflow:hidden;background:var(--shopdark)}
+.shop>svg{position:absolute;left:0;top:0;display:block;width:100%}
+/* the picture: the whole box, the painting placed in it by shop.js (its
+   background's position and size), the plain dark wall under it. Its fades
+   are a mask on this same box, so they end on the very px the painting
+   does: its sides (--pl, --pr) feather --fade px into the shop's dark where
+   they show, and its top (--pt, the door's underside) fades over --join px
+   into the sky band under it. (Taps go through a mask: it only paints.) */
+.shop-art{height:100%;background-color:var(--shopdark);background-repeat:no-repeat;
+  -webkit-mask-image:linear-gradient(90deg,transparent var(--pl,0px),#000 calc(var(--pl,0px) + var(--fade,0px)),#000 calc(var(--pr,100%) - var(--fade,0px)),transparent var(--pr,100%)),linear-gradient(180deg,transparent var(--pt,0px),#000 calc(var(--pt,0px) + var(--join,0px)));
+  mask-image:linear-gradient(90deg,transparent var(--pl,0px),#000 calc(var(--pl,0px) + var(--fade,0px)),#000 calc(var(--pr,100%) - var(--fade,0px)),transparent var(--pr,100%)),linear-gradient(180deg,transparent var(--pt,0px),#000 calc(var(--pt,0px) + var(--join,0px)));
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+/* every sky the app goes dark for (night, first light, dusk) shows the lamp-lit night picture */
+:root[data-sky="night"] .shop-art,:root[data-sky="firstLight"] .shop-art,:root[data-sky="dusk"] .shop-art,
+:root[data-sky="night"] .shop-halo::after,:root[data-sky="firstLight"] .shop-halo::after,:root[data-sky="dusk"] .shop-halo::after,
+:root[data-sky="night"] .shop-halo>i,:root[data-sky="firstLight"] .shop-halo>i,:root[data-sky="dusk"] .shop-halo>i{background-image:url(img/shop-night.webp)}
+:root[data-sky="dawn"] .shop-art,:root[data-sky="golden"] .shop-art,:root[data-sky="dawn"] .shop-halo::after,:root[data-sky="golden"] .shop-halo::after,
+:root[data-sky="dawn"] .shop-halo>i,:root[data-sky="golden"] .shop-halo>i{background-image:url(img/shop-golden.webp)}
+:root[data-sky="bright"] .shop-art,:root[data-sky="bright"] .shop-halo::after,:root[data-sky="bright"] .shop-halo>i{background-image:url(img/shop-bright.webp)}
+:root[data-sky="overcast"] .shop-art,:root[data-sky="rain"] .shop-art,:root[data-sky="overcast"] .shop-halo::after,:root[data-sky="rain"] .shop-halo::after,
+:root[data-sky="overcast"] .shop-halo>i,:root[data-sky="rain"] .shop-halo>i{background-image:url(img/shop-rain.webp)}
+/* Past a side that shows, the painting's own light runs on into the dark:
+   behind the picture and the sky band, the same picture at its own place
+   (::after) and each outer strip of it turned over past its side (the two
+   <i>), its top fading into the band's own sky as the painting's does, all
+   blurred and fading out over --halo px past each side (its place set by
+   shop.js), its top as the band's (--capfade, --hem px under its own top,
+   where the blur softens it) and on a wide screen its foot into the dark.
+   So a side reads soft, its light the side's own, and the rods and the
+   pegboard stay as painted. */
+.shop-halo{position:absolute;pointer-events:none;filter:blur(6px);
+  background:linear-gradient(180deg,var(--sky1) calc(var(--skyh) - var(--skyg)),color-mix(in oklab,var(--sky1) 62%,var(--hz)) calc(var(--skyh) - var(--skyg)*.3),var(--hz) var(--skyh));
+  -webkit-mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.16) calc(var(--halo)*.25),rgba(0,0,0,.5) calc(var(--halo)*.5),rgba(0,0,0,.84) calc(var(--halo)*.75),#000 var(--halo),#000 calc(100% - var(--halo)),rgba(0,0,0,.84) calc(100% - var(--halo)*.75),rgba(0,0,0,.5) calc(100% - var(--halo)*.5),rgba(0,0,0,.16) calc(100% - var(--halo)*.25),transparent),linear-gradient(180deg,transparent var(--hem,0px),#000 calc(var(--hem,0px) + var(--capfade,0px)),#000 calc(100% - var(--hfoot,0px)),transparent);
+  mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.16) calc(var(--halo)*.25),rgba(0,0,0,.5) calc(var(--halo)*.5),rgba(0,0,0,.84) calc(var(--halo)*.75),#000 var(--halo),#000 calc(100% - var(--halo)),rgba(0,0,0,.84) calc(100% - var(--halo)*.75),rgba(0,0,0,.5) calc(100% - var(--halo)*.5),rgba(0,0,0,.16) calc(100% - var(--halo)*.25),transparent),linear-gradient(180deg,transparent var(--hem,0px),#000 calc(var(--hem,0px) + var(--capfade,0px)),#000 calc(100% - var(--hfoot,0px)),transparent);
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.shop-halo::after,.shop-halo>i{position:absolute;top:var(--hy);height:var(--hh);background-repeat:no-repeat;background-size:var(--hw) var(--hh);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 var(--join));mask-image:linear-gradient(180deg,transparent,#000 var(--join))}
+.shop-halo::after{content:"";left:var(--halo);width:var(--hw)}
+.shop-halo>i{width:calc(var(--halo)*2);transform:scaleX(-1)}
+.shop-halo>i:first-child{left:0;background-position:var(--halo) 0}
+.shop-halo>i+i{left:var(--hw);background-position:calc(var(--halo) - var(--hw)) 0}
+/* the band of sky over the door's top, under the painting's fading top
+   (its place set by shop.js; its sides feather as the painting's do, --fade
+   px into the halo behind; on a tablet its top fades over --capfade into
+   the shop's dark, so the sky is never most of the screen), and the rain
+   falling in it as the scenes' own grain, never inside the garage */
+.shop-sky{pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--fade,0px),#000 calc(100% - var(--fade,0px)),transparent),linear-gradient(180deg,transparent,#000 var(--capfade,0px));
+  mask-image:linear-gradient(90deg,transparent,#000 var(--fade,0px),#000 calc(100% - var(--fade,0px)),transparent),linear-gradient(180deg,transparent,#000 var(--capfade,0px));
+  -webkit-mask-composite:source-in;mask-composite:intersect}
+.shop .sh-rainband{inset:auto 0;z-index:1;opacity:var(--rain);pointer-events:none}
+.sh-hit{fill:transparent}
+.sh-hookpt{fill:none;pointer-events:none}
+/* the picture never ends on a cut: at the box's foot the floor settles into the ground */
+.shop::before{content:"";position:absolute;left:0;right:0;bottom:0;height:44px;z-index:1;pointer-events:none;background:linear-gradient(180deg,transparent,var(--bg))}
+/* a whisper of tooth over the painting, as over every scene */
+.shop::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:var(--ink);opacity:.045;
+  -webkit-mask-image:var(--noise);mask-image:var(--noise);-webkit-mask-size:180px;mask-size:180px}
+@media (min-width:431px){
+  /* on a wide screen the column stands in the shop's dark, the halo of the
+     sky band and the picture spilling past its sides into it (its foot
+     fading as the column's does) */
+  html:has([data-view="shop"]){background:var(--shopdark)}
+  .shop::before{background:linear-gradient(180deg,transparent,var(--shopdark))}
+  .shop-halo{--hfoot:44px}
+  @supports (overflow:clip){.shop{overflow-x:visible;overflow-y:clip}}
+}
+/* A plate by each thing: small, one style, part of the room. By day a dark
+   translucent tag with light words; after dark the lamp-lit warm tag. Its
+   type follows the picture's size (--fs, set by shop.js: 10 to 12 px);
+   shop.js sets its point (left, top) and which part of the plate is on it
+   (--ax, --ay). The thing and its plate open the same place. (The Get
+   ready tag's words wear the same plate: .shop-ready>b, below.) */
+.shop-tag,.shop-ready>b{position:absolute;z-index:2;transform:translate(calc(var(--ax,.5)*-100%),calc(var(--ay,0)*-100%));display:inline-flex;align-items:center;padding:.32em .55em .26em;border-radius:3px;
+  background:color-mix(in srgb,var(--shore) 74%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  box-shadow:0 1px 3px color-mix(in srgb,var(--shore) 36%,transparent),inset 0 0 0 .5px color-mix(in srgb,var(--paper) 16%,transparent);
+  font:700 var(--fs,11px)/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--paper);white-space:nowrap;cursor:pointer}
+/* a press darkens the plate where it is: it never moves, so a press at its
+   edge still lands where it started */
+.shop-tag:active,.shop-ready:active>b{filter:brightness(.9)}
+/* on a painting any value can sit behind it: a ring in two tones, the
+   paper's next to the plate and the ink's round it, so one of them always
+   stands out from what is painted there, by day and by night */
+.shop-tag:focus-visible,.shop-ready:focus-visible>b{outline:3px solid var(--t1);outline-offset:3px;
+  box-shadow:0 0 0 3px var(--paper),0 1px 1px color-mix(in srgb,var(--shade) 36%,transparent)}
+/* After dark a plate takes the lamps' warmth: the night's dark lifted
+   toward the lamps' gold, a warm bronze, never a cool chip, light words on it */
+:root[data-dark="1"] .shop-tag,:root[data-dark="1"] .shop-ready>b{--face:color-mix(in oklab,var(--lampc) 30%,var(--shore));color:var(--t1);-webkit-backdrop-filter:none;backdrop-filter:none;
+  background:linear-gradient(180deg,color-mix(in oklab,var(--face) 90%,var(--lum)),var(--face) 55%,color-mix(in oklab,var(--face) 93%,var(--shade)))}
+/* The live tags (Task 5), in the plates' own look, nothing drawn on the
+   painting. A plate's second short line (the newest catch, what the next
+   season still needs): one line under its name, cut with a dot dot dot past
+   its room (--subw, set by shop.js), lined up on the plate's own side (--al). */
+.shop-tag[data-sub]{flex-direction:column;align-items:var(--al,flex-start);gap:.3em}
+.shop-sub{display:block;max-width:var(--subw,9em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;letter-spacing:.03em;text-transform:none}
+/* Get ready: the rods' own tag beside their Learn plate. The link is its
+   thumb-sized tap (placed by shop.js); its words, "Get" over "ready", sit
+   in it on the Learn plate's foot (--px: their middle, --pb: their foot) */
+.shop-ready{position:absolute;z-index:2;-webkit-tap-highlight-color:transparent}
+.shop-ready:focus-visible{outline:none}
+.shop-ready>b{left:var(--px);bottom:var(--pb);top:auto;white-space:normal;width:min-content;text-align:center;line-height:1.1}
+/* and the rods' light: a soft round glow in the sky's gold on the wall
+   behind the rack (soft-light: the dark rods stay dark, the wall warms),
+   fading out before its edges (nothing drawn, no edge, takes no tap). Its
+   gold is lifted toward the sky's paper (--gp: how much gold) so it brightens
+   the wall rather than only tinting it: a gold light on a gold painting
+   shows nothing */
+.shop-glow{position:absolute;z-index:1;pointer-events:none;mix-blend-mode:soft-light;--gp:60%;--glp:var(--paper);
+  background:radial-gradient(closest-side at var(--gx,50%) 44%,color-mix(in oklab,var(--gold) var(--gp),var(--glp)),color-mix(in oklab,color-mix(in oklab,var(--gold) var(--gp),var(--glp)) 60%,transparent) 55%,transparent)}
+/* per picture: paler on the golden one (dawn, golden), a little paler on the
+   rain one; after dark the paper is the night, so the sky's own pale gold */
+:root[data-sky="dawn"] .shop-glow,:root[data-sky="golden"] .shop-glow{--gp:30%}
+:root[data-sky="overcast"] .shop-glow,:root[data-sky="rain"] .shop-glow{--gp:45%}
+:root[data-sky="night"] .shop-glow,:root[data-sky="firstLight"] .shop-glow,:root[data-sky="dusk"] .shop-glow{--gp:25%;--glp:var(--accent2)}
+/* without the painter (shop.js did not load): the six ways in, on the plain ground */
+.shop.bare{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:12px;padding:96px 24px 224px;
+  background:linear-gradient(180deg,var(--sky1),var(--hz) 40%,var(--bg))}
+.shop.bare .shop-tag{position:relative;transform:none;min-height:44px;padding:0 18px;font-size:13.5px}
+
+/* a trip in progress: a glass chip under the dock, on the sky band where
+   it has room (its top set by shop.js), clear of the plates and the lines;
+   a gold light in it (on), a thumb-sized tap round it */
+.shop-going{position:absolute;z-index:2;left:50%;transform:translate(-50%,-50%);gap:7px;color:var(--t1);text-decoration:none}
+.shop-going i{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 28%,transparent)}
+.shop-going::after{content:"";position:absolute;inset:-8px -4px}
+/* a press keeps it centred where it is (the kit's chip press would drop the
+   centring and throw it half its width aside), only a pixel down */
+.shop a.shop-going:active{transform:translate(-50%,calc(-50% + 1px))}
+/* its focus ring in the plates' two tones, so one always stands out from the sky behind */
+.shop-going:focus-visible{outline:3px solid var(--t1);outline-offset:3px;
+  box-shadow:0 0 0 3px var(--paper),0 1px 1px color-mix(in srgb,var(--shade) 36%,transparent)}
+
+/* the three lines: one card across the foot of the picture, as tall as its
+   rows (two on a day with no Get ready line, no room kept for a third).
+   Today is never shorter than its usual words (its head on one line, its
+   read under it), so the forecast landing seldom changes the card's
+   height; a longer head or pick takes a second line (and ends in a
+   dot dot dot past it), growing the card, and the picture moves up to sit
+   on it. --slpad, --hfs, --hlh, --sfs: the rows' padding, the head's size
+   and line height, the read's size. */
+.shop-lines{--slpad:11px;--hfs:30px;--hlh:1.04;--sfs:14.5px;grid-area:1/1;align-self:end;position:relative;z-index:3;display:flex;flex-direction:column;margin:0 16px;padding:3px 0}
+.shop-lines .sl{display:flex;align-items:center;gap:12px;min-height:44px;padding:var(--slpad) 14px var(--slpad) 18px;color:inherit}
+.shop-lines .sl+.sl{box-shadow:inset 0 1px 0 var(--edge)}
+.shop-lines .sl .tx{flex:1;display:block;min-width:0}
+.shop-lines .sl:active{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.shop-lines .sl-today{min-height:calc(2*var(--slpad) + 12px + 4px + var(--hfs)*var(--hlh) + 1px + 3px + var(--sfs)*1.35)}
+.sl-today .tx{display:flex;flex-direction:column;justify-content:center}
+.sl-today .tx>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;font:700 var(--hfs)/var(--hlh) "Barlow Condensed",sans-serif;letter-spacing:-.005em;color:var(--t1);text-wrap:balance;padding-bottom:1px}
+.sl-today .tx>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:3px;font-size:var(--sfs);line-height:1.35;color:var(--t2)}
+.sl-one .eyebrow{flex:0 0 74px}
+.sl-one .tx>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:650;font-size:15.5px;line-height:1.3;letter-spacing:-.006em;color:var(--t1)}
+/* what is still to get: the warning's colour, the way the gear card says it */
+.sl .need{color:var(--warn);white-space:nowrap}
+/* On narrower phones the head is a size down, and on a short screen the
+   rows sit closer, so a long pick still leaves the shop and its three
+   lines one screen */
+@media (max-height:700px){.shop-lines{--slpad:9px}}
+@media (max-width:380px){.shop-lines{--hfs:28px;--hlh:1.06}}
+@media (max-width:340px){
+  .shop-lines{--slpad:9px;--hfs:26px;--sfs:14px}
+  .sl-one .tx>b{font-size:14.5px}
+}
+/* Today's read in pieces: on a row with no room for all of it its words
+   step down (data-read-step, set by shopReadFit, lists the steps taken;
+   data-read-drop, the step a word goes at; data-read-abbr, the day's short
+   name, from step 3), and the time window never does. */
+.sl-split[data-read-step~="1"] [data-read-drop="1"],.sl-split[data-read-step~="2"] [data-read-drop="2"],.sl-split[data-read-step~="3"] [data-read-drop="3"],
+.sl-split[data-read-step~="4"] [data-read-drop="4"],.sl-split[data-read-step~="5"] [data-read-drop="5"],.sl-split [data-read-abbr]{display:none}
+.sl-split[data-read-step~="3"] [data-read-abbr]{display:inline}
+.sl-split [data-read-abbr]::before{content:attr(data-read-abbr)}
+/* On a short phone (under 620 px tall) Today's head and its read take one
+   line each, a dot dot dot past the head: the card is then as tall for any
+   pick, and the picture over it keeps every tap a thumb's 44 px. The read's
+   words step down to fit; the time never shrinks. */
+@media (min-height:500px) and (max-height:619px){
+  .sl-today .tx>b,.sl-today .tx>span{display:block;white-space:nowrap;text-overflow:ellipsis}
+  .sl-today .tx>.sl-split{display:flex}
+  .sl-split>.sl-lead{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-right:.3em}
+  .sl-split>.sl-call{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .sl-split>.sl-time{flex:0 0 auto}
+  .sl-split>.sl-call+.sl-time{margin-left:.3em}
+}
+/* On any screen under 500 px tall (every phone held sideways) the card
+   sits below the picture and the page scrolls: the picture keeps the first
+   screen, the card follows it, on the shop's own dark to the page's foot
+   (never the water scene behind the app). */
+@media (max-height:499px){
+  [data-view="shop"]{height:auto;grid-template:auto auto/minmax(0,1fr);background:var(--shopdark);
+    margin-bottom:calc(-28px - env(safe-area-inset-bottom));padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  .shop{height:calc(100vh - 28px - env(safe-area-inset-bottom));height:calc(100dvh - 28px - env(safe-area-inset-bottom))}
+  .shop-lines{grid-area:2/1;align-self:start;margin-top:12px}
+}
+
+/* the dock's way home: a garage door, drawn in fills */
+.homebtn{flex:0 0 auto;display:grid;place-items:center;width:52px;height:52px;border-radius:999px;color:var(--t2);
+  background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);
+  box-shadow:var(--e2),inset 0 1px 0 var(--rim),inset 0 0 0 1px color-mix(in srgb,var(--lum) 22%,transparent)}
+.homebtn svg{width:25px;height:25px;display:block}
+.homebtn .hb-wall{fill:currentColor;opacity:.34}
+.homebtn .hb-door{fill:currentColor}
+.homebtn:active{transform:translateY(1px)}
+.homebtn[aria-current="page"]{background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 88%,var(--paper)),var(--ink));color:var(--paper);
+  box-shadow:0 1px 1px color-mix(in srgb,var(--shade) 30%,transparent),var(--shx) 6px 12px -6px color-mix(in srgb,var(--shade) 60%,transparent),inset 0 1px 0 color-mix(in srgb,var(--paper) 22%,transparent)}
+.homebtn[aria-current="page"] .hb-wall{opacity:.4}
+/* On a narrow phone the dock keeps every tab whole: the sky button is its
+   coin alone (its label still names it to a screen reader). */
+@media (max-width:380px){.skybtn{gap:0;padding:0 8px}.skybtn [data-skylabel]{display:none}}
+/* On the narrowest phones the two round buttons give up a little each, so
+   the four tabs keep a thumb's 44 px and every word fits its tab. */
+@media (max-width:340px){.dock{gap:5px}.homebtn,.skybtn{align-self:center;width:46px;height:46px}.skybtn{justify-content:center;padding:0}.homebtn svg{width:23px;height:23px}.dock .tab{letter-spacing:.045em;font-size:14px}}

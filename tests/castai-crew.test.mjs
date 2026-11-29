@@ -7,6 +7,7 @@
 // The last block asks the deployed function a few questions with no sign-in.
 // Run: node tests/castai-crew.test.mjs
 import { readFileSync } from "node:fs";
+import { BRAND } from "./helpers/brand.mjs";
 import * as core from "../supabase/functions/castai-crew/crew-core.mjs";
 
 const {
@@ -491,7 +492,7 @@ ok(said2({ kind: "gear", label: "ring nets" }).title === "Coach put you down for
 ok(said2({ kind: "catch", species: "coho" }).title === "Coach landed a coho" && said2({ kind: "catch", species: "eel" }).title === "Coach landed an eel", "a catch, with a or an");
 ok(said2({ kind: "catch", species: "  " }).title === "Coach landed a fish", "a catch with no fish named");
 const testWords = alertWords({ kind: "test" });
-ok(JSON.stringify(testWords) === JSON.stringify({ title: "Rig Card test", body: "It works.", url: CREW_LINK }), "the test alert", JSON.stringify(testWords));
+ok(JSON.stringify(testWords) === JSON.stringify({ title: BRAND.name + " test", body: "It works.", url: CREW_LINK }), "the test alert", JSON.stringify(testWords));
 ok(alertWords({ kind: "trip_status", name: "Coach", trip: squid, news: "done" }) === null && alertWords({ kind: "weather", name: "Coach", trip: squid }) === null && alertWords(null) === null,
   "nothing to say means no alert at all");
 ok(alertWords({ kind: "note", name: "", trip: squid }).title === "Someone left a note", "a blank name still reads");
@@ -504,9 +505,9 @@ for (const w of [w1, gone, longOne, said2({ kind: "gear", label: "ring nets" }),
 
 const rowOf = (w, kind) => ({ id: "9d0e3c1a-1111-4222-8333-444455556666", kind, ...w });
 const text1 = textWords(rowOf(w1, "trip_new"), false);
-ok(text1 === "Rig Card: Coach floated a trip. Squid at Redondo, Sat Nov 28. " + tripLink(TRIP_A), "a text: Rig Card, who did what, the trip and day, the link", text1);
+ok(text1 === BRAND.name + ": Coach floated a trip. Squid at Redondo, Sat Nov 28. " + tripLink(TRIP_A), "a text: Rig Card, who did what, the trip and day, the link", text1);
 ok(textWords(rowOf(w1, "trip_new"), true) === text1 + " Reply STOP to stop.", "the first text ever to a person says how to stop");
-ok(textWords(rowOf(testWords, "test"), false) === "Rig Card test. It works." && textWords(rowOf(testWords, "test"), true) === "Rig Card test. It works. Reply STOP to stop.", "the test text");
+ok(textWords(rowOf(testWords, "test"), false) === BRAND.name + " test. It works." && textWords(rowOf(testWords, "test"), true) === BRAND.name + " test. It works. Reply STOP to stop.", "the test text");
 const longText = textWords(rowOf(longOne, "gear"), true);
 ok(longText.length < 300 && longText.includes(tripLink(TRIP_A)) && longText.endsWith(" Reply STOP to stop."), "the longest text there can be is under 300 and keeps its link whole", longText.length);
 const tooMuch = textWords({ kind: "note", title: "A".repeat(400), body: "B".repeat(400), url: tripLink(TRIP_A) }, true);

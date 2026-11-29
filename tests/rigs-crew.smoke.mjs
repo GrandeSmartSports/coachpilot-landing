@@ -4,6 +4,7 @@
 // Nothing here reaches Supabase: a catch-all route answers anything a test
 // did not expect and the test fails if that list is not empty.
 import { chromium } from "@playwright/test";
+import { BRAND } from "./helpers/brand.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startServer } from "./helpers/rigs-server.mjs";
@@ -131,7 +132,7 @@ try {
     const calls = await stub(ctx);
     const p = await ctx.newPage();
     const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
     await p.waitForSelector("[data-week]");
     ok(await p.locator("[data-week]").count() === 1, "signed out, the week is still the first thing");
     ok(await p.locator("[data-crew-gate]").count() === 0, "signed out, nothing demands a sign-in");
@@ -143,6 +144,25 @@ try {
     ok(below, "and it is a single row at the foot of the week");
     await later(300);
     ok(calls.fn.length === 0 && calls.other.length === 0, "signed out, the app asks the crew servers for nothing", calls.fn.concat(calls.other));
+    ok(errs.length === 0, "no page errors", errs.join(" | "));
+    await ctx.close();
+  }
+
+  // Signed out, the first screen (the shop) is the same: it demands nothing
+  // and asks the crew servers for nothing, even coming back from another app.
+  {
+    const ctx = await browser.newContext(phone);
+    const calls = await stub(ctx);
+    const p = await ctx.newPage();
+    const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(base, { waitUntil: "load" });
+    await p.waitForSelector('[data-view="shop"] [data-spot-label]');
+    const words = await screenText(p);
+    ok(await p.locator("[data-crew-gate], [data-signin], [data-phone]").count() === 0 && !/\bsign(ed|ing)?[ -]?(in|up)\b|\blog ?in\b|\bjoin\b/i.test(words), "signed out, the shop demands no sign-in", words.match(/\bsign(ed|ing)?[ -]?(in|up)\b|\blog ?in\b|\bjoin\b/i));
+    ok(await p.locator('[data-view="shop"] svg.shop-art').count() === 1 && await p.locator("[data-pin-card]").count() === 0, "signed out, the shop shows its picture and pins no crew trip");
+    await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await later(400);
+    ok(calls.fn.length === 0 && calls.other.length === 0, "signed out, the shop asks the crew servers for nothing, back from another app too", calls.fn.concat(calls.other));
     ok(errs.length === 0, "no page errors", errs.join(" | "));
     await ctx.close();
   }
@@ -170,7 +190,7 @@ try {
     });
     const p = await ctx.newPage();
     await p.clock.setFixedTime(new Date("2026-11-23T12:00:00-08:00"));
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
     await p.waitForSelector('[data-view="trips"] [data-day]');
     const ASK = /\bsign(ed|ing)?[ -]?(in|out|up)\b|\blog ?in\b|\bcrew\b|\bjoin\b|\bcode\b/i;
     const rest = () => p.evaluate(() => {
@@ -258,9 +278,9 @@ try {
     // The right one lets them in, and lands on the week, not the crew screen.
     await p.locator("[data-code]").fill("123456");
     await p.locator("[data-verify]").dblclick();
-    await p.waitForSelector('[data-view="trips"]');
-    ok(/#\/trips$/.test(p.url()) && await p.locator('.top [data-tab="trips"]').getAttribute("aria-selected") === "true" && await p.locator('[data-view="crew"]').count() === 0,
-      "after the code: Hot Trips, not the crew screen", p.url());
+    await p.waitForSelector('[data-view="shop"]');
+    ok(/#\/$/.test(p.url()) && await p.locator('[data-view="crew"]').count() === 0,
+      "after the code: the shop, not the crew screen", p.url());
     ok(/^You are signed in\.$/.test((await text(p, "[data-welcome]")).trim()), "with a short word that says so", await text(p, "[data-welcome]").catch(() => "none"));
     await p.locator("[data-welcome]").click();
     ok(await p.locator("[data-welcome]").count() === 0, "a tap puts the word away");
@@ -335,12 +355,14 @@ try {
     ok(await wide(p) <= 390, "the join screen fits the phone", await wide(p));
 
     await p.locator("[data-join-go]").dblclick();
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     const joins = calls.fn.filter((b) => b.action === "join" && !b.peek);
     ok(joins.length === 1 && joins[0].token === TOKEN, "the tap joins, once", calls.fn);
     ok(calls.verify.length === 1 && calls.verify[0].type === "magiclink" && calls.verify[0].token_hash === "hash-1", "and trades the sign-in at the sign-in server", calls.verify);
-    ok(/#\/trips/.test(p.url()) && await p.locator('.top [data-tab="trips"]').getAttribute("aria-selected") === "true", "after joining: the Trips tab", p.url());
+    ok(/#\/$/.test(p.url()), "after joining: the shop", p.url());
     ok(await p.evaluate(() => !!JSON.parse(localStorage.getItem("rig.session.v1") || "null")?.token), "signed in");
+    await p.goto(base + "#/trips", { waitUntil: "load" });
+    await p.waitForSelector('[data-view="trips"] [data-crew-open]');
     ok(/The crew/.test(await text(p, "[data-crew-open]")), "the row at the foot of the week now says The crew", await text(p, "[data-crew-open]"));
     ok(calls.other.length === 0, "nothing unexpected was asked of Supabase", calls.other);
     ok(errs.length === 0, "no page errors", errs.join(" | "));
@@ -378,18 +400,16 @@ try {
       return c.top < s.bottom - 24 && c.bottom > s.bottom;
     }), "the join card crosses the waterline of its own picture");
     await p.locator("[data-join-go]").click();
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     await p.waitForSelector("[data-welcome]");
-    ok((await text(p, "[data-welcome]")).trim() === "You are in, Russell. Here is the crew's week.", "landing on the week: You are in, the name, and that this is the crew's week", await text(p, "[data-welcome]"));
+    ok((await text(p, "[data-welcome]")).trim() === "You are in, Russell. Welcome to ZZTEST crew.", "landing on the shop: You are in, the name, and the crew's name; never the crew's week", await text(p, "[data-welcome]"));
     ok(await p.locator("[data-welcome] .av[data-i]").count() === 1, "led by the person's face");
-    const box = await p.locator("[data-welcome]").boundingBox(), title = await p.locator(".hero h1").boundingBox();
-    const first = await p.evaluate(() => { let c = document.querySelector('[data-view="trips"] > .hero').nextElementSibling; while (c && !c.offsetHeight) c = c.nextElementSibling; const r = c && c.getBoundingClientRect(); return r ? { y: r.top, height: r.height } : null; });
-    ok(box.y > title.y + title.height, "the word does not cover the title", { box, title });
-    ok(!first || box.y + box.height <= first.y + 24, "and sits on the picture, above the first card, not at the foot of the screen", { box, first });
+    const box = await p.locator("[data-welcome]").boundingBox(), dock = await p.locator(".dock").boundingBox();
+    ok(box.y >= dock.y + dock.height - 1, "the word sits under the dock, on the sky above the room", { box, dock });
     await later(7600);
     ok(await p.locator("[data-welcome]").count() === 0, "it goes away by itself");
     await p.reload({ waitUntil: "load" });
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     await later(400);
     ok(await p.locator("[data-welcome]").count() === 0, "and does not come back");
     await ctx.close();
@@ -418,7 +438,7 @@ try {
     await p.goto(base + "#/join/" + TOKEN, { waitUntil: "load" });
     await p.waitForSelector("[data-join-switch]");
     await p.locator("[data-join-switch]").click();
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     ok(calls.fn.filter((b) => b.action === "join" && !b.peek).length === 1 && calls.verify.length === 1, "Switch joins with the link, once", calls.fn.map((b) => b.action));
     await ctx.close();
   }
@@ -511,11 +531,11 @@ try {
     await p.locator("[data-join-send]").click();
     await p.waitForFunction(() => /does not look like a crew link/i.test(document.querySelector("[data-join-msg]")?.innerText || ""));
     ok(calls.fn.filter((b) => b.action === "join").length === 0, "a paste that is not a link says so and asks nobody");
-    await p.locator("[data-join-paste]").fill("Coach added you to the fishing crew on Rig Card. Tap to join: " + LINK);
+    await p.locator("[data-join-paste]").fill("Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: " + LINK);
     await p.locator("[data-join-send]").click();
-    await p.waitForSelector('[data-view="trips"]');
+    await p.waitForSelector('[data-view="shop"]');
     ok(calls.fn.some((b) => b.action === "join" && b.token === TOKEN && !b.peek) && calls.verify.length === 1, "the whole pasted text joins", calls.fn);
-    ok(await p.evaluate(() => !!localStorage.getItem("rig.session.v1")), "and signs in, on the Trips tab");
+    ok(await p.evaluate(() => !!localStorage.getItem("rig.session.v1")), "and signs in, and lands on the shop");
     await ctx.close();
 
     const ctx2 = await browser.newContext(phone);
@@ -570,7 +590,7 @@ try {
     ok(inv.name === "Grandpa" && inv.phone === "253 555 0148", "the name and number go to the function", inv);
     ok(/^Text Grandpa the link$/i.test((await text(p, "[data-share-text]")).trim()), "after adding: Text Grandpa the link", await text(p, "[data-share-text]"));
     const href = await p.locator("[data-share-text]").getAttribute("href");
-    const words = "Coach added you to the fishing crew on Rig Card. Tap to join: " + LINK;
+    const words = "Coach added you to the fishing crew on " + BRAND.name + ". Tap to join: " + LINK;
     ok(href === "sms:&body=" + encodeURIComponent(words), "it opens Messages on an iPhone with the words and the link written", href);
     ok(/^Copy the link$/.test((await text(p, "[data-share-copy]")).trim()), "and Copy the link");
     await p.locator("[data-share-copy]").click();
@@ -945,7 +965,8 @@ try {
     await p.waitForSelector("[data-phone]");
     ok(true, "a session the sign-in server says is gone lands back at sign in");
     ok(await p.evaluate(() => localStorage.getItem("rig.session.v1")) === null, "and the dead session is thrown away");
-    await p.goto(base, { waitUntil: "load" });
+    await p.goto(base + "#/trips", { waitUntil: "load" });
+    await p.reload({ waitUntil: "load" }); // a full load, as the bare address was (the same page with a new #/ is only a jump within it)
     await p.waitForSelector("[data-week]");
     ok(await p.locator("[data-week]").count() === 1, "the week still works after that");
     ok(errs.length === 0, "no page errors", errs.join(" | "));
@@ -1109,7 +1130,7 @@ try {
     ok(shown.trip.title === "Coach floated a trip" && shown.trip.opts.body === "Squid at Redondo, Sat Nov 28" && shown.trip.opts.data.url === origin + "/rigs/#/crew/trip/t1",
       "a push shows the title and words the function sent, and remembers the trip link", shown.trip);
     ok(shown.elsewhere.opts.data.url === origin + "/rigs/", "a link that is not Rig Card's own is never kept", shown.elsewhere.opts.data.url);
-    ok(shown.text.title === "Rig Card" && shown.text.opts.body === "plain words" && shown.empty.title === "Rig Card" && shown.empty.opts.body.length > 0, "a push that is not JSON, or empty, still shows something sensible", shown);
+    ok(shown.text.title === BRAND.name && shown.text.opts.body === "plain words" && shown.empty.title === BRAND.name && shown.empty.opts.body.length > 0, "a push that is not JSON, or empty, still shows something sensible", shown);
     const went = await sw.evaluate((o) => openRig(o + "/rigs/#/crew/trip/t1"), origin);
     await p.waitForFunction(() => location.hash === "#/crew/trip/t1", null, { timeout: 3000 }).catch(() => {});
     ok(went === "sent" && await p.evaluate(() => location.hash) === "#/crew/trip/t1", "a tap on an alert sends the open app to that trip", went + " " + await p.evaluate(() => location.hash));

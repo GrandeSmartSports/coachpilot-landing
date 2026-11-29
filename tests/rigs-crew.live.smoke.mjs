@@ -233,7 +233,7 @@ try {
   const op = O.p, mp = M.p;
 
   // ---- the owner plans a trip from a Hot Trip --------------------------------
-  await op.goto(base, { waitUntil: "load" });
+  await op.goto(base + "#/trips", { waitUntil: "load" });
   ok(await until(() => count(op, '[data-view="trips"] [data-day]').then((n) => n === 7)), "the owner's week is on screen");
   ok(await until(() => count(op, "[data-cw-trips]").then((n) => n === 1)), "with the Crew trips group above it");
   ok(await count(op, "[data-cw-trip]") === 0, "and no crew trips yet");
@@ -276,7 +276,7 @@ try {
     "the server holds the same trip: planned, today, with the list", afterMove.text.slice(0, 200));
 
   // ---- the member sees it, answers, and pins a note to the gear ----------------
-  await mp.goto(base, { waitUntil: "load" });
+  await mp.goto(base + "#/trips", { waitUntil: "load" });
   ok(await until(() => count(mp, '[data-cw-trip="' + tripId + '"]').then((n) => n === 1)), "the member sees the trip in Crew trips");
   ok(await count(mp, '[data-cw-trip="' + tripId + '"] [data-cw-new]') === 1, "with a new dot on it");
   await mp.locator('[data-cw-trip="' + tripId + '"]').click();

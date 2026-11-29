@@ -565,6 +565,11 @@ button.chip:active,a.chip:active{transform:translateY(1px)}
   box-shadow:0 0 0 2.5px var(--pan-a),var(--shx) 4px 8px -3px color-mix(in srgb,var(--shade) 45%,transparent)}
 :root[data-dark="1"] .toast .cw-okmark{color:var(--bg)}
 .toast .cw-okmark svg{width:18px;height:18px}
+/* On the shop the note sits under the dock, above the picture's six things, a little tighter. */
+.toast.shopnote{padding:5px 14px 5px 6px;gap:9px;font-size:14px;line-height:1.3}
+.toast.shopnote b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.toast.shopnote .av.lg{width:32px;height:32px;font-size:13.5px}
+.toast.shopnote .cw-okmark{width:32px;height:32px}
 @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
 

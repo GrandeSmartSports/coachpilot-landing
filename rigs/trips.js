@@ -967,6 +967,9 @@
   function cached() {
     try { return JSON.parse(root.localStorage.getItem(CACHE_KEY) || "null"); } catch (e) { return null; }
   }
+  // The load on its way, if one is: a second screen that asks meanwhile (the
+  // shop, then a quick tap to Trips) shares it instead of asking again.
+  var busy = null;
   function load(force) {
     var c = cached();
     var now = new Date();
@@ -974,6 +977,13 @@
     // only good for ten minutes, so the next open asks again.
     var life = c && c.missing && c.missing.length ? 10 * 60e3 : 3 * 3600e3;
     if (!force && c && Date.now() - c.at < life && c.today === localIso(now)) return Promise.resolve(c);
+    if (busy) return busy;
+    var mine = busy = fetchWeek(c, now);
+    function done() { if (busy === mine) busy = null; }
+    mine.then(done, done);
+    return mine;
+  }
+  function fetchWeek(c, now) {
     var today = localIso(now), end = localIso(new Date(now.getTime() + 7 * 864e5));
     var u = urls(today, end);
     // Every call gives up after 12 seconds. One stalled server on a weak
