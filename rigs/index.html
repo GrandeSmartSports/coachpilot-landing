@@ -3069,7 +3069,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // tag to the Get ready line's own link when there is one (shopReady, the
   // line as last drawn), the Catches plate names the newest catch on this
   // phone, the Gear plate counts what the next season still needs (the Gear
-  // screen's own count). Each is worked out under its own guard: one that
+  // screen's own count, in its words: things to get or check, "5 things"
+  // as the Get ready line says it). Each is worked out under its own guard: one that
   // throws is said and hides only itself. shopBox hands them to the
   // picture, so every paint and refit places them with it.
   var shopReady = null, shopTags = { glow: null, ready: null, subs: {} };
@@ -3077,7 +3078,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var t = { glow: null, ready: null, subs: {} };
     try { if (shopReady && shopReady.line && shopReady.href) { t.ready = String(shopReady.href); t.glow = "rods"; } } catch (e) { shopWarn("the Get ready tag", e); }
     try { var k = newestCatch(); if (k && k.species) t.subs.chest = k.species + (k.day ? ", " + k.day : ""); } catch (e) { shopWarn("the newest catch", e); }
-    try { var g = seasonGear(); if (g && g.n > 0) t.subs.pegboard = g.n + " to get"; } catch (e) { shopWarn("the gear count", e); }
+    try { var g = seasonGear(); if (g && g.n > 0) t.subs.pegboard = gearThings(g.gs); } catch (e) { shopWarn("the gear count", e); }
     shopTags = t;
   }
   // The tags worked out again and placed with the picture (a refit: nothing

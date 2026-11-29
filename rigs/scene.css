@@ -687,9 +687,17 @@
 .shop-ready>b{left:var(--px);bottom:var(--pb);top:auto;white-space:normal;width:min-content;text-align:center;line-height:1.1}
 /* and the rods' light: a soft round glow in the sky's gold on the wall
    behind the rack (soft-light: the dark rods stay dark, the wall warms),
-   fading out before its edges (nothing drawn, no edge, takes no tap) */
-.shop-glow{position:absolute;z-index:1;pointer-events:none;mix-blend-mode:soft-light;
-  background:radial-gradient(closest-side at var(--gx,50%) 44%,color-mix(in oklab,var(--gold) 70%,transparent),color-mix(in oklab,var(--gold) 30%,transparent) 55%,transparent)}
+   fading out before its edges (nothing drawn, no edge, takes no tap). Its
+   gold is lifted toward the sky's paper (--gp: how much gold) so it brightens
+   the wall rather than only tinting it: a gold light on a gold painting
+   shows nothing */
+.shop-glow{position:absolute;z-index:1;pointer-events:none;mix-blend-mode:soft-light;--gp:60%;--glp:var(--paper);
+  background:radial-gradient(closest-side at var(--gx,50%) 44%,color-mix(in oklab,var(--gold) var(--gp),var(--glp)),color-mix(in oklab,color-mix(in oklab,var(--gold) var(--gp),var(--glp)) 60%,transparent) 55%,transparent)}
+/* per picture: paler on the golden one (dawn, golden), a little paler on the
+   rain one; after dark the paper is the night, so the sky's own pale gold */
+:root[data-sky="dawn"] .shop-glow,:root[data-sky="golden"] .shop-glow{--gp:30%}
+:root[data-sky="overcast"] .shop-glow,:root[data-sky="rain"] .shop-glow{--gp:45%}
+:root[data-sky="night"] .shop-glow,:root[data-sky="firstLight"] .shop-glow,:root[data-sky="dusk"] .shop-glow{--gp:25%;--glp:var(--accent2)}
 /* without the painter (shop.js did not load): the six ways in, on the plain ground */
 .shop.bare{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:12px;padding:96px 24px 224px;
   background:linear-gradient(180deg,var(--sky1),var(--hz) 40%,var(--bg))}

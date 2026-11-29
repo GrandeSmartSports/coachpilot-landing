@@ -313,6 +313,7 @@
   })();
   var NEED = 46;    // a thumb's square, CSS px (44 and a little)
   var GIVE = 2;     // CSS px a tap area may yield of its own thing's edge to a neighbour's thumb
+  var CHESTGIVE = 6; // CSS px the chest (over 100 px across wherever the tag stands by it) may yield of its left edge to the Get ready tag's thumb, and only to it
   var CLEAR = 8;    // CSS px between the six things' foot and the card
   var BANDH = 160;  // the sky band's own height, in its 390-wide units
   var FEATHER = 3;  // CSS px a side of the picture feathers into its halo, where a side shows (never onto the rods or the pegboard)
@@ -344,11 +345,15 @@
   // thing; only where that is under 44 may they yield an edge, and only as
   // far as 44 needs.
   // extra (Task 5): the Get ready tag ({ r: its rect, min: the least its
-  // tap's left and top may be, past the Learn plate }), its tap placed after
-  // the six: they keep the size they get without it (T6), it takes the
-  // largest up to NEED, the same rules round it.
+  // tap's left and top may be, past the Learn plate; give: how far, in
+  // picture px, the chest may yield of its left edge to it }), its tap placed
+  // after the six: they keep the size they get without it (T6), it takes the
+  // largest up to NEED, the same rules round it; only where that is under 44
+  // does the chest yield more than GIVE, and only as far as 44 needs.
   function grow(s, B, extra) {
-    var ids = ORDER.slice(), pairs = [], g = 0, T6 = -1, i, j;
+    var ids = ORDER.slice(), pairs = [], g = 0, cg = 0, T6 = -1, i, j;
+    // (how far a thing's tap may yield of its edge: the chest's left edge more, to the Get ready tag)
+    function giveOf(id, k) { return id === "chest" && !k ? Math.max(g, cg) : g; }
     function rectOf(id) { return id === "ready" ? extra.r : ROOM.things[id].rect; }
     function pairUp() {
       pairs = [];
@@ -368,7 +373,7 @@
         for (k = 0; k < 2; k++) {
           // (the Get ready tag is a thumb tall wherever the room allows, however narrow its floor)
           var lo = o[k], hi = o[k + 2], S = Math.min(Math.max(hi - lo, (id === "ready" && k ? Math.max(t, 44.25) : t) / s), B[k + 2] - B[k]);
-          var mn = Math.max(B[k], hi - g - S, id === "ready" && extra.min ? extra.min[k] : -Infinity), mx = Math.min(lo + g, B[k + 2] - S);
+          var mn = Math.max(B[k], hi - g - S, id === "ready" && extra.min ? extra.min[k] : -Infinity), mx = Math.min(lo + giveOf(id, k), B[k + 2] - S);
           a.push({ lo: Math.max(mn, Math.min(mx, (lo + hi - S) / 2)), S: S, min: mn, max: mx, o0: lo, o1: hi });
         }
         r[id] = a;
@@ -404,13 +409,14 @@
       T6 = got.T; ids.push("ready"); pairUp();
       got = solve(NEED);
       if (got.T < 44 && !g) { g = GIVE / s; got = solve(44.25); }
+      if (got.T < 44 && extra.give) { cg = extra.give; got = solve(44.25); }
     }
     var best = got.r;
     // the last word: whatever still meets gives way at the line between them
     pairs.forEach(function (pr) {
       var A = best[pr[0]], C = best[pr[1]], k = pr[2];
       if (!meet(A, C, 1 - k) || A[k].lo + A[k].S <= C[k].lo) return;
-      var m = Math.max(A[k].o1 - g, Math.min(C[k].o0 + g, (A[k].lo + A[k].S + C[k].lo) / 2)), end = C[k].lo + C[k].S;
+      var m = Math.max(A[k].o1 - g, Math.min(C[k].o0 + giveOf(pr[1], k), (A[k].lo + A[k].S + C[k].lo) / 2)), end = C[k].lo + C[k].S;
       A[k].S = m - A[k].lo; C[k].lo = m; C[k].S = end - m;
     });
     var out = {};
@@ -421,16 +427,19 @@
   // Where the Get ready tag stands (Task 5), in picture px: its words on two
   // lines, their foot on the Learn plate's, on the floor between the rack
   // (its right edge 163) and the chest (307), where a thumb's tap fits
-  // between them (each may yield GIVE of its edge). Where it cannot (a
-  // picture this small: phone landscape) and the box has room past the
-  // picture's left (x, CSS px), beside the rack there, clear of its edge.
-  // learn: the Learn plate's left edge, CSS px (the tag and its tap keep a
-  // px right of it as it draws).
+  // between the Learn plate as it draws (or the rack's tap, which may yield
+  // GIVE of its edge) and the chest (which may yield CHESTGIVE of its edge
+  // to this tag), its words clear of the chest's key shape. Where it cannot
+  // (a picture this small: a short phone, phone landscape) and the box has a
+  // thumb's room past the picture's left (x, CSS px), beside the rack there,
+  // clear of its edge. Where neither holds a thumb: null (the tag waits, and
+  // its light with it). learn: the Learn plate's left edge, CSS px.
   function readySlot(s, fs, x, learn) {
     var w = (TAGW * fs) / s, h = (TAGH * fs) / s, foot = ROOM.things.rods.plate[1], R = ROOM.things.rods.rect[2], C = ROOM.things.chest.rect[0];
-    var past = (learn + LEARNW * fs + 1 - x) / s, l = Math.max((R + C - w) / 2, past);
-    if ((C - R) * s + 2 * GIVE >= 44.25 || x < 44.25 + 6) return { side: "right", r: [l, foot - h, l + w, foot], min: [past, -Infinity] };
-    return { side: "left", r: [-6 / s - w, foot - h, -6 / s, foot] };
+    var past = Math.max(R - GIVE / s, (learn + LEARNW * fs - x) / s), l = Math.max((R + C - w) / 2, past);
+    if (l + w <= ROOM.things.chest.key[0][0] && (C - past) * s + CHESTGIVE >= 44.25) return { side: "right", r: [l, foot - h, l + w, foot], min: [past, -Infinity], give: CHESTGIVE / s };
+    if (x >= 44.25 + GIVE) return { side: "left", r: [-6 / s - w, foot - h, -6 / s, foot] };
+    return null;
   }
 
   // fit({ w, h, top, bottom }): where the picture goes in a box w by h (CSS
@@ -479,8 +488,9 @@
     // The tag shows where its tap holds a thumb (or, where the picture's own
     // taps are smaller, as big as they are) and its words lie inside it, clear
     // of the Learn plate and the chest. Where they do not (the picture fitted
-    // smaller under a welcome note on the narrowest phones) it waits, the
-    // light stays, and the six taps are as they are without it.
+    // smaller under a welcome note on the narrowest phones) it waits, its
+    // light waits with it (the rods never glow with nothing to say why), and
+    // the six taps are as they are without it.
     if (ready) {
       var tp = ready.tap, pl = ready.pill, least = Infinity;
       ORDER.forEach(function (id) { least = Math.min(least, taps[id][2] - taps[id][0], taps[id][3] - taps[id][1]); });
@@ -489,8 +499,9 @@
       }
     }
     // the glow: a soft light over its thing (the rack), never past its top or
-    // foot, its sides at most 20% past the thing's and never past the picture's
-    var gl = null, gid = o.glow && ROOM.things[o.glow] ? o.glow : null;
+    // foot, its sides at most 20% past the thing's and never past the picture's;
+    // only with the Get ready tag beside it
+    var gl = null, gid = ready && o.glow && ROOM.things[o.glow] ? o.glow : null;
     if (gid) { var gq = ROOM.things[gid].rect, gw = (gq[2] - gq[0]) * 0.2; gl = px([Math.max(0, gq[0] - gw), gq[1], Math.min(ROOM.w, gq[2] + gw), gq[3]]); }
     var band = Math.max(0, y);
     // a tablet's tall box: SKYCAP of sky under the dock, its top fading into the dark above
@@ -593,7 +604,7 @@
     var f = fit(boxOf(el, o)), b = bits(f);
     var taps = ORDER.map(function (id) {
       var x = SPOTS.filter(function (z) { return z.id === id; })[0], t = f.tapsAt[id];
-      return '<a href="' + x.href + '" xlink:href="' + x.href + '" tabindex="-1"' + (o.glow === id ? " data-glow" : "") + ">" +
+      return '<a href="' + x.href + '" xlink:href="' + x.href + '" tabindex="-1"' + (f.glowId === id ? " data-glow" : "") + ">" +
         R("sh-hit", t[0], t[1], t[2] - t[0], t[3] - t[1], ' data-spot="' + id + '"') + "</a>";
     }).join("");
     var hooks = HOOKS.map(function (h, i) { return '<circle class="sh-hookpt" data-hook="' + i + '" cx="' + h.x + '" cy="' + h.y + '" r="6"/>'; }).join("");

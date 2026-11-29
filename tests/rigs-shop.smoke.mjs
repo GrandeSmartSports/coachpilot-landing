@@ -2111,9 +2111,24 @@ try {
     return out;
   });
   const shopAgain = async (page) => { await goHash(page, "#/"); await page.waitForSelector('[data-view="shop"] [data-spot-label]'); await page.waitForTimeout(250); };
+  // the rods' light as a person sees it: the screen with it and without it, the plates hidden both times.
+  // mid: how far it lifts the middle of its box (brightness, 0 to 255) and rel, that as a share of the wall
+  // there without it; rim: what is left of it at its box's edges (soft: nothing)
+  const glowLift = async (page) => {
+    const gb = await page.evaluate(() => { const b = document.querySelector('[data-view="shop"] .shop-glow').getBoundingClientRect(); return { x: Math.max(0, b.left), y: b.top, width: Math.min(innerWidth, b.right) - Math.max(0, b.left), height: b.height }; });
+    const quiet = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-ready]{visibility:hidden!important}' });
+    const lit = decodePng(await page.screenshot({ clip: gb }));
+    const off = await page.addStyleTag({ content: ".shop-glow{visibility:hidden!important}" });
+    const dark = decodePng(await page.screenshot({ clip: gb }));
+    await off.evaluate((n) => n.remove()); await quiet.evaluate((n) => n.remove());
+    const sum = (x0, y0, x1, y1) => { let t = 0, d = 0, n = 0; for (let y = Math.max(0, y0); y < Math.min(lit.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(lit.w, x1); x++) { const i = (y * lit.w + x) * lit.bpp, b = L4([dark.px[i], dark.px[i + 1], dark.px[i + 2]]); t += L4([lit.px[i], lit.px[i + 1], lit.px[i + 2]]) - b; d += b; n++; } return { lift: n ? t / n : 0, base: n ? d / n : 0 }; };
+    const m = sum(Math.round(lit.w * 0.3), Math.round(lit.h * 0.3), Math.round(lit.w * 0.7), Math.round(lit.h * 0.55));
+    const rim = Math.max(sum(0, 0, lit.w, 2).lift, sum(0, lit.h - 2, lit.w, lit.h).lift, sum(lit.w - 2, 0, lit.w, lit.h).lift, gb.x > 0 ? sum(0, 0, 2, lit.h).lift : 0);
+    return { mid: m.lift, base: m.base, rel: m.base ? m.lift / m.base : 0, rim, gb };
+  };
 
   // get ready glow and tag: a Get ready line (Nov 27) lights the rods and tags them; none (Dec 2), neither
-  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 375, height: 548 }, { width: 360, height: 560 }]) {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-shop-line="ready"]');
@@ -2121,19 +2136,11 @@ try {
     const t = await tagsNow(page), tag = vp.width + "x" + vp.height + " Nov 27 (Get ready: steelhead): ";
     ok(t.glow === "rods" && !!t.light && t.lightPe === "none", tag + "the shop carries data-glow=\"rods\" and the rods' soft light, which takes no tap", t);
     ok(t.ready && t.ready.t === "Get ready" && t.line && t.ready.href === t.line && t.ready.href === "#/trips/~steelhead-tokul/gear", tag + "and a Get ready tag to the Get ready line's own link (" + (t.ready && t.ready.href) + ")", t);
-    // the light shows behind the rack and is soft: with and without it, it lifts the middle of its
-    // box and has died away at the box's edges (no edge where it ends), the plates hidden both times
-    const gb = await page.evaluate(() => { const b = document.querySelector('[data-view="shop"] .shop-glow').getBoundingClientRect(); return { x: Math.max(0, b.left), y: b.top, width: Math.min(innerWidth, b.right) - Math.max(0, b.left), height: b.height }; });
+    // the light shows behind the rack and is soft: it lifts the middle of its box by a share a person
+    // sees and has died away at the box's edges (no edge where it ends)
     await picReady(page);
-    const quiet = await page.addStyleTag({ content: '[data-view="shop"] [data-spot-label],[data-view="shop"] [data-shop-ready]{visibility:hidden!important}' });
-    const lit = decodePng(await page.screenshot({ clip: gb }));
-    const off = await page.addStyleTag({ content: ".shop-glow{visibility:hidden!important}" });
-    const dark = decodePng(await page.screenshot({ clip: gb }));
-    await off.evaluate((n) => n.remove()); await quiet.evaluate((n) => n.remove());
-    const lift = (x0, y0, x1, y1) => { let t = 0, n = 0; for (let y = Math.max(0, y0); y < Math.min(lit.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(lit.w, x1); x++) { const i = (y * lit.w + x) * lit.bpp; t += L4([lit.px[i], lit.px[i + 1], lit.px[i + 2]]) - L4([dark.px[i], dark.px[i + 1], dark.px[i + 2]]); n++; } return n ? t / n : 0; };
-    const mid = lift(Math.round(lit.w * 0.3), Math.round(lit.h * 0.3), Math.round(lit.w * 0.7), Math.round(lit.h * 0.55));
-    const rim = Math.max(lift(0, 0, lit.w, 2), lift(0, lit.h - 2, lit.w, lit.h), lift(lit.w - 2, 0, lit.w, lit.h), gb.x > 0 ? lift(0, 0, 2, lit.h) : 0);
-    ok(mid >= 2 && Math.abs(rim) <= 1.5, tag + "the light warms the wall behind the rack (by " + mid.toFixed(1) + " in its middle) and has died away at its edges (" + rim.toFixed(2) + ")", { mid, rim, gb });
+    const gl = t.light ? await glowLift(page) : { mid: 0, rel: 0, rim: 0 };
+    ok(gl.rel >= 0.2 && Math.abs(gl.rim) <= 1.5, tag + "the light warms the wall behind the rack (its middle " + Math.round(gl.rel * 100) + "% brighter, +" + gl.mid.toFixed(1) + ") and has died away at its edges (" + gl.rim.toFixed(2) + ")", gl);
     // a tap at the tag's middle opens the Get ready line's link
     if (t.ready && t.ready.pill) {
       await page.mouse.click((t.ready.pill.x + t.ready.pill.r) / 2, (t.ready.pill.y + t.ready.pill.b) / 2);
@@ -2141,6 +2148,24 @@ try {
     }
     ok(!!t.ready && await page.evaluate(() => location.hash) === t.ready.href, tag + "a tap on the tag opens it", await page.evaluate(() => location.hash));
     ok(!errors.length, tag + "no page errors", errors);
+    await ctx.close();
+  }
+  // the light shows on every picture, under each of the eight skies (the golden picture's own gold too):
+  // its middle a fifth brighter at least (a gold light at 13% on the rain picture read as faint; 8% on the golden one, as nothing)
+  {
+    const { ctx, page, errors } = await open();
+    await page.goto(base, { waitUntil: "load" });
+    await page.waitForSelector('[data-view="shop"] [data-shop-ready]');
+    const seen = [];
+    for (const id of SKIES) {
+      await sky(page, id);
+      await page.waitForSelector('[data-view="shop"] .shop-glow');
+      await picReady(page);
+      const file = (await picNow(page)).file, gl = await glowLift(page);
+      seen.push(id + " " + Math.round(gl.rel * 100) + "%");
+      ok(gl.rel >= 0.2 && Math.abs(gl.rim) <= 1.5, id + " (" + file + "): the rods' light is one a person sees, its middle " + Math.round(gl.rel * 100) + "% brighter (+" + gl.mid.toFixed(1) + " on " + gl.base.toFixed(0) + "), and nothing of it at its edges (" + gl.rim.toFixed(2) + ")", gl);
+    }
+    ok(!errors.length, "no page errors lighting the rods under every sky (" + seen.join(", ") + ")", errors);
     await ctx.close();
   }
   {
@@ -2194,7 +2219,8 @@ try {
     await goHash(page, "#/gear");
     await page.waitForSelector('[data-view="gear"] [data-gear-n]');
     const n = await page.evaluate(() => +document.querySelector('[data-view="gear"] [data-gear-season] [data-gear-n]').firstChild.textContent.replace(/\D/g, ""));
-    ok(n > 0 && t.gear && t.gear.t === n + " to get" && t.gear.one, label + ": the Gear plate's second line (" + (t.gear && t.gear.t) + ") is the Gear screen's first count (" + n + ")", { plate: t.gear, gear: n });
+    const words = await page.evaluate(() => document.querySelector('[data-view="gear"] [data-gear-season] [data-gear-n] span').textContent);
+    ok(n > 0 && t.gear && t.gear.t === n + (n === 1 ? " thing" : " things") && t.gear.one && /to get or check/.test(words), label + ": the Gear plate's second line (" + (t.gear && t.gear.t) + ") is the Gear screen's first count (" + n + " " + words + "), in the same words", { plate: t.gear, gear: n, words });
     ok(!errors.length, label + ": no page errors counting the gear", errors);
     await ctx.close();
   }
@@ -2277,7 +2303,7 @@ try {
       await picReady(page);
       shown[id] = (await picNow(page)).file;
       const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true });
-      const seen = ["Get ready", "Squid, Nov 26", "5 to get"].filter((w) => u.seen.some((x) => x.t === w));
+      const seen = ["Get ready", "Squid, Nov 26", "5 things"].filter((w) => u.seen.some((x) => x.t === w));
       ok(seen.length === 3 && !u.bad.length, id + " (" + shown[id] + "): the Get ready tag and both second lines are measured (" + seen.length + " of 3) and every plate and tag reads", u.bad.length ? u.bad : seen);
     }
     ok(!errors.length, "no page errors reading the tags", errors);
@@ -2293,13 +2319,13 @@ try {
       await sky(page, id);
       await picReady(page);
       const u = await unreadable(page, '[data-view="shop"] [data-shop]', { svg: true, width: 320, height: 568 });
-      ok(["Get ready", "Squid, Nov 26", "5 to get"].every((w) => u.seen.some((x) => x.t === w)) && !u.bad.length, "320x568 " + id + ": the tags read at the smallest size", u.bad);
+      ok(["Get ready", "Squid, Nov 26", "5 things"].every((w) => u.seen.some((x) => x.t === w)) && !u.bad.length, "320x568 " + id + ": the tags read at the smallest size", u.bad);
     }
     ok(!errors.length, "no page errors reading the tags at 320", errors);
     await ctx.close();
   }
   // 44 px taps and no overlaps, the first screen whole
-  for (const vp of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {
+  for (const vp of [{ width: 320, height: 568 }, { width: 375, height: 548 }, { width: 360, height: 560 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 844, height: 390 }]) {
     const { ctx, page, errors } = await open({ viewport: vp });
     await page.goto(base, { waitUntil: "load" });
     await page.waitForSelector('[data-view="shop"] [data-spot-label]');
@@ -2347,7 +2373,8 @@ try {
     // (where the picture is fitted smaller for the note, 320 and 341 wide, the floor between the rack and the chest
     // is narrower than a thumb: the Get ready tag waits for the note to go, the light and the Get ready line stay)
     const waits = vw <= 341 && w.s < w.sFull - 0.002;
-    ok(w.text && w.chip && t.chest && t.gear && t.glow === "rods" && (waits ? !t.ready : !!t.ready), tag + "the note, the chip, the light and the second lines are up, and the Get ready tag" + (waits ? " waits (the picture at " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + ")" : ""), { note: w.text, chip: w.chip, t });
+    const lit = t.glow === "rods" && !!t.light && !!t.ready, dim = !t.glow && !t.light && !t.ready;
+    ok(w.text && w.chip && t.chest && t.gear && (waits ? lit || dim : lit), tag + "the note, the chip and the second lines are up, and the rods' light with its Get ready tag" + (lit ? "" : " wait together (no room for a thumb with the picture at " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + ")"), { note: w.text, chip: w.chip, t });
     const tagBoxes = [["Get ready", t.ready && t.ready.box], ["Get ready's words", t.ready && t.ready.pill], ["Catches", t.chest && t.chest.plate], ["Gear", t.gear && t.gear.plate]];
     const hits = tagBoxes.filter(([, x]) => hit(x, w.box) || hit(x, w.chipBox)).map(([k]) => k);
     ok(!hits.length && !w.chipCovered && w.chipHit, tag + "no tag covers the note or the chip (the picture at " + w.s.toFixed(4) + " of its own " + w.sFull.toFixed(4) + "; the Get ready tap " + (t.ready ? t.ready.box.w.toFixed(1) + "x" + t.ready.box.h.toFixed(1) : "none") + ")", { hits, note: w.box, chip: w.chipBox });
@@ -2356,7 +2383,7 @@ try {
     ok(!on5.length && (!t.ready || (t.ready.box.w >= 44 - 0.01 && t.ready.box.h >= 44 - 0.01)), tag + "a Get ready tag that shows is a thumb's tap on no other tap area or plate", { on5, ready: t.ready && t.ready.box });
     await welcomeAway(page, tag, true);
     const t2 = await tagsNow(page);
-    ok(t2.ready && t2.ready.box.w >= 44 - 0.01 && t2.ready.box.h >= 44 - 0.01, tag + "the note gone: the Get ready tap is a thumb's square again (" + (t2.ready ? t2.ready.box.w.toFixed(1) + "x" + t2.ready.box.h.toFixed(1) : "none") + ")", t2.ready);
+    ok(t2.ready && t2.ready.box.w >= 44 - 0.01 && t2.ready.box.h >= 44 - 0.01 && t2.glow === "rods" && !!t2.light, tag + "the note gone: the rods' light and the Get ready tap are back, a thumb's square (" + (t2.ready ? t2.ready.box.w.toFixed(1) + "x" + t2.ready.box.h.toFixed(1) : "none") + ")", t2);
     ok(!errors.length, tag + "no page errors", errors);
     await ctx.close();
   }
