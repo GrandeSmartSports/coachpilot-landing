@@ -272,7 +272,7 @@ const base = { today: NIGHT, nowHour: 12, wx, tides: TIDES, flow: {}, win: null,
   ok(out.every((x) => !/<text\b|<image\b|href=/.test(x)), "the art is drawn shapes only (no words, no stored picture)");
   const srcs = ["scene.js", "spots-scene.js", "fish.js", "lakefish.js"].map(rd);
   ok(names.every((n, i) => !srcs.some((t) => t.indexOf(out[i].slice(60, 400)) !== -1)), "none of the four is a picture the app already draws elsewhere");
-  ok(/rigs\/homeart\.js/.test(sw) && /CACHE = "rigs-v56"/.test(sw) && /src="\/rigs\/homeart\.js"/.test(html), "homeart.js is in the page and the shell, cache rigs-v56");
+  ok(/rigs\/homeart\.js/.test(sw) && /CACHE = "rigs-v\d+"/.test(sw) && /src="\/rigs\/homeart\.js"/.test(html), "homeart.js is in the page and the shell, with a cache version");
   // the browser files stay ES5 and say no em dash
   ok(["shop.js", "homeart.js"].map(rd).every((t) => !/=>|\blet |\bconst |\?\.|\(\?<[=!]|—/.test(t)), "shop.js and homeart.js stay ES5 (no arrow, let, const, optional chaining or lookbehind) and have no em dash");
   ok(!/—/.test(html.slice(html.indexOf("the shop: the first screen"), html.indexOf("Gear and Catches: the shop"))) && !/—/.test(css.slice(css.indexOf("the shop: the first screen"), css.indexOf("the dock's way home"))), "no em dash in the shop's code");

@@ -390,6 +390,39 @@ try {
     ok(!errors.length, "no page errors in the December week", errors);
     await ctx.close();
   }
+  // ---- the Washington spots (rigs/spots-wa.js): the list, and every page ---------------------
+  {
+    const { ctx, page, errors } = await week();
+    const go = async (hash, sel) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForSelector(sel, { timeout: 15000 }); await page.waitForTimeout(40); };
+    await go("#/water", "[data-wa-link] [data-wa-open]");
+    ok(true, "Water has a way in to the Washington spots");
+    await go("#/wa", '[data-view="wa"] [data-wa-row]');
+    const ids = await page.evaluate(() => RIG.waSpots.spots.map((s) => [s.id, s.n, s.t]));
+    const list = await page.evaluate(() => ({ rows: document.querySelectorAll("[data-wa-row]").length, regions: document.querySelectorAll("[data-wa-region]").length, pics: document.querySelectorAll("[data-wa-row] .tile svg").length }));
+    ok(list.rows === ids.length && list.regions >= 1 && list.pics >= 1, "the list has every spot, region by region, the nearest with their pictures", list);
+    await page.fill("[data-wa-q]", ids[0][1].slice(0, 6));
+    const found = await page.evaluate(() => [...document.querySelectorAll("[data-wa-row]")].map((r) => r.dataset.waRow));
+    ok(found.length >= 1 && found.length <= ids.length && found.includes(ids[0][0]), "the search box narrows the list", found);
+    await page.fill("[data-wa-q]", "zzzz");
+    ok(await page.evaluate(() => !!document.querySelector("[data-wa-none]")), "a search with no match says so");
+    await page.fill("[data-wa-q]", "");
+    const aType = ids[ids.length - 1][2];
+    await page.click('[data-wa-type="' + aType + '"]');
+    const typed = await page.evaluate(() => [...document.querySelectorAll("[data-wa-row]")].map((r) => r.dataset.waRow));
+    ok(typed.length === ids.filter((x) => x[2] === aType).length, "a kind chip shows only that kind of water", [aType, typed.length]);
+    await page.click('[data-wa-type=""]');
+    const bad = [];
+    for (const [id, name] of ids) {
+      await go("#/wa/" + id, '[data-view="waspot"][data-wa-spot="' + id + '"] [data-wa-rules]');
+      const p = await page.evaluate(() => ({ h1: document.querySelector("[data-view] h1").textContent, text: document.querySelector("[data-view]").innerText,
+        rules: document.querySelector("[data-wa-rules]").innerText, dir: document.querySelector("[data-wa-dir]").getAttribute("href"),
+        scene: document.getElementById("scene").querySelectorAll("svg").length, dead: [...document.querySelectorAll('[data-view] a[href^="#/"]')].map((a) => a.getAttribute("href")).filter((h) => !/^#\/(wa|fish\/[a-z]+|lake\/[\w-]+|spot\/[\w-]+|[a-z]+)$/.test(h)) }));
+      if (p.h1 !== name || !/Check current rules/.test(p.rules) || /[\u2014\u2013]/.test(p.text) || !/destination=4\d\.\d+,-1\d\d\.\d+$/.test(p.dir) || !p.scene || p.dead.length) bad.push([id, p.h1, p.rules.slice(0, 40), p.dir, p.scene, p.dead]);
+    }
+    ok(!bad.length, "all " + ids.length + " Washington spot pages open under a picture, with their name, directions and \"Check current rules\", and no em dash", bad);
+    ok(!errors.length, "no page errors on the Washington spots", errors);
+    await ctx.close();
+  }
 } finally {
   if (browser) await browser.close();
   server.close();

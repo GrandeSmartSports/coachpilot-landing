@@ -394,6 +394,16 @@ ol.kstrip li span{padding-top:4px}
 [data-fish-rule] .more{align-self:flex-start;margin-top:4px;padding:6px 14px;min-height:32px;font-size:13.5px}
 [data-fish-rule] .tx{display:flex;flex-direction:column}
 [data-lakes-all]{width:100%;margin-top:14px}
+.wa-text{padding:14px 16px 15px}
+.wa-text p{margin:0;font-size:15px;line-height:1.45;color:var(--t1)}
+.wa-find{padding:12px}
+.wa-q{display:block;width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:11px 14px;background:var(--well);color:var(--t1);font:500 16px/1.3 Inter,sans-serif}
+.wa-q::placeholder{color:var(--t3)}
+[data-wa-when] .tcard{min-height:0}
+.row.wa-line{min-height:0;cursor:default}
+.row.wa-line .tx>b{font-size:14.5px;line-height:1.35;font-weight:600;white-space:normal}
+[data-wa-haz] .tx>span,[data-wa-rules]{white-space:normal}
+[data-wa-rules]{margin-top:14px}
 [data-high-lakes],[data-lake-sources]{margin-top:14px}
 [data-lake-rules]{margin-top:14px}
 [data-lakes-failed]{margin-top:14px;display:flex;flex-direction:column;gap:12px}
@@ -1225,6 +1235,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
 <script src="/rigs/rules.js"></script>
 <script src="/rigs/waters.js"></script>
 <script src="/rigs/spots-scene.js"></script>
+<script src="/rigs/spots-wa.js"></script>
 <script>
 (function () {
   "use strict";
@@ -1779,7 +1790,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     }).join("");
     app.innerHTML = topHtml("water", "", "sound") +
       '<div data-view="home">' + headHtml("", "Pick your water", "") +
-        noticeHtml() + '<div class="wtiles ptiles">' + tiles + "</div></div>" + tripBarHtml();
+        noticeHtml() + '<div class="wtiles ptiles">' + tiles + "</div>" + waLinkHtml() + "</div>" + tripBarHtml();
   }
 
   // The way to fish a spot was last opened from, so its page goes back there.
@@ -1806,6 +1817,130 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       '<div data-view="water">' + heroHtml({ title: t.label, back: { href: "#/water", text: "Water" },
         chips: '<span class="chip"><b>' + list.length + (list.length === 1 ? " spot" : " spots") + "</b></span>" }) +
         '<div class="float list">' + rows + "</div>" + kayak + (/lake/.test(t.id) ? moreLakesHtml() : "") + "</div>" + tripBarHtml();
+  }
+
+  // ---- Washington spots (rigs/spots-wa.js) ---------------------------------
+  // CastAI's Washington spots, nearest Bonney Lake first: a list by region,
+  // with a search box and a chip for each kind of water, and a page for each
+  // spot in the look of the hand-built ones, under a picture made for its
+  // kind of water (waScene). No season, limit or rule is said from this
+  // data: every page says to check current rules.
+  var WA_TYPES = [["lake", "Lakes"], ["pond", "Ponds"], ["reservoir", "Reservoirs"], ["river", "Rivers"], ["creek", "Creeks"], ["saltwater", "Salt water"], ["pier", "Piers"], ["boat_ramp", "Boat ramps"]];
+  var WA_KIND = { lake: "Lake", pond: "Pond", reservoir: "Reservoir", river: "River", creek: "Creek", saltwater: "Salt water", pier: "Pier", boat_ramp: "Boat ramp" };
+  var waType = "", waQ = "";
+  function waSpots() { return (RIG.waSpots && RIG.waSpots.spots) || []; }
+  function findWa(id) { return waSpots().filter(function (s) { return s.id === id; })[0] || null; }
+  // The picture for a spot, by its kind of water. Still water is the plain
+  // small lake seeded by the spot's id, so no two look alike: a pond is a
+  // near far shore, a reservoir a far one, a boat ramp stands on the ramp.
+  // Moving water is the river, salt water the sound, a pier the pier.
+  function waScene(s) {
+    var t = s.t, p = null;
+    if (t === "river" || t === "creek") return { kind: "river", paint: null };
+    if (t === "pier") return { kind: "pier", paint: null };
+    if (t === "saltwater" || (t === "boat_ramp" && s.salt)) return { kind: "sound", paint: null };
+    p = RIG.plainLake ? RIG.plainLake("wa-" + s.id) : null;
+    if (p && p.lake) {
+      var a = p.lake.across;
+      if (t === "pond") p.lake.across = 90 + Math.round((a - 230) / 6);
+      if (t === "reservoir") p.lake.across = 900 + (a - 230) * 2;
+      if (p.lake.point && p.lake.across !== a) p.lake.point.m = Math.round(p.lake.across * 0.45);
+      if (t === "boat_ramp") p.lake.stand = "ramp";
+    }
+    return { kind: "lake", paint: p };
+  }
+  // A fish's name in the spot list, to the app's own page for it (a lake
+  // fish's page, or its cards), or nothing.
+  var WA_FISH = [[/chinook|king/i, "king"], [/coho/i, "coho"], [/pink/i, "pink"], [/chum/i, "chum"], [/sockeye/i, "sockeye"], [/kokanee/i, "kokanee"],
+    [/steelhead/i, "steelhead"], [/cutthroat/i, "cutthroat"], [/brown trout/i, "browntrout"], [/brook trout/i, "brooktrout"], [/tiger trout/i, "tigertrout"],
+    [/lake trout|mackinaw/i, "laketrout"], [/golden trout/i, "goldentrout"], [/rainbow|^trout$/i, "trout"], [/smallmouth/i, "smallmouth"], [/largemouth|^bass$/i, "bass"],
+    [/yellow perch/i, "perch"], [/surf ?perch/i, "surfperch"], [/crappie/i, "crappie"], [/bluegill/i, "bluegill"], [/pumpkinseed/i, "pumpkinseed"], [/bullhead/i, "bullhead"],
+    [/catfish/i, "catfish"], [/walleye/i, "walleye"], [/muskie/i, "muskie"], [/sturgeon/i, "sturgeon"], [/squid/i, "squid"], [/crab/i, "crab"], [/clam/i, "clams"]];
+  function waFishId(name) { for (var i = 0; i < WA_FISH.length; i++) if (WA_FISH[i][0].test(name)) return WA_FISH[i][1]; return ""; }
+  function waFishHref(id) { return !id ? "" : lakeFishOf(id) ? "#/fish/" + id : findSpecies(id) ? "#/" + id : ""; }
+  // The lake in the app's own lake list that is this spot: same name, same
+  // county, and the same distance from home. Its page has the pamphlet's rules.
+  function waLake(s) {
+    if (!lakesIn() || !/^(lake|pond|reservoir)$/.test(s.t)) return null;
+    function norm(n) { return String(n).toLowerCase().replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim(); }
+    var nm = norm(s.n), c = s.r.replace(/ County.*$/, "");
+    var m = LK.data.lakes.filter(function (l) { return norm(l.n) === nm && l.c === c && Math.abs(l.km * 0.621371 - s.mi) < 2; });
+    return m.length === 1 ? m[0] : null;
+  }
+  function waMatches() {
+    var q = waQ.replace(/^\s+|\s+$/g, "").toLowerCase();
+    return waSpots().filter(function (s) {
+      return (!waType || s.t === waType) && (!q || (s.n + " " + s.r + " " + WA_KIND[s.t] + " " + (s.fish || []).join(" ")).toLowerCase().indexOf(q) >= 0);
+    });
+  }
+  function waRowHtml(s, pic) {
+    var sc = pic ? waScene(s) : null;
+    return '<a class="row' + (pic ? " pic" : "") + '" href="#/wa/' + esc(s.id) + '" data-wa-row="' + esc(s.id) + '">' + (pic ? viewHtml(sc.kind, "tile", sc.paint) : "") +
+      '<span class="tx"><b>' + esc(s.n) + "</b><span>" + esc(WA_KIND[s.t] + " · " + s.mi + " mi") + '</span><span class="rm">' + esc((s.fish || []).slice(0, 3).join(", ")) + "</span></span>" + IC.chev + "</a>";
+  }
+  // The list, region by region, each nearest first. The nearest dozen wear
+  // their picture.
+  function waListHtml() {
+    var list = waMatches(), regions = [], by = {}, n = 0;
+    if (!list.length) return '<div class="well" data-wa-none><p><b>No spots match.</b></p></div>';
+    list.forEach(function (s) { if (!by[s.r]) { by[s.r] = []; regions.push(s.r); } by[s.r].push(s); });
+    return regions.map(function (r) {
+      return '<section class="grp" data-wa-region="' + esc(r) + '"><h2 class="sect">' + esc(r) + ' <span class="n">' + by[r].length + '</span></h2><div class="panel list">' +
+        by[r].map(function (s) { return waRowHtml(s, n++ < 12); }).join("") + "</div></section>";
+    }).join("");
+  }
+  function waLinkHtml() {
+    var all = waSpots();
+    if (!all.length) return "";
+    var sc = waScene(all[0]);
+    return '<section class="grp" data-wa-link><h2 class="sect">More water</h2><div class="panel list"><a class="row pic" href="#/wa" data-wa-open>' + viewHtml(sc.kind, "tile", sc.paint) +
+      '<span class="tx"><b>Washington spots</b><span>' + all.length + (all.length === 1 ? " spot" : " spots") + ", nearest first</span></span>" + IC.chev + "</a></div></section>";
+  }
+  function renderWaList() {
+    var all = waSpots(), has = {};
+    all.forEach(function (s) { has[s.t] = 1; });
+    function tc(id, text) { return '<button class="chip" type="button" data-wa-type="' + esc(id) + '" aria-current="' + (id === waType ? "true" : "false") + '">' + esc(text) + "</button>"; }
+    var chips = tc("", "All") + WA_TYPES.filter(function (t) { return has[t[0]]; }).map(function (t) { return tc(t[0], t[1]); }).join("");
+    app.innerHTML = topHtml("water", "", "lake") +
+      '<div data-view="wa">' + heroHtml({ title: "Washington spots", back: { href: "#/water", text: "Water" }, chips: '<span class="chip"><b>' + all.length + (all.length === 1 ? " spot" : " spots") + "</b> nearest first</span>" }) +
+        '<div class="float wa-find"><input class="wa-q" type="search" data-wa-q placeholder="Search spots" autocomplete="off" aria-label="Search spots" value="' + esc(waQ) + '">' +
+        '<p class="chips" data-wa-types>' + chips + '</p></div><div data-wa-list>' + waListHtml() + "</div></div>" + tripBarHtml();
+    var box = app.querySelector("[data-wa-list]");
+    app.querySelector("[data-wa-q]").addEventListener("input", function (e) { waQ = e.target.value; box.innerHTML = waListHtml(); });
+    app.querySelector("[data-wa-types]").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-wa-type]");
+      if (!b) return;
+      waType = b.dataset.waType;
+      [].forEach.call(app.querySelectorAll("[data-wa-type]"), function (x) { x.setAttribute("aria-current", x === b ? "true" : "false"); });
+      box.innerHTML = waListHtml();
+    });
+  }
+  function renderWaSpot(s) {
+    var sc = waScene(s), lk = waLake(s);
+    function text(head, t, attr) { return t ? '<section class="grp" ' + attr + '><h2 class="sect">' + head + '</h2><div class="panel wa-text"><p>' + esc(t) + "</p></div></section>" : ""; }
+    function tcard(head, t) { return t ? '<div class="panel tcard"><b>' + head + '</b><span class="lead">' + esc(t) + "</span></div>" : ""; }
+    function line(head, t) { return t ? '<div class="row wa-line"><span class="tx"><b>' + esc(head) + '</b><span class="whole">' + esc(t) + "</span></span></div>" : ""; }
+    var fish = (s.fish || []).map(function (name) {
+      var id = waFishId(name), href = waFishHref(id), tag = href ? "a" : "div", plate = id && RIG.fish ? RIG.fish.of(id) : "";
+      return "<" + tag + ' class="row pic"' + (href ? ' href="' + esc(href) + '"' : "") + ' data-wa-fish="' + esc(id) + '">' + (plate ? '<span class="fishtile" data-plate="' + plate + '">' + RIG.fish.svg(plate, { lite: true }) + "</span>" : '<span class="fishtile none"></span>') +
+        '<span class="tx"><b>' + esc(name) + "</b></span>" + (href ? IC.chev : "") + "</" + tag + ">";
+    }).join("");
+    var bait = (s.bait || []).map(function (b) { return '<div class="row wa-line"><span class="tx"><b>' + esc(b) + "</b></span></div>"; }).join("");
+    var when = s.season || s.times ? '<div class="duo" data-wa-when>' + tcard("Best season", s.season) + tcard("Best times", s.times) + "</div>" : "";
+    var dir = "https://www.google.com/maps/dir/?api=1&destination=" + s.la + "," + s.lo;
+    app.innerHTML = topHtml("water", "", sc.kind, sc.paint) +
+      '<div data-view="waspot" data-wa-spot="' + esc(s.id) + '">' + heroHtml({ title: s.n, back: { href: "#/wa", text: "Spots" },
+        chips: '<span class="chip wrap"><b>' + esc(s.r) + "</b> " + esc(WA_KIND[s.t]) + "</span>" }) +
+        '<div class="float wa-text" data-wa-what><p>' + esc(s.what || WA_KIND[s.t] + " in " + s.r + ".") + "</p></div>" +
+        (fish ? '<section class="grp" data-wa-fishes><h2 class="sect">Best fish</h2><div class="panel list">' + fish + "</div></section>" : "") + when +
+        (bait ? '<section class="grp" data-wa-bait><h2 class="sect">Bait and lures</h2><div class="panel list">' + bait + "</div></section>" : "") +
+        text("Where to fish it", s.areas, "data-wa-areas") +
+        '<section class="grp" data-wa-there><h2 class="sect">Getting there</h2><div class="panel list">' + line("Parking", s.park) + line("Access", s.access) +
+          '<a class="row" href="' + esc(dir) + '" target="_blank" rel="noopener" data-wa-dir><span class="tx"><b>Directions</b><span>Opens your maps</span></span>' + IC.chev + "</a></div></section>" +
+        (s.haz ? '<div class="rule" data-wa-haz><span class="tx"><b>Watch for</b><span>' + esc(s.haz) + "</span></span></div>" : "") +
+        '<div class="well" data-wa-rules><p><b>Check current rules before you go.</b>' + (s.note ? " " + esc(s.note) : "") + "</p><p>Seasons, limits and gear rules change. Nothing on this page is a rule.</p></div>" +
+        (lk ? '<div class="panel list" data-wa-lake><a class="row" href="' + lakeHref(lk) + '"><span class="tx"><b>Rules for this lake</b><span>From the pamphlet, on its lake page</span></span>' + IC.chev + "</a></div>" : "") +
+        "</div>" + tripBarHtml();
   }
 
   // When each trip at a spot fishes, the next twelve months from this one, as
@@ -1956,7 +2091,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   RIG.lakes.add = RIG.lakes.fishReady = function () {
     if (!indexLakes()) return;
     var v = app.querySelector("[data-view]");
-    if (mode() === "field" || !v || !/^(fish|lakefish|lake|lakes|spot|water|wait)$/.test(v.getAttribute("data-view"))) return;
+    if (mode() === "field" || !v || !/^(fish|lakefish|lake|lakes|spot|waspot|water|wait)$/.test(v.getAttribute("data-view"))) return;
     fishQuiet = true;
     try { render(); } finally { fishQuiet = false; }
   };
@@ -7673,7 +7808,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var s = document.createElement("script");
     s.src = "/rigs/fish.js";
     s.onload = function () {
-      if (mode() === "field" || !app.querySelector('[data-view="fish"],[data-view="species"],[data-view="spot"],[data-view="learn"],[data-view="card"],[data-view="lakefish"],[data-view="lake"],[data-view="lakes"]')) return;
+      if (mode() === "field" || !app.querySelector('[data-view="waspot"],[data-view="fish"],[data-view="species"],[data-view="spot"],[data-view="learn"],[data-view="card"],[data-view="lakefish"],[data-view="lake"],[data-view="lakes"]')) return;
       fishQuiet = true;
       try { render(); } finally { fishQuiet = false; }
     };
@@ -7682,8 +7817,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   function render() {
     drawnDay = todayIso(); drawnAt = Date.now();
     var r0 = (location.hash || "").replace(/^#\/?/, "").split("/")[0];
-    loadFish(r0 === "fish" || r0 === "learn" || r0 === "spot" || r0 === "lake" || r0 === "lakes" || !!findSpecies(r0));
-    loadLakes(r0 === "fish" || r0 === "spot" || r0 === "lake" || r0 === "lakes" || r0 === "water");
+    loadFish(r0 === "wa" || r0 === "fish" || r0 === "learn" || r0 === "spot" || r0 === "lake" || r0 === "lakes" || !!findSpecies(r0));
+    loadLakes(r0 === "wa" || r0 === "fish" || r0 === "spot" || r0 === "lake" || r0 === "lakes" || r0 === "water");
     loadLib(r0 === "learn" || !r0 || !!findSpecies(r0) || (mode() === "field" && state.cards.some(isLibId)));
     renderView();
     applySky();
@@ -7750,6 +7885,11 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (parts[0] === "water") {
       var t = findType(parts[1]);
       if (t && spotsOfType(t.id).length) renderWater(t); else renderHome();
+      return;
+    }
+    if (parts[0] === "wa") {
+      var ws = parts[1] ? findWa(decodeURIComponent(parts[1])) : null;
+      if (ws) renderWaSpot(ws); else renderWaList();
       return;
     }
     if (parts[0] === "spot") {
