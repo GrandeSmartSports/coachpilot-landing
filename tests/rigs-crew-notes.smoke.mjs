@@ -597,6 +597,8 @@ try {
     ok((await texts(p, '[data-cw-item="i8"] [data-cw-give]')).join() === "Coach,Russell,Dad,Nobody", "tapping who has it opens the crew's first names, plus Nobody", await texts(p, "[data-cw-give]"));
     ok((await texts(p, '[data-cw-item="i8"] [data-cw-tell="list"] [data-cw-tell-id]')).join() === "Coach", "with the Tell row");
     ok(await p.locator('[data-cw-item="i8"] [data-cw-item-rename], [data-cw-item="i8"] [data-cw-item-del]').count() === 0, "a line someone else added: no rename, no delete");
+    await p.locator('[data-cw-item="i8"] [data-cw-item-label]').click();
+    ok(await p.locator("[data-cw-item-name]").count() === 0, "not your line: tapping its words opens no edit box");
     ok((await short(p, TAPS)).length === 0, "every control in the picker is a full tap target", await short(p, TAPS));
     await fits(p, "the list with a picker open");
     await p.locator('[data-cw-item="i8"] [data-cw-give="u-dad"]').click();
@@ -709,6 +711,16 @@ try {
     await q.waitForFunction(() => document.querySelector('[data-cw-who="i12"]').innerText.trim() === "Dad" && !document.querySelector('[data-cw-item="i12"] [data-cw-wait]'));
     const g = o.calls.landed.filter((b) => b.action === "list_update").pop() || {};
     ok(g.assignedTo === "u-dad" && !("tell" in g), "so nothing about telling is sent", g);
+    const shown = (await text(q, '[data-cw-item="i12"] [data-cw-item-label]')).trim();
+    await q.locator('[data-cw-item="i12"] [data-cw-item-label]').click();
+    await q.waitForSelector('[data-cw-item="i12"] [data-cw-item-name]');
+    const was = await q.locator("[data-cw-item-name]").inputValue();
+    ok(was === shown && was.length > 0 && await q.locator('[data-cw-item="i12"] [data-cw-item-del]').count() === 1, "the owner taps a line's words: the edit box opens filled in, with Delete", was);
+    await q.locator("[data-cw-item-name]").fill("ZZTEST edited line");
+    await q.locator("[data-cw-item-name]").press("Enter");
+    await q.waitForFunction(() => /ZZTEST edited line/.test(document.querySelector('[data-cw-item="i12"] [data-cw-item-label]')?.innerText || ""));
+    const ed = o.calls.landed.filter((b) => b.action === "list_update" && b.label === "ZZTEST edited line");
+    ok(ed.length === 1 && ed[0].itemId === "i12", "Enter saves the new words", ed);
     ok(q.errs.length === 0 && o.calls.other.length === 0, "no page errors, nothing unexpected asked", q.errs.concat(o.calls.other).join(" | "));
     await ctx2.close();
 
