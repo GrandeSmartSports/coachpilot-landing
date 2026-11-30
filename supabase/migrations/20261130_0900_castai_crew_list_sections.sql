@@ -31,4 +31,4 @@ update public.castai_crew_list_items i
  where t.id = i.trip_id
    and t.trip_date >= current_date
    and i.section = 'gear'
-   and i.label ~* '\m(clothes|clothing|layers?|boots?|headlamps?|snacks?|food|water|licen[sc]es?|permits?|warm|rain\w*)\M';
+   and i.label ~* '\m(clothes|clothing|layers?|boots?|headlamps?|snacks?|food|water|licen[sc]es?|permits?|warm|rain(coat|gear|jacket|shell|pants)?s?)\M';

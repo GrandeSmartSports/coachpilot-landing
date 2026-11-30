@@ -684,7 +684,7 @@ else {
   const sorted = (l) => sectionOfLabel(l);
   ok(["Warm layers", "Rain shell", "Rag for ink, warm layers, rain shell", "Headlamp", "Fishing license", "Snack", "Water bottle", "Food", "Waterproof boots", "WA fishing permit", "Extra clothes"].every((l) => sorted(l) === "everyone"), "clothes, layers, rain, boots, headlamp, snack, food, water, license and permit start in Everyone");
   ok(["Rod: 9 ft, light power, fast action", "Squid jigs, size 2.0 to 2.5", "Bucket, plus a cooler with ice", "Thermos", "Hand warmers", "White work light"].every((l) => sorted(l) === "gear"), "everything else starts as gear");
-  ok(sorted("Train whistle") === "gear" && sorted("Drain plug") === "gear" && sorted("Waterproof pliers") === "gear", "a word that only contains rain or water is not swept up");
+  ok(sorted("Train whistle") === "gear" && sorted("Drain plug") === "gear" && sorted("Rainbow PowerBait") === "gear" && sorted("Waterproof pliers") === "gear", "a word that only contains rain or water is not swept up");
   // the migration sorts the lines already on a trip by the same words
   const sql = readFileSync(import.meta.dirname + "/../supabase/migrations/20261130_0900_castai_crew_list_sections.sql", "utf8");
   const rx = /label ~\* '([^']+)'/.exec(sql);

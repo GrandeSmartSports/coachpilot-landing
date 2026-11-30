@@ -360,7 +360,7 @@ export function cleanListSection(value) {
 
 // What every person brings: clothes, food, papers, a light. The migration
 // 20261130_0900 carries the same words for the lines already on a trip.
-const EVERYONE_WORDS = /\b(clothes|clothing|layers?|boots?|headlamps?|snacks?|food|water|licen[sc]es?|permits?|warm|rain\w*)\b/i;
+const EVERYONE_WORDS = /\b(clothes|clothing|layers?|boots?|headlamps?|snacks?|food|water|licen[sc]es?|permits?|warm|rain(coat|gear|jacket|shell|pants)?s?)\b/i;
 export function sectionOfLabel(label) {
   return EVERYONE_WORDS.test(String(label == null ? "" : label)) ? "everyone" : "gear";
 }
