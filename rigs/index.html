@@ -876,6 +876,13 @@ button.cw-item-l{min-height:44px;background:none;border:0;margin:0;text-align:le
 .cw-panel .cw-acts2{margin:0}
 .cw-panel .cw-asks{margin:0 0 10px}
 .cw-panel .cw-fld{margin:0 0 10px}
+.cw-sub{margin:14px 4px 8px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--t2)}
+.cw-others{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:13px;font-weight:500;color:var(--t2)}
+.cw-others .av{width:18px;height:18px;font-size:10px}
+.cw-item.extra .cw-item-l{font-weight:500;color:var(--t2)}
+.cw-secpick{margin:10px 0 0}
+.cw-noalert{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px;font-size:14px;color:var(--t2)}
+.cw-noalert a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;font-weight:600;color:var(--t1);background:var(--well);text-decoration:none}
 .cw-addline{display:flex;gap:8px;align-items:center}
 .cw-addline input{flex:1 1 0;min-width:0}
 .cw-addline .cw-act{flex:0 0 auto;min-height:50px;border-radius:14px}
@@ -6066,7 +6073,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   // big: the catch photo shown large.
   function tripFresh(id) {
     return { id: id, gone: false, note: "", msg: null, goMsg: null, confirm: false, sending: 0, edit: false, editMsg: null, res: null,
-      ask: "", open: "", rename: "", nMsg: null, lMsg: null, pMsg: null, cMsg: null, cOpen: false, cBusy: false, photo: null, photoUrl: "", big: "" };
+      ask: "", open: "", rename: "", renameSec: "", addSec: "", nMsg: null, lMsg: null, pMsg: null, cMsg: null, cOpen: false, cBusy: false, photo: null, photoUrl: "", big: "" };
   }
   var tripUi = tripFresh(null);
 
@@ -6078,9 +6085,21 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
   //   tellHtml(key)        the row, or ""
   //   tellIds(key)         the ticked ids, or null when there is no row
   //   withTell(body, key)  adds body.tell when there is a row. Returns body.
-  function tellHtml(key) {
+  // With nobody to tell, one quiet line says so, and (once there is a trip
+  // to point at) a button that opens Messages with its link. trip is the
+  // trip's id or object; without one only the line shows.
+  function noAlertHtml(trip) {
+    if (!crewIn()) return "";
+    var id = trip && typeof trip === "object" ? trip.id : trip, text = "";
+    if (id) {
+      var words = (trip && trip.title ? trip.title + (trip.date ? ", " + dayDate(trip.date) : "") + ". " : "Crew trip. ") + SITE + "#/crew/trip/" + id;
+      text = '<a data-cw-textit href="' + esc(RIG.crew.textLink(words)) + '">Text it</a>';
+    }
+    return '<div class="cw-noalert" data-cw-noalert><span>Nobody gets an alert yet.</span>' + text + "</div>";
+  }
+  function tellHtml(key, trip) {
     var who = RIG.crew.canTell(key), off = cwT.tell[key] || {};
-    if (!who.length) return "";
+    if (!who.length) return key === "list" || key === "note" ? "" : noAlertHtml(trip);
     return '<div class="cw-tell" data-cw-tell="' + key + '" role="group" aria-label="Who gets an alert"><span class="cw-tell-h">Tell:</span>' +
       who.map(function (m) {
         return '<button class="cw-pill" type="button" data-cw-tell-id="' + esc(m.id) + '" aria-pressed="' + (off[m.id] ? "false" : "true") + '">' +
@@ -6198,6 +6217,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (have) {
       var who = namesFor(have, "going");
       return '<div class="cw cw-make" data-cw-make><a class="gold cw-go" href="#/crew/trip/' + esc(have.id) + '" data-cw-open-trip>Open the crew trip</a>' +
+        (RIG.crew.canTell("hot").length ? "" : noAlertHtml(have)) +
         cwMsg((have.status === "planned" ? "It is on. " : have.status === "done" ? "Done. " : "Floated as an idea. ") + (who.length ? "Going: " + who.join(", ") + "." : ""), "", "data-cw-make-msg") + "</div>";
     }
     return '<div class="cw cw-make" data-cw-make>' + tellHtml("hot") + '<div class="pair"><button class="gold cw-go" type="button" data-cw-do="planned">We are doing this</button>' +
@@ -6588,51 +6608,92 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       cwSaid(tripUi.nMsg, "", "data-cw-note-msg") + "</div></section>";
   }
 
-  // "7 of 12 packed". Who has what is the face on each line.
+  // "7 of 9 ready": your own ticks on the everyone lines plus the gear lines
+  // that are packed. Nice to have lines never count. Who has what is the face on each line.
+  var SEC_NAME = { everyone: "Everyone", gear: "Gear", extra: "Nice to have" };
+  var SEC_HEAD = { everyone: "Everyone brings", gear: "Gear", extra: "Nice to have" };
+  function secOf(it) { return it.section === "everyone" || it.section === "extra" ? it.section : "gear"; }
   function listSummary(list) {
     if (!list.length) return "Nothing on the list yet.";
-    return list.filter(function (i) { return i.done; }).length + " of " + list.length + " packed";
+    var need = list.filter(function (i) { return secOf(i) !== "extra"; });
+    if (!need.length) return "Only nice to haves";
+    return need.filter(function (i) { return i.done; }).length + " of " + need.length + " ready";
+  }
+  // The people an everyone line counts: those going (watchers are never in
+  // the going list), or every person on the crew who is not watching.
+  function listRoster(d) {
+    var going = ((d.trip && d.trip.going) || []).filter(function (g) { return g.answer === "going"; });
+    if (going.length) return going.map(function (g) { return { id: g.id, name: g.name }; });
+    var st = crewSt();
+    return ((st && st.members) || []).filter(function (m) { return m.role !== "watcher"; }).map(function (m) { return { id: m.id, name: m.name }; });
+  }
+  // The quiet line under an everyone line: who else has it.
+  function othersLine(it, roster, meId) {
+    var ticks = it.ticks || [], others = roster.filter(function (m) { return m.id !== meId; });
+    if (!others.length) return "";
+    var have = others.filter(function (m) { return ticks.indexOf(m.id) >= 0; });
+    var face = have.length === 1 && others.length === 1 ? faceOf(have[0].id, have[0].name) : "";
+    var words = others.length === 1 ? firstName(others[0].name) + (have.length ? " has it" : " not yet")
+      : (have.length + (it.done ? 1 : 0)) + " of " + (others.length + 1) + " have it";
+    return '<span class="cw-others" data-cw-others>' + face + esc(words) + "</span>";
+  }
+  function secPick(attr, cur) {
+    return '<div class="cw-pills cw-secpick" role="group" aria-label="Where it goes">' + ["everyone", "gear", "extra"].map(function (k) {
+      return '<button class="cw-pill" type="button" ' + attr + '="' + k + '" aria-pressed="' + (k === cur ? "true" : "false") + '">' + SEC_NAME[k] + "</button>";
+    }).join("") + "</div>";
   }
   function itemOf(d, id) { return ((d && d.list) || []).filter(function (i) { return i.id === id; })[0] || null; }
   function cwListHtml(d) {
     if (d.thin) return "";
-    var st = crewSt(), owner = isOwner(), list = d.list || [];
-    var rows = list.map(function (it) {
-      var id = esc(it.id), open = tripUi.open === it.id, mayEdit = it.mine || owner, has = it.assignedTo ? it.assignedTo.id : "", panel = "";
-      var who = it.assignedTo ? firstName(it.assignedTo.name) : "nobody";
+    var st = crewSt(), owner = isOwner(), list = d.list || [], roster = listRoster(d), meId = st && st.me ? st.me.id : "";
+    var watching = !!(st && st.me && st.members && st.members.some(function (m) { return m.id === st.me.id && m.role === "watcher"; }));
+    function row(it) {
+      var id = esc(it.id), sec = secOf(it), open = tripUi.open === it.id, mayEdit = it.mine || owner, has = it.assignedTo ? it.assignedTo.id : "", panel = "";
+      var who = it.assignedTo ? firstName(it.assignedTo.name) : "nobody", every = sec === "everyone";
       function give(uid, name) {
         return '<button class="cw-pill" type="button" data-cw-give="' + esc(uid) + '" aria-pressed="' + (uid === has ? "true" : "false") + '">' + esc(name) + "</button>";
       }
       if (open && tripUi.rename === it.id && mayEdit) {
         panel = cwField("The words", '<input data-cw-item-name data-keep="t.rename" data-enter="data-cw-item-save" type="text" maxlength="120" autocomplete="off" value="' + kv("t.rename") + '">') +
+          '<p class="cw-panel-h">Where it goes</p>' + secPick("data-cw-item-sec", tripUi.renameSec || sec) +
           '<div class="cw-acts2"><button class="cw-act" type="button" data-cw-item-save>Save</button>' +
           '<button class="cw-act no" type="button" data-cw-item-del>Delete</button>' +
           '<button class="cw-act" type="button" data-cw-item-cancel>Leave it</button></div>';
       } else if (open && tripUi.ask === "item:" + it.id && mayEdit) {
         panel = askHtml("Delete this line?", 'data-cw-item-del-yes="' + id + '"');
-      } else if (open) {
+      } else if (open && !every) {
         panel = '<p class="cw-panel-h">Who has it?</p><div class="cw-pills">' +
           ((st && st.members) || []).filter(function (m) { return m.role !== "watcher"; }).map(function (m) { return give(m.id, firstName(m.name)); }).join("") + give("", "Nobody") + "</div>" +
           tellHtml("list") +
           (mayEdit ? '<div class="cw-acts2"><button class="cw-act" type="button" data-cw-item-rename>Rename</button>' +
             '<button class="cw-act no" type="button" data-cw-item-del>Delete</button></div>' : "");
       }
-      return '<li class="cw-item' + (it.done ? " done" : "") + '" data-cw-item="' + id + '"' + (it.waiting ? " data-waiting" : "") + ">" +
+      var sub = every ? othersLine(it, roster, meId) : "";
+      var tick = watching && every ? "" :
         '<button class="cw-tick" type="button" role="checkbox" aria-checked="' + (it.done ? "true" : "false") + '" data-cw-tick="' + id +
-          '" aria-label="Packed: ' + esc(it.label) + '"><i aria-hidden="true">' + TICK + "</i></button>" +
+          '" aria-label="' + (every ? "I have it: " : "Packed: ") + esc(it.label) + '"><i aria-hidden="true">' + TICK + "</i></button>";
+      return '<li class="cw-item' + (it.done ? " done" : "") + (sec === "extra" ? " extra" : "") + '" data-cw-item="' + id + '" data-sec="' + sec + '"' + (it.waiting ? " data-waiting" : "") + ">" +
+        tick +
         (mayEdit ? '<button class="cw-item-l" type="button" data-cw-item-label data-cw-item-edit="' + id + '" aria-label="Edit: ' + esc(it.label) + '">' : '<span class="cw-item-l" data-cw-item-label>') +
-          "<span>" + esc(it.label) + "</span>" + (it.waiting ? waitTag() : "") + (mayEdit ? "</button>" : "</span>") +
-        '<button class="cw-whob' + (it.assignedTo ? "" : " none") + '" type="button" data-cw-who="' + id + '" aria-expanded="' + (open ? "true" : "false") +
+          "<span>" + esc(it.label) + "</span>" + (it.waiting ? waitTag() : "") + sub + (mayEdit ? "</button>" : "</span>") +
+        (every ? "" : '<button class="cw-whob' + (it.assignedTo ? "" : " none") + '" type="button" data-cw-who="' + id + '" aria-expanded="' + (open ? "true" : "false") +
           '" aria-label="' + esc(it.assignedTo ? who + " has it. Change who." : "Nobody has it. Pick who.") + '">' +
-          (it.assignedTo ? faceOf(it.assignedTo.id, it.assignedTo.name) : "") + "<span>" + esc(who) + "</span></button>" +
+          (it.assignedTo ? faceOf(it.assignedTo.id, it.assignedTo.name) : "") + "<span>" + esc(who) + "</span></button>") +
         (open ? '<div class="cw-panel" data-cw-panel>' + panel + (tripUi.pMsg ? cwSaid(tripUi.pMsg, "", "data-cw-panel-msg") : "") + "</div>" : "") + "</li>";
+    }
+    var groups = ["everyone", "gear", "extra"].map(function (k) {
+      var mine = list.filter(function (it) { return secOf(it) === k; });
+      if (!mine.length) return "";
+      return '<h3 class="cw-sub" data-cw-sec="' + k + '">' + SEC_HEAD[k] + "</h3>" +
+        '<ul class="panel cw-items" data-cw-items="' + k + '">' + mine.map(row).join("") + "</ul>";
     }).join("");
     return '<section class="grp" data-cw-listbox><h2 class="sect">The list' + (list.length ? ' <span class="n" data-cw-list-sum>' + esc(listSummary(list)) + "</span>" : "") + "</h2>" +
       (list.length ? "" : '<p class="cw-sum" data-cw-list-sum>' + esc(listSummary(list)) + "</p>") +
-      '<ul class="panel cw-items">' + rows + "</ul>" +
+      groups +
       '<div class="cw-addline"><input data-cw-item-new data-keep="t.item" data-enter="data-cw-item-add" type="text" maxlength="120" autocomplete="off" ' +
         'placeholder="Add a line" aria-label="Add a line" value="' + kv("t.item") + '">' +
       '<button class="cw-act" type="button" data-cw-item-add>Add</button></div>' +
+      secPick("data-cw-add-sec", tripUi.addSec || "gear") +
       cwSaid(tripUi.lMsg, "", "data-cw-list-msg") + "</section>";
   }
 
@@ -6777,7 +6838,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var v = crewUi.vals, label = String(v["t.item"] || "").trim();
     if (!label) { tripUi.lMsg = { t: "Say what it is first.", no: true }; crewRedraw(); return; }
     v["t.item"] = ""; tripUi.lMsg = null;
-    tripWrite(id, function () { return RIG.crew.addItem(id, label, null); }, function (r) {
+    var sec = tripUi.addSec || "gear";
+    tripWrite(id, function () { return RIG.crew.addItem(id, label, null, sec === "gear" ? null : { section: sec }); }, function (r) {
       if (r.error) { tripUi.lMsg = { t: r.error, no: true }; if (!v["t.item"]) v["t.item"] = label; }
     });
     // Ready for the next line.
@@ -7077,7 +7139,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     var words = trip.title + ", " + dayDate(trip.date) + "." + (leave ? " Leave by " + leave + "." : "") + " " + SITE + "#/crew/trip/" + trip.id;
     // Calling a trip on or off, and deleting it, are news to the crew. Marking
     // it done and reopening it are not, so then there is nobody to tick.
-    var tellFoot = tripUi.confirm || trip.status === "idea" || (trip.status === "planned" && canEdit) ? tellHtml("status") : "";
+    var tellFoot = tripUi.confirm || trip.status === "idea" || (trip.status === "planned" && canEdit) ? tellHtml("status", trip) : "";
     var ask = tripUi.confirm
       ? '<p class="cw-asks" data-cw-delete-ask>Delete this trip for everyone?</p>' + tellFoot + '<div class="cw-acts2">' +
         '<button class="cw-act no" type="button" data-cw-delete-yes>Delete</button><button class="cw-act" type="button" data-cw-delete-no>Keep</button></div>'
@@ -7091,6 +7153,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       cwPlanHtml(trip, det, base, hasPlan) +
       (tripUi.note ? cwMsg(tripUi.note, "", "data-cw-trip-note") : "") +
       goingHtml(trip, me) +
+      (RIG.crew.canTell("status").length || tellFoot.indexOf("data-cw-noalert") >= 0 ? "" : noAlertHtml(trip)) +
       '<div data-cw-list>' + cwListHtml(d) + "</div>" +
       '<div data-cw-notes="">' + cwNotesHtml(d, "", secs.map(function (c) { return c.id; })) + "</div>" +
       '<div data-cw-catches>' + cwCatchesHtml(d) + "</div>" +
@@ -7217,6 +7280,8 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       if (kit && !cwT.repeat) tripWrite(id, function () { return RIG.crew.updateItem(kid, { done: !kit.done }); }, listSaid);
       return true;
     }
+    if ((hit = t.closest("[data-cw-add-sec]"))) { tripUi.addSec = hit.getAttribute("data-cw-add-sec"); crewRedraw(); return true; }
+    if ((hit = t.closest("[data-cw-item-sec]"))) { tripUi.renameSec = hit.getAttribute("data-cw-item-sec"); crewRedraw(); return true; }
     if ((hit = t.closest("[data-cw-who]"))) {
       var wid = hit.getAttribute("data-cw-who");
       if (cwT.repeat) return true;
@@ -7238,7 +7303,7 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
       var eid = hit.getAttribute("data-cw-item-edit"), eit = itemOf(d, eid);
       if (cwT.repeat) return true;
       if (eit && (eit.mine || isOwner())) {
-        tripUi.open = eid; tripUi.rename = eid; tripUi.ask = ""; tripUi.pMsg = null; v["t.rename"] = eit.label;
+        tripUi.open = eid; tripUi.rename = eid; tripUi.ask = ""; tripUi.pMsg = null; tripUi.renameSec = secOf(eit); v["t.rename"] = eit.label;
         crewRedraw(); focusKeep("t.rename");
       }
       return true;
@@ -7252,8 +7317,11 @@ button.cw-pickrow+button.cw-pickrow::before{content:"";position:absolute;left:72
     if (t.closest("[data-cw-item-save]")) {
       var sid = tripUi.rename, sit = itemOf(d, sid), name = String(v["t.rename"] || "").trim();
       if (sit && !name) { tripUi.pMsg = { t: "Say what it is first.", no: true }; crewRedraw(); return true; }
-      tripUi.rename = ""; tripUi.open = ""; tripUi.pMsg = null; tripUi.lMsg = null;
-      if (sit && name !== sit.label) tripWrite(id, function () { return RIG.crew.updateItem(sid, { label: name.slice(0, 120) }); }, listSaid);
+      var newSec = tripUi.renameSec || (sit ? secOf(sit) : "gear"), change = {};
+      tripUi.rename = ""; tripUi.open = ""; tripUi.pMsg = null; tripUi.lMsg = null; tripUi.renameSec = "";
+      if (sit && name !== sit.label) change.label = name.slice(0, 120);
+      if (sit && newSec !== secOf(sit)) change.section = newSec;
+      if (sit && (change.label || change.section)) tripWrite(id, function () { return RIG.crew.updateItem(sid, change); }, listSaid);
       crewRedraw();
       return true;
     }

@@ -83,7 +83,7 @@ const NOBODY = () => crypto.randomUUID();
 
 const TRIP_KEYS = ["id", "planId", "spotId", "species", "title", "date", "from", "to", "status", "note", "by", "going", "counts", "updatedAt"];
 const NOTE_KEYS = ["id", "section", "body", "by", "at", "mine"];
-const ITEM_KEYS = ["id", "label", "assignedTo", "done", "mine"];
+const ITEM_KEYS = ["id", "label", "section", "assignedTo", "done", "ticks", "mine"];
 const CATCH_KEYS = ["id", "species", "lengthIn", "weightLb", "lure", "notes", "photoUrl", "by", "at", "mine"];
 const MEMBER_KEYS = ["id", "name", "role", "alerts", "signIn"];
 const INVITE_KEYS = ["ok", "created", "name", "userId", "link", "signIn"];
@@ -555,6 +555,20 @@ async function walk() {
   const ownerRenames = await lu(O, I2.id, { label: "ZZTEST herring" });
   ok(ownerRenames.status === 200 && ownerRenames.body.item.label === "ZZTEST herring" && ownerRenames.body.item.mine === false, "the owner renames anyone's line", ownerRenames.text);
   ok((await lu(M, I2.id, { label: "ZZTEST herring, two packs" })).body.item.label === "ZZTEST herring, two packs", "the adder renames their own");
+  // The three sections (needs migration 20261130_0900 applied first). Two accounts tick the same everyone line on their own.
+  const ev = (await call(O, { action: "list_add", tripId: T1.id, label: "ZZTEST warm layers", section: "everyone" })).body.item;
+  ok(ev && ev.section === "everyone" && ev.assignedTo === null && Array.isArray(ev.ticks) && ev.done === false, "add with a section: an everyone line has no one assigned and no ticks", JSON.stringify(ev));
+  const tO = await lu(O, ev.id, { done: true });
+  ok(tO.status === 200 && tO.body.item.done === true && tO.body.item.ticks.length === 1, "the owner ticks an everyone line: their own tick", tO.text);
+  const tM = await lu(M, ev.id, { done: false });
+  ok(tM.status === 200 && tM.body.item.done === false && tM.body.item.ticks.length === 1, "the member's own state is still unticked, and the owner's tick stays (an old phone's done toggles only the caller's tick)", tM.text);
+  const tM2 = await lu(M, ev.id, { done: true });
+  ok(tM2.body.item.done === true && tM2.body.item.ticks.length === 2, "the member ticks theirs: two ticks, independent", tM2.text);
+  refused(await lu(M, ev.id, { section: "gear" }), 403, "a member who did not add a line cannot move it to another section");
+  const mv = await lu(O, ev.id, { section: "extra" });
+  ok(mv.status === 200 && mv.body.item.section === "extra" && mv.body.item.ticks.length === 0, "the adder moves it: a nice to have has one shared check", mv.text);
+  refused(await lu(O, ev.id, { section: "optional" }), 400, "a made-up section is bad input");
+  await call(O, { action: "list_delete", itemId: ev.id });
   refused(await lu(M, I1.id, { done: "yes" }), 400, "done is a yes or a no, not a word");
   refused(await lu(M, I1.id, { assignedTo: NOBODY() }), 400, "a line cannot go to someone who is not on the crew");
   refused(await lu(M, I1.id, {}), 400, "nothing to change is bad input");

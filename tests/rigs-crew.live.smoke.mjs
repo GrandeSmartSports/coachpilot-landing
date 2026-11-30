@@ -310,7 +310,7 @@ try {
     "and ticks the second");
   await drained(op);
   const sum = (await text(op, "[data-cw-list-sum]")).trim();
-  ok(sum === "1 of " + pick.gear.length + " packed", "the list sums it up in its heading", sum);
+  ok(sum === "1 of " + pick.gear.length + " ready", "the list sums it up in its heading", sum);
   ok(await count(op, "[data-cw-item] [data-cw-give]") === 0 && (await text(op, '[data-cw-who="' + items[0] + '"]')).trim() === first(MEMBER_NAME) && await op.locator('[data-cw-item="' + items[2] + '"]').count() === 1 && /nobody/i.test(await text(op, '[data-cw-item="' + items[2] + '"]')),
     "and each line shows who has it: the member on the first, nobody on the rest", await text(op, "[data-cw-listbox]"));
   const afterList = await call(member.token, { action: "trip", tripId });

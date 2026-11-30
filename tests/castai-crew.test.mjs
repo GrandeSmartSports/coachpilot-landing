@@ -651,5 +651,46 @@ else {
   }
 }
 
+// ---- the list in three sections --------------------------------------------
+{
+  const { LIST_SECTIONS, cleanListSection, sectionOfLabel, doneMeans, tickView, canEditLine, WATCHER_NO_TICK } = core;
+  ok(LIST_SECTIONS.join() === "everyone,gear,extra", "the list has three sections: everyone, gear, extra");
+  ok(cleanListSection(undefined) === "gear" && cleanListSection(null) === "gear" && cleanListSection("") === "gear", "a line sent with no section (an old phone) is gear");
+  ok(cleanListSection("everyone") === "everyone" && cleanListSection("extra") === "extra" && cleanListSection("gear") === "gear", "add with a section keeps it");
+  ok(threw(() => cleanListSection("optional")) && threw(() => cleanListSection(7)) && threw(() => cleanListSection(["gear"])), "any other section is refused");
+  // two people ticking an everyone line: each their own
+  const names = new Map([["A", "Coach"], ["B", "Russell"], ["W", "Papa"]]), watching = new Set(["W"]);
+  let ticks = [];
+  const tapped = (who, role, done) => {
+    const m = doneMeans("everyone", done, role);
+    if (m.kind === "refuse") return m;
+    ticks = m.on ? ticks.concat(who) : ticks.filter((t) => t !== who);
+    return m;
+  };
+  tapped("A", "owner", true);
+  ok(tickView(ticks, "A", names, watching).mine === true && tickView(ticks, "B", names, watching).mine === false, "Coach ticks an everyone line: it is his, not Russell's");
+  tapped("B", "member", true);
+  ok(tickView(ticks, "A", names, watching).ids.join() === "A,B" && tickView(ticks, "B", names, watching).mine, "Russell ticks his own: both are in, independently");
+  tapped("A", "owner", false);
+  ok(tickView(ticks, "A", names, watching).mine === false && tickView(ticks, "B", names, watching).mine === true, "Coach unticks: Russell's tick stays");
+  ok(doneMeans("everyone", true, "member").kind === "tick", "an old phone's done on an everyone line is the caller's own tick");
+  ok(doneMeans("gear", true, "member").kind === "shared" && doneMeans("extra", false, "owner").kind === "shared", "a gear or nice to have line keeps one shared check");
+  const w = doneMeans("everyone", true, "watcher");
+  ok(w.kind === "refuse" && w.words === WATCHER_NO_TICK && doneMeans("gear", true, "watcher").kind === "shared", "a watcher cannot tick an everyone line");
+  ok(threw(() => doneMeans("everyone", "yes", "member")), "done is yes or no");
+  ok(tickView(["A", "W", "GONE"], "A", names, watching).ids.join() === "A", "a watcher's tick, or one from someone off the crew, is not counted");
+  ok(canEditLine("A", "A", false) && !canEditLine("A", "B", false) && canEditLine("A", "B", true) && !canEditLine(null, "B", false), "only the adder or the owner can move or rename a line");
+  // the starting list is sorted by words
+  const sorted = (l) => sectionOfLabel(l);
+  ok(["Warm layers", "Rain shell", "Rag for ink, warm layers, rain shell", "Headlamp", "Fishing license", "Snack", "Water bottle", "Food", "Waterproof boots", "WA fishing permit", "Extra clothes"].every((l) => sorted(l) === "everyone"), "clothes, layers, rain, boots, headlamp, snack, food, water, license and permit start in Everyone");
+  ok(["Rod: 9 ft, light power, fast action", "Squid jigs, size 2.0 to 2.5", "Bucket, plus a cooler with ice", "Thermos", "Hand warmers", "White work light"].every((l) => sorted(l) === "gear"), "everything else starts as gear");
+  ok(sorted("Train whistle") === "gear" && sorted("Drain plug") === "gear" && sorted("Waterproof pliers") === "gear", "a word that only contains rain or water is not swept up");
+  // the migration sorts the lines already on a trip by the same words
+  const sql = readFileSync(import.meta.dirname + "/../supabase/migrations/20261130_0900_castai_crew_list_sections.sql", "utf8");
+  const rx = /label ~\* '([^']+)'/.exec(sql);
+  const pg = rx ? new RegExp(rx[1].replace(/\\m/g, "\\b").replace(/\\M/g, "\\b"), "i") : null;
+  ok(!!pg && ["Warm layers", "Rain shell", "Headlamp", "Fishing license", "Snack", "Water bottle"].every((l) => pg.test(l)) && ["Squid jigs", "Train whistle", "Waterproof pliers", "Rod"].every((l) => !pg.test(l)), "the migration's word list sorts lines the way a new trip's does");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -241,5 +241,19 @@ ok(nameAltered.length === 2 && nameAltered.every((t) => t === "public.castai_cre
 ok(!/\bdrop\b|\btruncate\b|\bdelete\b|\bupdate\b|\binsert\b|create policy|\bgrant\b/i.test(nameSql), "additive: no row is changed by hand, nothing is dropped, nothing is granted");
 ok(nameRaw.length > 0 && !longDash.test(nameRaw), "no long dashes in the file, comments included");
 
+// ---- the list in three sections ---------------------------------------------
+const secRaw = read("supabase/migrations/20261130_0900_castai_crew_list_sections.sql");
+const secSql = code(secRaw);
+ok(/add column if not exists section text not null default 'gear'/i.test(secSql), "every line has a section, and every line already there is gear");
+ok(/check \(section in \('everyone', ?'gear', ?'extra'\)\)/i.test(secSql), "a section is everyone, gear or extra");
+locked(secSql, "castai_crew_list_ticks");
+ok(/item_id uuid not null references public\.castai_crew_list_items ?\(id\) on delete cascade/i.test(secSql), "a deleted line takes its ticks with it");
+ok(/user_id uuid not null references auth\.users ?\(id\) on delete cascade/i.test(secSql), "a deleted account takes its ticks with it");
+ok(/primary key \(item_id, user_id\)/i.test(secSql), "one tick per person per line");
+ok(!/create policy/i.test(secSql) && !/grant [^;]* to (anon|authenticated|public)\b/i.test(secSql), "no policies, nothing granted to a browser");
+ok(!/\bdrop (table|column)\b|\btruncate\b|\bdelete from\b/i.test(secSql), "additive: nothing is dropped or deleted");
+ok(/t\.trip_date >= current_date/i.test(secSql) && /i\.section = 'gear'/i.test(secSql), "only lines still gear on trips from today on are sorted");
+ok(secRaw.length > 0 && !longDash.test(secRaw), "no long dashes in the file");
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

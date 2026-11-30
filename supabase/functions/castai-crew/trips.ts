@@ -9,7 +9,7 @@
 // A write that the crew should hear about takes an optional tell (the sender's
 // pick of who hears) and ends by queueing its alert. See alerts.ts.
 import {
-  canEditTrip, catchView, cleanAnswer, cleanSection, cleanTell, cleanText, seedId, seedLabels, statusChangeAllowed, statusNews,
+  canEditTrip, catchView, cleanAnswer, canEditLine, cleanListSection, cleanSection, doneMeans, sectionOfLabel, tickView, cleanTell, cleanText, seedId, seedLabels, statusChangeAllowed, statusNews,
   tripInput, tripPatch, WATCHER_NO_GOING,
 } from "./crew-core.mjs";
 import { announce } from "./alerts.ts";
@@ -18,7 +18,7 @@ import { Body, clean, clientId, Ctx, db, has, must, pieces, refuse, uuid } from 
 type Row = Record<string, any>;
 
 const TRIPS = "castai_crew_trips", GOING = "castai_crew_trip_going", NOTES = "castai_crew_comments",
-  ITEMS = "castai_crew_list_items", CATCHES = "castai_crew_catches", LOGS = "catch_logs";
+  ITEMS = "castai_crew_list_items", TICKS = "castai_crew_list_ticks", CATCHES = "castai_crew_catches", LOGS = "catch_logs";
 const LOG_COLS = "id, user_id, species, catch_date, weight, length, photo_url, notes, lure, created_at";
 // Where CastAI keeps catch photos. Each angler has a folder named by their id.
 const PHOTOS = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "") + "/storage/v1/object/public/catch-photos/";
@@ -38,9 +38,28 @@ const stamp = (t: string) => Date.parse(t);
 const shapeNote = (ctx: Ctx, c: Row) => ({
   id: c.id, section: c.section, body: c.body, by: who(ctx, c.user_id), at: iso(c.created_at), mine: c.user_id === ctx.me,
 });
-const shapeItem = (ctx: Ctx, i: Row) => ({
-  id: i.id, label: i.label, assignedTo: who(ctx, i.assigned_to), done: !!i.done, mine: i.created_by === ctx.me,
-});
+// An everyone line is ticked by each person on their own: done is the caller's
+// own tick (so an old phone, which knows nothing of sections, still reads its
+// own state), and ticks is everyone who has it, watchers left out.
+const shapeItem = (ctx: Ctx, i: Row, ticks: string[] = []) => {
+  const section = i.section || "gear";
+  const own = section === "everyone" ? tickView(ticks, ctx.me, ctx.names, ctx.watching) : null;
+  return {
+    id: i.id, label: i.label, section, assignedTo: section === "everyone" ? null : who(ctx, i.assigned_to),
+    done: own ? own.mine : !!i.done, ticks: own ? own.ids : [], mine: i.created_by === ctx.me,
+  };
+};
+// The tick rows of some lines, as a map of line id to who ticked.
+async function ticksOf(ids: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!ids.length) return out;
+  const parts = await Promise.all(pieces(ids, 50).map((some) => db.from(TICKS).select("item_id, user_id").in("item_id", some)));
+  for (const r of parts.flatMap((res) => (must(res, "ticks") || []) as Row[])) {
+    if (!out.has(r.item_id)) out.set(r.item_id, []);
+    out.get(r.item_id)!.push(r.user_id);
+  }
+  return out;
+}
 // log is the angler's row in catch_logs, link is its row here.
 function shapeCatch(ctx: Ctx, log: Row, link: Row) {
   const v = catchView(log, PHOTOS + log.user_id + "/") as Row;
@@ -66,8 +85,8 @@ function shapeTrip(ctx: Ctx, t: Row, going: Row[], notes: Row[], items: Row[], c
     from: num(t.from_hour), to: num(t.to_hour), status: t.status, note: t.note, by: who(ctx, t.created_by),
     going: shapeGoing(ctx, going),
     counts: {
-      comments: notes.filter((c) => !c.hidden).length, list: items.length,
-      listDone: items.filter((i) => i.done).length, catches: catches.length,
+      comments: notes.filter((c) => !c.hidden).length, list: items.filter((i) => i.section !== "extra").length,
+      listDone: items.filter((i) => i.section !== "extra" && i.done).length, catches: catches.length,
     },
     updatedAt: new Date(newest).toISOString(),
   };
@@ -77,6 +96,12 @@ function shapeTrip(ctx: Ctx, t: Row, going: Row[], notes: Row[], items: Row[], c
 async function forTrips(table: string, cols: string, ids: string[]): Promise<Row[]> {
   const parts = await Promise.all(pieces(ids, 20).map((some) => db.from(table).select(cols).in("trip_id", some)));
   return parts.flatMap((res) => (must(res, table) || []) as Row[]);
+}
+
+// Items with done read as the caller sees it: on an everyone line, their own tick.
+async function ownDone(ctx: Ctx, items: Row[]): Promise<Row[]> {
+  const ticks = await ticksOf(items.filter((i) => i.section === "everyone").map((i) => i.id as string));
+  return items.map((i) => i.section === "everyone" ? { ...i, done: tickView(ticks.get(i.id) || [], ctx.me, ctx.names, ctx.watching).mine } : i);
 }
 
 function byTrip(rows: Row[]): Map<string, Row[]> {
@@ -92,12 +117,14 @@ function byTrip(rows: Row[]): Map<string, Row[]> {
 export async function shapeTrips(ctx: Ctx, trips: Row[]) {
   if (!trips.length) return [];
   const ids = trips.map((t) => t.id);
-  const [going, notes, items, catches] = (await Promise.all([
+  const [goingR, notesR, itemsR, catchesR] = await Promise.all([
     forTrips(GOING, "trip_id, user_id, answer, updated_at", ids),
     forTrips(NOTES, "trip_id, hidden, created_at", ids),
-    forTrips(ITEMS, "trip_id, done, created_at", ids),
+    forTrips(ITEMS, "id, trip_id, done, section, created_at", ids),
     forTrips(CATCHES, "trip_id, created_at", ids),
-  ])).map(byTrip);
+  ]);
+  const [going, notes, catches] = [goingR, notesR, catchesR].map(byTrip);
+  const items = byTrip(await ownDone(ctx, itemsR));
   const of = (m: Map<string, Row[]>, id: string) => m.get(id) || [];
   return trips.map((t) => shapeTrip(ctx, t, of(going, t.id), of(notes, t.id), of(items, t.id), of(catches, t.id)));
 }
@@ -167,7 +194,7 @@ function assignee(ctx: Ctx, value: unknown): string | null {
 // one write, so a new trip sent twice has its list once.
 async function seedList(tripId: string, by: string, labels: string[]) {
   const rows = await Promise.all(labels.map(async (label, i) => ({
-    trip_id: tripId, label, created_by: by, sort: i + 1, client_id: await seedId(tripId, i) as string,
+    trip_id: tripId, label, section: sectionOfLabel(label), created_by: by, sort: i + 1, client_id: await seedId(tripId, i) as string,
   })));
   const ins = await db.from(ITEMS).insert(rows);
   if (ins.error && ins.error.code !== "23505") throw new Error("db seed list: " + JSON.stringify(ins.error));
@@ -259,10 +286,12 @@ export async function tripFull(ctx: Ctx, body: Body) {
     catchesOf(ctx, trip.id),
   ]);
   const [going, notes, items] = parts.map((res, i) => (must(res, "trip part " + i) || []) as Row[]);
+  const ticks = await ticksOf(items.filter((i) => i.section === "everyone").map((i) => i.id as string));
+  const mine = items.map((i) => i.section === "everyone" ? { ...i, done: tickView(ticks.get(i.id) || [], ctx.me, ctx.names, ctx.watching).mine } : i);
   return {
-    trip: shapeTrip(ctx, trip, going, notes, items, catches.links),
+    trip: shapeTrip(ctx, trip, going, notes, mine, catches.links),
     comments: notes.filter((c) => !c.hidden).map((c) => shapeNote(ctx, c)),
-    list: items.map((i) => shapeItem(ctx, i)),
+    list: items.map((i) => shapeItem(ctx, i, ticks.get(i.id) || [])),
     catches: catches.shown,
   };
 }
@@ -309,14 +338,15 @@ export async function commentDelete(ctx: Ctx, body: Body) {
 
 export async function listAdd(ctx: Ctx, body: Body) {
   const label = clean(() => cleanText(body.label, 120, "line"));
-  const to = assignee(ctx, body.assignedTo);
+  const section = clean(() => cleanListSection(body.section));
+  const to = section === "everyone" ? null : assignee(ctx, body.assignedTo);
   const cid = clientId(body);
   const tell = tellOf(body);
   const trip = await tripRow(ctx, body.tripId);
   const last = must(await db.from(ITEMS).select("sort").eq("trip_id", trip.id).order("sort", { ascending: false }).limit(1), "list end") as Row[] | null;
   const sort = last && last[0] ? Number(last[0].sort) + 1 : 1;
   const { row, fresh } = await addOnce(ITEMS, ["trip_id", trip.id],
-    { trip_id: trip.id, label, assigned_to: to, created_by: ctx.me, sort }, cid);
+    { trip_id: trip.id, label, section, assigned_to: to, created_by: ctx.me, sort }, cid);
   if (fresh) {
     await touch(trip.id);
     await handed(ctx, trip, row, tell);
@@ -331,36 +361,59 @@ async function handed(ctx: Ctx, trip: Row, item: Row, tell: string[] | null) {
   await announce(ctx, { kind: "gear", trip, label: item.label, assignee: item.assigned_to, tell });
 }
 
-// Anyone on the crew ticks and assigns. Only the adder or the owner renames.
+// Anyone on the crew ticks and assigns. Only the adder or the owner renames or
+// moves a line to another section. On an everyone line, done is the caller's
+// own tick, which is also what a phone that knows nothing of sections gets.
 export async function listUpdate(ctx: Ctx, body: Body) {
   const tell = tellOf(body);
   const item = await childRow(ctx, ITEMS, body.itemId, "list line", "That line is not on the list any more.");
-  if (!has(body, "done") && !has(body, "assignedTo") && !has(body, "label")) refuse(400, "There is nothing to change.");
+  if (!has(body, "done") && !has(body, "assignedTo") && !has(body, "label") && !has(body, "section")) refuse(400, "There is nothing to change.");
   const set: Row = {};
-  if (has(body, "done")) {
-    if (typeof body.done !== "boolean") refuse(400, "Done is yes or no.");
-    if (body.done !== !!item.done) set.done = body.done;
+  const was = item.section || "gear";
+  let section = was;
+  if (has(body, "section")) {
+    const next = clean(() => cleanListSection(body.section));
+    if (next !== was) {
+      if (!canEditLine(item.created_by, ctx.me, ctx.owner)) refuse(403, "Only the person who added it, or the owner, can move it.");
+      set.section = next;
+      section = next;
+      if (next === "everyone") set.assigned_to = null;
+    }
   }
-  if (has(body, "assignedTo")) {
+  let tick: boolean | null = null;
+  if (has(body, "done")) {
+    const m = clean(() => doneMeans(section, body.done, ctx.member.role)) as { kind: string; on: boolean; words?: string };
+    if (m.kind === "refuse") refuse(403, m.words || "Not for watchers.");
+    if (m.kind === "tick") tick = m.on;
+    else if (m.on !== !!item.done) set.done = m.on;
+  }
+  if (has(body, "assignedTo") && section !== "everyone") {
     const to = assignee(ctx, body.assignedTo);
     if (to !== (item.assigned_to || null)) set.assigned_to = to;
   }
   if (has(body, "label")) {
     const label = clean(() => cleanText(body.label, 120, "line"));
     if (label !== item.label) {
-      if (item.created_by !== ctx.me && !ctx.owner) refuse(403, "Only the person who added it, or the owner, can rename it.");
+      if (!canEditLine(item.created_by, ctx.me, ctx.owner)) refuse(403, "Only the person who added it, or the owner, can rename it.");
       set.label = label;
     }
   }
-  if (!Object.keys(set).length) return { ok: true, item: shapeItem(ctx, item) };
-  const row = must(await db.from(ITEMS).update(set).eq("id", item.id).select("*").maybeSingle(), "list update") as Row | null;
-  if (!row) refuse(404, "That line is not on the list any more.");
+  if (tick !== null) {
+    if (tick) must(await db.from(TICKS).upsert({ item_id: item.id, user_id: ctx.me }, { onConflict: "item_id,user_id", ignoreDuplicates: true }), "tick");
+    else must(await db.from(TICKS).delete().eq("item_id", item.id).eq("user_id", ctx.me), "untick");
+  }
+  let row: Row = item;
+  if (Object.keys(set).length) {
+    row = must(await db.from(ITEMS).update(set).eq("id", item.id).select("*").maybeSingle(), "list update") as Row | null as Row;
+    if (!row) refuse(404, "That line is not on the list any more.");
+  }
+  if (!Object.keys(set).length && tick === null) return { ok: true, item: shapeItem(ctx, item, (await ticksOf([item.id])).get(item.id) || []) };
   await touch(item.trip_id);
   if (has(set, "assigned_to") && set.assigned_to) {
     const trip = must(await db.from(TRIPS).select("*").eq("id", item.trip_id).maybeSingle(), "trip of line") as Row | null;
-    if (trip) await handed(ctx, trip, row!, tell);
+    if (trip) await handed(ctx, trip, row, tell);
   }
-  return { ok: true, item: shapeItem(ctx, row!) };
+  return { ok: true, item: shapeItem(ctx, row, (await ticksOf([row.id])).get(row.id) || []) };
 }
 
 export async function listDelete(ctx: Ctx, body: Body) {

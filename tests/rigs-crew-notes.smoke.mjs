@@ -108,12 +108,15 @@ async function crew(ctx, opts = {}) {
   const members = membersWith(opts.alerts || ["u-coach"]);
   const rows = (part, id) => db[part][id] || (db[part][id] = []);
   const note = (c) => ({ id: c.id, section: c.section || null, body: c.body, by: PEOPLE[c.by] ? { ...PEOPLE[c.by] } : null, at: c.at, mine: c.by === who.id });
-  const line = (i) => ({ id: i.id, label: i.label, assignedTo: i.assignedTo ? { ...PEOPLE[i.assignedTo] } : null, done: !!i.done, mine: i.createdBy === who.id });
+  // An everyone line is ticked per person (ticks); done is the caller's own tick, as the real function says it.
+  const line = (i) => { const sec = i.section || "gear", ev = sec === "everyone";
+    return { id: i.id, label: i.label, section: sec, assignedTo: i.assignedTo && !ev ? { ...PEOPLE[i.assignedTo] } : null,
+      done: ev ? (i.ticks || []).includes(who.id) : !!i.done, ticks: ev ? (i.ticks || []).slice() : [], mine: i.createdBy === who.id }; };
   const fish = (f) => ({ id: f.id, species: f.species, lengthIn: f.lengthIn == null ? null : f.lengthIn, weightLb: f.weightLb == null ? null : f.weightLb,
     lure: f.lure || "", notes: f.notes || "", photoUrl: f.photoUrl || null, by: { ...PEOPLE[f.by] }, at: f.at, mine: f.by === who.id });
   const seen = (id) => rows("comments", id).filter((c) => !c.hidden);
   const full = (t) => Object.assign({}, t, { counts: { comments: seen(t.id).length, list: rows("list", t.id).length,
-    listDone: rows("list", t.id).filter((i) => i.done).length, catches: rows("catches", t.id).length } });
+    listDone: rows("list", t.id).filter((i) => line(i).done && line(i).section !== "extra").length, catches: rows("catches", t.id).length } });
   const state = () => ({ me: who, crew: { id: "c1", name: "ZZTEST crew", role: owner ? "owner" : "member" }, members, trips: db.trips.map(full).sort(byDate), sms: true });
   const touch = (id) => { const t = db.trips.find((x) => x.id === id); if (t) t.updatedAt = stamp(); };
   const whereIs = (part, rowId) => Object.keys(db[part]).find((k) => db[part][k].some((r) => r.id === rowId));
@@ -213,7 +216,7 @@ async function crew(ctx, opts = {}) {
       if (!find()) return gone();
       const key = "i:" + body.clientId;
       if (!db.byClient[key]) {
-        db.byClient[key] = { id: "i-" + (++db.n), label: body.label, assignedTo: body.assignedTo || null, done: false, createdBy: who.id };
+        db.byClient[key] = { id: "i-" + (++db.n), label: body.label, section: body.section || "gear", ticks: [], assignedTo: body.assignedTo || null, done: false, createdBy: who.id };
         rows("list", body.tripId).push(db.byClient[key]); touch(body.tripId);
       }
       return answer(200, { ok: true, item: line(db.byClient[key]) });
@@ -222,7 +225,11 @@ async function crew(ctx, opts = {}) {
       const tid = whereIs("list", body.itemId), it = tid && db.list[tid].find((x) => x.id === body.itemId);
       if (!it) return answer(404, { error: "That line is not here any more." });
       if ("label" in body && it.createdBy !== who.id && !owner) return answer(403, { error: "Only the person who added it can rename it." });
-      if ("done" in body) it.done = !!body.done;
+      if ("section" in body) { if (it.createdBy !== who.id && !owner) return answer(403, { error: "Only the person who added it can move it." }); it.section = body.section; }
+      if ("done" in body) {
+        if (it.section === "everyone") { it.ticks = (it.ticks || []).filter((u) => u !== who.id); if (body.done) it.ticks.push(who.id); }
+        else it.done = !!body.done;
+      }
       if ("assignedTo" in body) it.assignedTo = body.assignedTo || null;
       if ("label" in body) it.label = body.label;
       touch(tid);
@@ -566,7 +573,7 @@ try {
     // Who has what is on each line, as a face and a name: counted off the lines.
     const tally = () => p.evaluate(() => { const m = {}; document.querySelectorAll('[data-view="crewtrip"] [data-cw-who]').forEach((b) => { const k = b.innerText.trim(); m[k] = (m[k] || 0) + 1; }); return Object.keys(m).sort().map((k) => k + " " + m[k]).join(", "); });
     const item = (id) => db.list["t-sat"].find((i) => i.id === id);
-    ok(await sum() === "7 of 12 packed" && await p.locator('[data-cw-listbox] .sect [data-cw-list-sum]').count() === 1, "the heading says how many are packed", await sum());
+    ok(await sum() === "7 of 12 ready" && await p.locator('[data-cw-listbox] .sect [data-cw-list-sum]').count() === 1, "the heading says how many are ready", await sum());
     ok(await tally() === "Coach 4, Russell 3, nobody 5", "and each line shows who has it: Russell 3, Coach 4, nobody 5", await tally());
     ok(await p.locator("[data-cw-item]").count() === 12, "one line for each thing on the list");
     const row = await p.evaluate(() => {
@@ -585,7 +592,7 @@ try {
     await p.waitForFunction(() => document.querySelector('[data-cw-tick="i4"]').getAttribute("aria-checked") === "true" && !document.querySelector('[data-cw-item="i4"] [data-cw-wait]'));
     const ticks = calls.landed.filter((b) => b.action === "list_update");
     ok(ticks.length === 1 && ticks[0].itemId === "i4" && ticks[0].done === true && !("assignedTo" in ticks[0]) && !("tell" in ticks[0]), "a tick sends done for that line and nothing else", ticks);
-    ok(await sum() === "8 of 12 packed" && await tally() === "Coach 4, Russell 3, nobody 5", "and the summary follows", await sum());
+    ok(await sum() === "8 of 12 ready" && await tally() === "Coach 4, Russell 3, nobody 5", "and the summary follows", await sum());
     await settle();
     await p.locator('[data-cw-tick="i4"]').click();
     await p.waitForFunction(() => document.querySelector('[data-cw-tick="i4"]').getAttribute("aria-checked") === "false" && !document.querySelector('[data-cw-item="i4"] [data-cw-wait]'));
@@ -606,7 +613,7 @@ try {
     const gave = calls.landed.filter((b) => b.action === "list_update" && "assignedTo" in b);
     ok(gave.length === 1 && gave[0].itemId === "i8" && gave[0].assignedTo === "u-dad" && !("done" in gave[0]), "picking a name sends who has it", gave);
     ok(same(gave[0] && gave[0].tell, ["u-coach"]), "with the ticked names as tell", gave[0] && gave[0].tell);
-    ok(await p.locator("[data-cw-panel]").count() === 0 && await sum() === "7 of 12 packed" && await tally() === "Coach 4, Dad 1, Russell 3, nobody 4", "the picker shuts and the lines follow", await tally());
+    ok(await p.locator("[data-cw-panel]").count() === 0 && await sum() === "7 of 12 ready" && await tally() === "Coach 4, Dad 1, Russell 3, nobody 4", "the picker shuts and the lines follow", await tally());
     await p.locator('[data-cw-who="i8"]').click();
     await p.waitForSelector('[data-cw-item="i8"] [data-cw-panel]');
     ok(await p.locator('[data-cw-item="i8"] [data-cw-give="u-dad"]').getAttribute("aria-pressed") === "true", "the picker shows who has it now");
@@ -624,7 +631,7 @@ try {
     await p.waitForFunction(() => { const l = [...document.querySelectorAll("[data-cw-item]")].pop(); return /Landing net/.test(l.innerText) && !l.querySelector("[data-cw-wait]"); });
     const added = calls.landed.filter((b) => b.action === "list_add");
     ok(added.length === 1 && added[0].tripId === "t-sat" && added[0].label === "Landing net" && UUID.test(added[0].clientId || "") && !added[0].assignedTo, "Add puts one new line at the bottom, once", added);
-    ok(await p.locator("[data-cw-item]").count() === 13 && await p.locator("[data-cw-item-new]").inputValue() === "" && /of 13 packed/.test(await sum()), "the list grows by one and the box empties", await sum());
+    ok(await p.locator("[data-cw-item]").count() === 13 && await p.locator("[data-cw-item-new]").inputValue() === "" && /of 13 ready/.test(await sum()), "the list grows by one and the box empties", await sum());
     ok(db.list["t-sat"].filter((i) => i.done).length === 7 && (await attrs(p, '[data-cw-tick][aria-checked="true"]', "data-cw-tick")).length === 7 && await p.locator("[data-cw-panel]").count() === 0,
       "a double tap on Add ticked nothing and opened nothing by accident", db.list["t-sat"].filter((i) => i.done).map((i) => i.id));
     const newId = added[0] ? db.byClient["i:" + added[0].clientId].id : "";
@@ -652,7 +659,7 @@ try {
     await p.waitForFunction(() => !document.querySelector('[data-cw-item="i12"]'));
     await drained(p);
     ok(landedN(calls, "list_delete", (b) => b.itemId === "i12") === 1 && !item("i12"), "then deletes the line, once", calls.fn.filter((b) => /delete/.test(b.action)));
-    ok(/of 12 packed/.test(await sum()), "and the summary follows", await sum());
+    ok(/of 12 ready/.test(await sum()), "and the summary follows", await sum());
 
     // No signal: a tick and a name show at once and go later, once each.
     ctl.down = true;
@@ -665,7 +672,7 @@ try {
     await p.waitForFunction(() => document.querySelector('[data-cw-who="i11"]').innerText.trim() === "Russell" && /waiting to send/i.test(document.querySelector('[data-cw-item="i11"]').innerText));
     ok(item("i11").assignedTo === null, "so does a name");
     const sumOff = await sum();
-    ok(sumOff === "8 of 12 packed" && await tally() === "Coach 4, Russell 3, nobody 5", "the summary and the lines count what is waiting", sumOff + " / " + await tally());
+    ok(sumOff === "8 of 12 ready" && await tally() === "Coach 4, Russell 3, nobody 5", "the summary and the lines count what is waiting", sumOff + " / " + await tally());
     await fits(p, "the list with a tick and a name waiting");
     // A new line with no signal, ticked while it still waits.
     await p.locator("[data-cw-item-new]").fill("Extra jigs");
@@ -675,7 +682,7 @@ try {
     const qid = await p.evaluate(() => [...document.querySelectorAll("[data-cw-item]")].pop().getAttribute("data-cw-item"));
     await p.locator(`[data-cw-tick="${qid}"]`).click();
     await p.waitForFunction((id) => document.querySelector(`[data-cw-tick="${id}"]`)?.getAttribute("aria-checked") === "true", qid);
-    ok(/^9 of 13 packed$/.test(await sum()) && !db.list["t-sat"].some((i) => i.label === "Extra jigs"), "a line added with no signal shows at once and can be ticked while it waits", await sum());
+    ok(/^9 of 13 ready$/.test(await sum()) && !db.list["t-sat"].some((i) => i.label === "Extra jigs"), "a line added with no signal shows at once and can be ticked while it waits", await sum());
     await p.reload({ waitUntil: "load" });
     await p.waitForFunction(() => document.querySelector('[data-cw-tick="i9"]')?.getAttribute("aria-checked") === "true" && document.querySelector('[data-cw-who="i11"]')?.innerText.trim() === "Russell");
     ok(await p.locator('[data-cw-item="i9"] [data-cw-wait]').count() === 1 && await p.locator('[data-cw-item="i11"] [data-cw-wait]').count() === 1, "both are still there, still waiting, after the app is closed and opened");
@@ -733,6 +740,64 @@ try {
     ok(/nothing on the list yet/i.test(await text(e, "[data-cw-list-sum]")) && await e.locator("[data-cw-item]").count() === 0, "an empty list says so, with the box to add the first line", await text(e, "[data-cw-list-sum]"));
     ok(await e.locator("[data-cw-catches] [data-cw-catchbox]").count() === 0 && await e.locator("[data-cw-catch-open]").count() === 0, "and a trip whose day has not come has no catches part");
     await ctx3.close();
+  }
+
+  // --------------------------------------------------------------------
+  // The list in three sections. Russell is going with Coach; each person has
+  // their own tick on an everyone line, a gear line has one shared check.
+  {
+    const trips = [mkTrip({ id: "t-sat" })];
+    const mk = (id, label, section, extra) => Object.assign({ id, label, section, assignedTo: null, done: false, ticks: [], createdBy: "u-coach" }, extra || {});
+    const list = { "t-sat": [
+      mk("e1", "ZZTEST warm layers", "everyone", { ticks: ["u-coach"] }), mk("e2", "ZZTEST snack", "everyone"),
+      mk("g1", "ZZTEST ring net", "gear", { assignedTo: "u-coach" }), mk("x1", "ZZTEST spare gloves", "extra")] };
+    const ctx = await browser.newContext(phone);
+    const { calls, db } = await crew(ctx, { who: "member", trips, list, alerts: [] });
+    await weather(ctx);
+    const p = await open(ctx, base + "#/crew/trip/t-sat", "member");
+    await p.waitForSelector('[data-view="crewtrip"] [data-cw-item="e1"]');
+    const heads = await p.locator("[data-cw-sec]").evaluateAll((els) => els.map((e) => e.innerText.trim()));
+    ok(heads.join("|").toLowerCase() === "everyone brings|gear|nice to have", "the list has three sections: Everyone brings, Gear, Nice to have", heads);
+    const sum = async () => (await text(p, "[data-cw-list-sum]")).trim();
+    ok(await sum() === "0 of 3 ready", "the summary counts your own everyone lines and the gear, never the nice to haves", await sum());
+    ok(await p.locator('[data-cw-item="e1"] [data-cw-who]').count() === 0 && await p.locator('[data-cw-item="g1"] [data-cw-who]').count() === 1,
+      "an everyone line has no who button, a gear line does");
+    ok(/Coach has it/.test(await text(p, '[data-cw-item="e1"] [data-cw-others]')) && await p.locator('[data-cw-item="e1"] [data-cw-tick][aria-checked="false"]').count() === 1,
+      "Russell sees his own tick unchecked and a quiet line that Coach has it", await text(p, '[data-cw-item="e1"] [data-cw-others]'));
+    await p.locator('[data-cw-item="e1"] [data-cw-tick]').click();
+    await p.waitForFunction(() => document.querySelector('[data-cw-item="e1"] [data-cw-tick]').getAttribute("aria-checked") === "true" && !document.querySelector('[data-cw-item="e1"] [data-cw-wait]'));
+    ok(await sum() === "1 of 3 ready" && db.list["t-sat"].find((i) => i.id === "e1").ticks.slice().sort().join() === "u-coach,u-russ" && landedN(calls, "list_update", (b) => b.itemId === "e1" && b.done === true) === 1,
+      "ticking it is his own tick: Coach's stays, the summary moves", await sum());
+    ok(/^2 of 2 have it$|^Coach has it$/.test((await text(p, '[data-cw-item="e1"] [data-cw-others]')).trim()), "the quiet line still reads true", await text(p, '[data-cw-item="e1"] [data-cw-others]'));
+    ok(await p.locator('[data-cw-item="x1"][data-sec="extra"].extra').count() === 1, "a nice to have reads quieter and is its own section");
+    // Add a line with the three-way pick.
+    ok(await p.locator('[data-cw-add-sec][aria-pressed="true"]').getAttribute("data-cw-add-sec") === "gear", "adding a line defaults to Gear");
+    await p.locator('[data-cw-add-sec="everyone"]').click();
+    await p.locator("[data-cw-item-new]").fill("ZZTEST rain shell");
+    await p.locator("[data-cw-item-add]").click();
+    await p.waitForSelector('[data-cw-items="everyone"] [data-cw-item]:nth-child(3)');
+    const added = calls.landed.filter((b) => b.action === "list_add" && b.label === "ZZTEST rain shell");
+    ok(added.length === 1 && added[0].section === "everyone" && await p.locator('[data-cw-items="everyone"]').getByText("ZZTEST rain shell").count() === 1, "the new line lands in Everyone brings and carries its section", added);
+    // Edit it and move it.
+    await p.locator('[data-cw-items="everyone"] [data-cw-item-edit]').last().click();
+    await p.waitForSelector("[data-cw-item-name]");
+    await p.locator('[data-cw-item-sec="extra"]').click();
+    await p.locator("[data-cw-item-save]").click();
+    await p.waitForSelector('[data-cw-items="extra"] [data-cw-item]:nth-child(2)');
+    const moved = calls.landed.filter((b) => b.action === "list_update" && b.section === "extra");
+    ok(moved.length === 1 && !("label" in moved[0]), "editing a line can move it to another section", moved);
+    // Nobody on this crew has alerts on: one quiet line, and a way to text it.
+    const no = await text(p, "[data-cw-noalert]");
+    const href = await p.locator("[data-cw-textit]").getAttribute("href");
+    ok(/Nobody gets an alert yet/.test(no) && /^sms:/.test(href) && /t-sat/.test(decodeURIComponent(href)) && !/\d{7}/.test(href), "with no alerts on, the trip says nobody gets one and offers Text it with the link", href);
+    const taps = await p.evaluate(() => Array.from(document.querySelectorAll("[data-cw-textit],[data-cw-add-sec],[data-cw-tick]")).filter((e) => e.offsetParent).every((e) => e.getBoundingClientRect().height >= 43.5));
+    ok(taps, "and the new buttons are 44px to tap");
+    if (process.env.CREW_SHOT) {
+      await p.locator("[data-cw-listbox]").scrollIntoViewIfNeeded();
+      await p.screenshot({ path: process.env.CREW_SHOT, fullPage: false });
+    }
+    ok(p.errs.length === 0 && calls.other.length === 0, "no page errors, nothing unexpected asked", p.errs.concat(calls.other).join(" | "));
+    await ctx.close();
   }
 
   // --------------------------------------------------------------------

@@ -718,6 +718,20 @@ function server(log = []) {
   ok(JSON.stringify(t.crew.canTell()) === JSON.stringify([{ id: "u-coach", name: "Coach" }]), "canTell() lists the others who have alerts on, by name", t.crew.canTell());
 }
 
+// ------------------------------------------- list sections ride along, old or new
+{
+  const st = phoneStore(); signedIn(st); st.setItem("rig.crew.v1", JSON.stringify(STATE));
+  const t = tab({ store: st, net: () => DOWN });
+  const a = await t.crew.addItem("t1", "ZZTEST layers", null, { section: "everyone" });
+  const b = await t.crew.addItem("t1", "ZZTEST net", null);
+  const c = await t.crew.addItem("t1", "ZZTEST gloves", null, { section: "extra" });
+  const q = t.read("rig.crewq.v1");
+  ok(a.item.section === "everyone" && a.item.assignedTo === null && Array.isArray(a.item.ticks) && b.item.section === "gear" && c.item.section === "extra", "a waiting line carries its section (gear when none is said)", [a, b, c]);
+  ok(q[0].body.section === "everyone" && !("section" in q[1].body) && q[2].body.section === "extra", "the section is sent only when it is not the default, so an old server never sees it", q);
+  const u = await t.crew.updateItem(a.item.id, { section: "extra" });
+  ok(u.queued && t.read("rig.crewq.v1")[3].body.section === "extra", "a move to another section is sent as a list_update");
+}
+
 // ------------------------------------------------------------------ new dots
 {
   const st = phoneStore(); signedIn(st);

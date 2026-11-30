@@ -346,6 +346,47 @@ export function seedLabels(value) {
   return value.map((line) => cleanText(line, 120, "line"));
 }
 
+// ---- the list's three sections ---------------------------------------------
+
+export const LIST_SECTIONS = ["everyone", "gear", "extra"];
+export const WATCHER_NO_TICK = "You are watching, so there is nothing to tick.";
+
+// The section a line is sent to, or gear when none is said. Old phones say none.
+export function cleanListSection(value) {
+  if (value === undefined || value === null || value === "") return "gear";
+  if (typeof value !== "string" || !LIST_SECTIONS.includes(value)) say("The section is everyone, gear or extra.");
+  return value;
+}
+
+// What every person brings: clothes, food, papers, a light. The migration
+// 20261130_0900 carries the same words for the lines already on a trip.
+const EVERYONE_WORDS = /\b(clothes|clothing|layers?|boots?|headlamps?|snacks?|food|water|licen[sc]es?|permits?|warm|rain\w*)\b/i;
+export function sectionOfLabel(label) {
+  return EVERYONE_WORDS.test(String(label == null ? "" : label)) ? "everyone" : "gear";
+}
+
+// What a "done" on a line means. On an everyone line it is the caller's own
+// tick; on any other line it is the one shared check. A watcher has no tick to
+// give, so for one the answer is "refuse" (the page of the function says 403).
+export function doneMeans(section, done, role) {
+  if (typeof done !== "boolean") say("Done is yes or no.");
+  if (section !== "everyone") return { kind: "shared", on: done };
+  if (role === "watcher") return { kind: "refuse", words: WATCHER_NO_TICK };
+  return { kind: "tick", on: done };
+}
+
+// Who may rename a line or move it to another section: the one who added it,
+// or the owner. Ticking and handing a line to someone is open to the crew.
+export function canEditLine(createdBy, me, owner) { return !!owner || (!!createdBy && createdBy === me); }
+
+// The people who tick an everyone line, as the page sees them: only people
+// still on the crew and not watching. A line's own "done" for the caller is
+// whether the caller is among them.
+export function tickView(tickIds, me, names, watching) {
+  const ids = [...new Set(tickIds)].filter((id) => names.has(id) && !watching.has(id)).sort();
+  return { ids, mine: ids.includes(me) };
+}
+
 // The id of one starting line. It is worked out from the trip and the line's
 // place, so a new trip sent twice lands its list once.
 export async function seedId(tripId, index) {

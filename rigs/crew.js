@@ -87,8 +87,8 @@
 //   going(tripId, answer)                     (async) -> { ok, going: [{id, name, answer}] }
 //   addComment(tripId, section, body, { tell? })  (async) -> { ok, comment }
 //   deleteComment(commentId)                  (async) -> { ok }
-//   addItem(tripId, label, assignedTo, { tell? }) (async) -> { ok, item }
-//   updateItem(itemId, { done?, assignedTo?, label?, tell? })  (async) -> { ok, item }
+//   addItem(tripId, label, assignedTo, { section?, tell? }) (async) -> { ok, item }   section: everyone | gear (default) | extra
+//   updateItem(itemId, { done?, assignedTo?, label?, section?, tell? })  (async) -> { ok, item }   done on an everyone line is your own tick
 //   deleteItem(itemId)                        (async) -> { ok }
 //   catch(tripId, { species, lengthIn?, weightLb?, lure?, notes?, technique?, spotName?, lat?, lon?,
 //                   at?, photo?: File|Blob }, { tell? })   (async) -> { ok, catch }   (addCatch is the same)
@@ -515,8 +515,8 @@
   }
   function tripDrop(id) { var all = tripsAll(); if (all[id]) { delete all[id]; write(TRIPS, all); } }
   function recount(d) {
-    d.trip.counts = Object.assign({}, d.trip.counts, { comments: d.comments.length, list: d.list.length,
-      listDone: d.list.filter(function (i) { return i.done; }).length, catches: d.catches.length });
+    d.trip.counts = Object.assign({}, d.trip.counts, { comments: d.comments.length, list: d.list.filter(function (i) { return i.section !== "extra"; }).length,
+      listDone: d.list.filter(function (i) { return i.section !== "extra" && i.done; }).length, catches: d.catches.length });
   }
   // Change the trip in the week the phone has saved.
   function weekEdit(id, work) {
@@ -575,12 +575,22 @@
     return { id: "q:" + e.clientId, section: e.body.section || null, body: e.body.body, by: me(), at: e.at, mine: true, waiting: true };
   }
   function waitingItem(e) {
-    return { id: "q:" + e.clientId, label: e.body.label, assignedTo: memberRef(e.body.assignedTo), done: false, mine: true, waiting: true };
+    var sec = e.body.section || "gear";
+    return { id: "q:" + e.clientId, label: e.body.label, section: sec, assignedTo: sec === "everyone" ? null : memberRef(e.body.assignedTo), done: false, ticks: [], mine: true, waiting: true };
   }
+  // done on an everyone line is the caller's own tick: it goes in or out of ticks too.
   function applyItem(it, b) {
-    if ("done" in b) it.done = !!b.done;
+    if ("section" in b) { it.section = b.section; if (b.section === "everyone") it.assignedTo = null; }
+    if ("done" in b) {
+      it.done = !!b.done;
+      var w = me();
+      if (it.section === "everyone" && w) {
+        it.ticks = (it.ticks || []).filter(function (id) { return id !== w.id; });
+        if (b.done) it.ticks.push(w.id);
+      }
+    }
     if ("label" in b) it.label = b.label;
-    if ("assignedTo" in b) it.assignedTo = memberRef(b.assignedTo);
+    if ("assignedTo" in b && it.section !== "everyone") it.assignedTo = memberRef(b.assignedTo);
   }
   function goingWith(list, answer) {
     var who = me(), out = (list || []).filter(function (g) { return !who || g.id !== who.id; });
@@ -1046,6 +1056,7 @@
     if (name.length > 120) return Promise.resolve({ error: "That is too long for one line. Keep it under 120 characters." });
     var e = { clientId: uuid(), kind: "list_add", tripId: tripId, body: { tripId: tripId, label: name } };
     if (assignedTo) e.body.assignedTo = assignedTo;
+    if (opts && opts.section && opts.section !== "gear") e.body.section = opts.section;
     e.body.clientId = e.clientId;
     if (tellOf(opts)) e.body.tell = tellOf(opts);
     return enqueue(e, function () { return { item: waitingItem(e) }; });
@@ -1061,7 +1072,7 @@
   function updateItem(itemId, fields) {
     var f = fields || {}, tripId = tripOfItem(itemId);
     var e = { clientId: uuid(), kind: "list_update", tripId: tripId, body: { itemId: itemId } };
-    ["done", "assignedTo", "label"].forEach(function (k) { if (k in f) e.body[k] = f[k]; });
+    ["done", "assignedTo", "label", "section"].forEach(function (k) { if (k in f) e.body[k] = f[k]; });
     if (tellOf(f)) e.body.tell = tellOf(f);
     return enqueue(e, function () {
       var v = tripId && tripView(tripId), it = v && v.list.filter(function (x) { return x.id === itemId; })[0];
