@@ -129,7 +129,12 @@
         "2026-11-25": { low: 18.8, ft: -1.9, beach: "Copalis" },
         "2026-11-26": { low: 19.58, ft: -1.8, beach: "Copalis" },
         "2026-11-27": { low: 20.42, ft: -1.4, beach: "Mocrocks" },
-        "2026-11-28": { low: 21.3, ft: -0.8, beach: "Mocrocks" }
+        "2026-11-28": { low: 21.3, ft: -0.8, beach: "Mocrocks" },
+        "2026-12-07": { low: 17.45, ft: -0.4, beach: "Mocrocks" },
+        "2026-12-08": { low: 18.05, ft: -0.5, beach: "Mocrocks" },
+        "2026-12-09": { low: 18.62, ft: -0.5, beach: "Copalis" },
+        "2026-12-10": { low: 19.2, ft: -0.4, beach: "Copalis" },
+        "2026-12-11": { low: 19.8, ft: -0.2, beach: "Mocrocks" }
       },
       how: "surf", wave: 11, tide: "low", dark: true, rules: "confirmed", gear: "Needs a clam gun or shovel" },
     { id: "crab-westport", species: "crab", spot: "westport", name: "Crab off the Westport docks",

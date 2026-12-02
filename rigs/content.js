@@ -1124,7 +1124,7 @@
             vid("nK0rK1BVRpk", "How to dig razor clams in Washington", "Bad Ash Outdoors", "The shovel method, step by step.", 14, 2021),
             vid("_Vz33syzoVI", "Washington coast razor clamming in 2 minutes", "Northwest Fishing Life", "The short version. Angle the gun toward the ocean.", 2, 2025),
             vid("otGl8aPEClI", "Surf perch and razor clam digging", "Addicted Fishing", "One coast day doing both, the way you would.", 27, 2019)) },
-      { id: "clam-rules", tab: "Rules", group: "before", title: "Razor clam rules", dated: "2026-11-21", shelfDays: 180,
+      { id: "clam-rules", tab: "Rules", group: "before", title: "Razor clam rules", dated: "2026-12-02", shelfDays: 180,
         body: when("Everyone 16 and over needs a 2026-2027 license that covers razor clams.") +
           steps("<b>15 clams</b> a person a day.",
             "Keep the <b>first 15</b> you dig, any size, broken or not.",
@@ -1144,21 +1144,22 @@
             "No shows? Pound the sand with the gun or shovel handle and watch.",
             "Gun: center it on the show, tilt it a little <b>toward the ocean</b>, work it down, thumb over the vent, pull.",
             "Shovel: blade on the ocean side of the show, straight down, pry back, reach in fast.") },
-      { id: "clam-sound", tab: "Puget Sound", group: "before", title: "Puget Sound beaches", dated: "2026-11-21", shelfDays: 60,
+      { id: "clam-sound", tab: "Puget Sound", group: "before", title: "Puget Sound beaches", dated: "2026-12-02", shelfDays: 60,
         body: when("Steamers and butter clams on inland beaches have their own seasons, and many urban beaches are closed for pollution.") +
           box("red", "penrose point is closed", "Closed until further notice under a 2026 WDFW emergency rule.") +
           box("law", "two checks before any beach", 'The <a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">Department of Health shellfish safety map</a> for toxins and pollution, then the beach page on ' + WDFW_REGS + ".") }
     ],
     locations: [
       { id: "ocean-shores", name: "Copalis and Mocrocks", where: "Ocean Shores, WA",
-        cards: [{ id: "razor-dates", tab: "Dig dates", group: "before", title: "Next digs", dated: "2026-11-21", shelfDays: 7,
+        cards: [{ id: "razor-dates", tab: "Dig dates", group: "before", title: "Next digs", dated: "2026-12-02", shelfDays: 7,
           body: when("Low tide times. Dig the hour or two before.") +
-            steps("<b>Tue Nov 24</b>, 6:02 pm, -1.7 ft, Mocrocks",
-              "<b>Wed Nov 25</b>, 6:48 pm, -1.9 ft, Copalis",
-              "<b>Thu Nov 26</b>, 7:35 pm, -1.8 ft, Copalis",
-              "<b>Fri Nov 27</b>, 8:25 pm, -1.4 ft, Mocrocks",
-              "<b>Sat Nov 28</b>, 9:18 pm, -0.8 ft, Mocrocks") +
-            box("red", "long beach and twin harbors closed", "Toxin levels are too high. Closed until further notice.") +
+            steps("<b>Mon Dec 7</b>, 5:27 pm, -0.4 ft, Mocrocks",
+              "<b>Tue Dec 8</b>, 6:03 pm, -0.5 ft, Mocrocks",
+              "<b>Wed Dec 9</b>, 6:37 pm, -0.5 ft, Copalis",
+              "<b>Thu Dec 10</b>, 7:12 pm, -0.4 ft, Copalis",
+              "<b>Fri Dec 11</b>, 7:48 pm, -0.2 ft, Mocrocks") +
+            box("", "wdfw rule, dec 5 to 11", "Digs approved Dec 1, 2026. Noon to midnight. Twin Harbors is also open every evening Dec 5 to 11.") +
+            box("red", "long beach closed", "Toxin levels are too high. Closed until further notice.") +
             box("", "thin year", "WDFW counted fewer clams here this summer. Expect to move around and pound for shows.") +
             '<p class="stamp">' + WDFW_RAZOR + "</p>" }] }
     ]
