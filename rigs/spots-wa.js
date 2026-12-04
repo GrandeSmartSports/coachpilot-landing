@@ -1540,7 +1540,26 @@
         areas: "Below the dams for steelhead. Rocky shore for bass. Deep holes for catfish.", park: "Army Corps of Engineers parks with paved ramps at each dam.",
         access: "Shore and boat. The Army Corps of Engineers runs the access on each dam pool, with several ramps between the dams. Bank fishing below the dams.",
         haz: "Dam work changes the water level. Strong current near the dams. Barge traffic.",
-        note: "Watch for closures on this river. This river may have rules of its own." }
+        note: "Watch for closures on this river. This river may have rules of its own." },
+      { id: "medical-lake", n: "Medical Lake", t: "lake", r: "Spokane County", la: 47.5735, lo: -117.6871, mi: 212.2,
+        what: "A well liked 250 acre trout lake southwest of Spokane. Known for big rainbow and brown trout. The alkaline water is rich in food, so fish grow fast.",
+        fish: ["Rainbow Trout", "Brown Trout"], season: "Late April to October.", times: "Early morning and evening",
+        areas: "Deep water near the middle for browns. Weed edges for rainbows.", park: "Paved lot at the Medical Lake city park.",
+        access: "Shore and boat. The city park has a ramp.", haz: "Can be crowded early in the season.",
+        note: "This lake may not allow bait and may have rules of its own, for boats too." },
+      { id: "waitts-lake", n: "Waitts Lake", t: "lake", r: "Stevens County", la: 48.1839, lo: -117.7897, mi: 216,
+        what: "A 450 acre lake in Stevens County, in northeast Washington. Known for tiger trout, rainbow trout and largemouth bass. Small resorts and easy access.",
+        fish: ["Tiger Trout", "Rainbow Trout", "Largemouth Bass", "Kokanee"], season: "All year. Trout best April to October.", times: "Early morning and evening for trout. Midday for bass.",
+        bait: TROUT3.concat(BASS2), areas: "Weed edges for bass. Open water for trout. Deep water for tiger trout.", park: "Gravel lot at the public access.",
+        access: "Shore and boat. WDFW access with a ramp. Small resorts on the lake. Stocked with rainbow and tiger trout. Ice fishing in winter." },
+      { id: "spokane-river", n: "Spokane River", t: "river", r: "Spokane County", la: 47.6588, lo: -117.426, mi: 225,
+        what: "A city river that runs through downtown Spokane. Rainbow trout, brown trout and smallmouth bass. Cleanup work has made the river much better.",
+        fish: ["Rainbow Trout", "Brown Trout", "Smallmouth Bass", "Northern Pike"], season: "All year. Trout best May to October.", times: "Early morning and evening for trout. Midday for smallmouth.",
+        bait: RIVER.slice(0, 3).concat(["Tube, 3 inch, green pumpkin, on a 1/8 oz jighead: smallmouth"]), areas: "Below Upper Falls for trout. The Bowl and Pitcher area in Riverside State Park. Downstream near Nine Mile.",
+        park: "City parking at many access points along the river.",
+        access: "Shore only. Walk and wade. Get on at Riverside State Park and the downtown parks.",
+        haz: "Strong current near the falls. Dams on this river.",
+        note: "Parts of this river may not allow bait. This river may have rules of its own." }
     ]
   };
 })(typeof window !== "undefined" ? window : globalThis);
