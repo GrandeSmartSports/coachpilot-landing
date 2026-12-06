@@ -108,7 +108,8 @@ const GAME_STATUSES = ["draft", "scheduled", "postponed", "cancelled", "complete
 const UMP_ROLES = ["plate", "base"];
 const UMP_DOW = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const ADMIN_ALERT_EMAIL = "scheduler@blslittleleague.org";
-const PUBLIC_TEAM_COLS = "id,name,coach_name,coach_phone,division,is_active,created_at";
+// Coach phone numbers never ride on the public (no sign-in) state call.
+const PUBLIC_TEAM_COLS = "id,name,coach_name,division,is_active,created_at";
 const PUBLIC_EXT_COLS = "id,league_name,team_name,division";
 
 // Interlock game shape: opponent is away_team_id (our league) XOR ext_team_id

@@ -1266,6 +1266,19 @@ try {
 } catch (e) {
   fail('draft leak test threw: ' + e.message);
 }
+try {
+  const r = await fetch(GATEWAY + '?action=state');
+  const d = await r.json();
+  const leak = (d.teams || []).filter((t) => 'coach_phone' in t || 'coach_email' in t);
+  if (r.status === 200 && (d.teams || []).length && leak.length === 0) ok('public state never returns coach phone numbers or emails');
+  else fail('public state leaked coach contact details on ' + leak.length + ' teams (or returned no teams)');
+  const gw = fs.readFileSync(path.join(ROOT, 'supabase/functions/flm-gateway/index.ts'), 'utf8');
+  const cols = (gw.match(/const PUBLIC_TEAM_COLS = "([^"]*)"/) || [])[1] || '';
+  if (cols && !/phone|email/.test(cols)) ok('gateway public team columns carry no phone or email');
+  else fail('gateway PUBLIC_TEAM_COLS includes a contact column: ' + cols);
+} catch (e) {
+  fail('coach contact leak test threw: ' + e.message);
+}
 // Phase 4 live checks: umpire privacy hard lines + auth walls. Read-only.
 try {
   const r = await fetch(GATEWAY + '?action=state');
