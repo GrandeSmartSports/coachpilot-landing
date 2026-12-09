@@ -1046,7 +1046,7 @@ export function formatList(model, rep, meta = {}) {
   for (const p of others) {
     L.push(`  ${mark(pAdd, p.key)} ${p.title} (${owner(p.owner).name}, request owner ${p.owner_kind}): ${PERMIT_WORD[p.status]}.${p.next_step ? ` Next: ${p.next_step}.` : ''}`);
     if (p.covers) L.push(`      Covers: ${p.covers}`);
-    L.push(`      Fields: ${p.fields.map(fieldName).join(', ')}`);
+    L.push(`      Fields: ${p.fields.length ? p.fields.map(fieldName).join(', ') : 'none on the field sheet'}`);
     if (p.note) L.push(`      Note: ${p.note}`);
   }
   L.push(`  Request fields to link: ${c.permit_fields?.add ?? 0}.`);
