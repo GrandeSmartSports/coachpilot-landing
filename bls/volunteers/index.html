@@ -3,60 +3,82 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Volunteer Process Walkthrough</title>
+<title>The Volunteer Process and How It Is Changing</title>
 <style>
-:root{color-scheme:light;--bg:#eef1f6;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#d9dee7;--navy:#0b2a5b;--red:#c8102e;--live-bg:#e3f4e8;--live-fg:#13602c;--new-bg:#e6eefc;--new-fg:#1c4aa0;--tip-bg:#f4f7fc}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1520;--card:#18202d;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3445;--navy:#8fb1ea;--red:#ff6b7f;--live-bg:#173524;--live-fg:#9fe0b4;--new-bg:#1b2b4a;--new-fg:#a9c4f5;--tip-bg:#1c2636}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1520;--card:#18202d;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3445;--navy:#8fb1ea;--red:#ff6b7f;--live-bg:#173524;--live-fg:#9fe0b4;--new-bg:#1b2b4a;--new-fg:#a9c4f5;--tip-bg:#1c2636}
+:root{color-scheme:light;
+  --ground:#e9edf3;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#dde3ea;--navy:#0b2a5b;--head:#0b2a5b;--red:#c8102e;
+  --before-bg:#f1f3f6;--before-fg:#5b6577;--now-bg:#e8f0fb;--now-fg:#123a78;
+  --live-bg:#dff3e6;--live-fg:#13602c;--soon-bg:#fff1d6;--soon-fg:#7a4b00;
+  --hand-bg:#0b2a5b;--hand-fg:#fff;--hand-mute:#c9d6ee;
+  --sh:0 1px 2px rgba(20,33,61,.10),0 8px 24px rgba(20,33,61,.10);--shot-sh:0 1px 1px rgba(20,33,61,.12),0 4px 12px rgba(20,33,61,.10)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --ground:#0d131d;--card:#18212f;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3547;--navy:#9cbcf0;--head:#08203f;--red:#ff6b7f;
+  --before-bg:#141b27;--before-fg:#a3adbd;--now-bg:#1b2d4d;--now-fg:#cfe0ff;
+  --live-bg:#173524;--live-fg:#9fe0b4;--soon-bg:#3a2c10;--soon-fg:#ffd58a;
+  --hand-bg:#1f3a66;--hand-fg:#fff;--hand-mute:#c9d6ee;
+  --sh:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(156,188,240,.10);--shot-sh:0 1px 2px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.4)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --ground:#0d131d;--card:#18212f;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3547;--navy:#9cbcf0;--head:#08203f;--red:#ff6b7f;
+  --before-bg:#141b27;--before-fg:#a3adbd;--now-bg:#1b2d4d;--now-fg:#cfe0ff;
+  --live-bg:#173524;--live-fg:#9fe0b4;--soon-bg:#3a2c10;--soon-fg:#ffd58a;
+  --hand-bg:#1f3a66;--hand-fg:#fff;--hand-mute:#c9d6ee;
+  --sh:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(156,188,240,.10);--shot-sh:0 1px 2px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.4)}
 *{box-sizing:border-box}
-html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+html{padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
 img{max-width:100%}
-header{background:#0b2a5b;color:#fff;padding:18px 16px 12px}
-header .in,.navbar nav,.wrap{max-width:1180px;margin:0 auto}
-h1{margin:0;font-size:21px;letter-spacing:.01em}
-.sub{margin:5px 0 0;font-size:14px;color:#c9d6ee}
-.navbar{background:#0b2a5b;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;padding:0 16px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
-nav{display:flex;gap:2px;overflow-x:auto;-webkit-overflow-scrolling:touch}
-nav a{flex:0 0 auto;color:#c9d6ee;text-decoration:none;font-weight:700;font-size:15px;padding:11px 12px;border-bottom:3px solid transparent}
-nav a.on{color:#fff;border-bottom-color:#e8384f}
-.wrap{padding:0 16px 48px}
-section{display:none;padding-top:16px}
+header{background:var(--head);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 12px;border-bottom:3px solid #c8102e}
+header .in,.tabs nav,.wrap{max-width:1180px;margin:0 auto}
+header .in{display:flex;gap:12px;align-items:center}
+.logo{flex:0 0 46px;height:46px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.2)}
+.logo img{width:40px;height:40px}
+.kick{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c9d6ee}
+h1{margin:2px 0 0;font-size:20px;line-height:1.2;letter-spacing:.005em}
+.tabs{position:sticky;top:0;z-index:5;background:var(--head);padding:0 16px;box-shadow:0 2px 4px rgba(0,0,0,.12),0 6px 14px rgba(0,0,0,.12)}
+.tabs nav{display:flex;gap:4px}
+.tabs a{flex:1 1 0;text-align:center;color:#c9d6ee;text-decoration:none;font-weight:700;font-size:15px;padding:12px 6px 10px;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a.on{color:#fff;border-bottom-color:#e8384f}
+@media (min-width:700px){.tabs a{flex:0 0 auto;padding:12px 14px 10px}}
+.wrap{padding:0 14px 40px}
+section{display:none;padding-top:14px}
 section.on{display:block}
-.intro{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:12px;padding:12px 14px;margin-bottom:8px}
-.intro p{margin:0}
-.intro p+p,.intro ul{margin-top:8px}
-.intro ul{padding-left:18px;margin-bottom:0}
-.intro li{margin:3px 0}
-.key{font-size:13px;color:var(--mute);margin:10px 2px 0}
-h2{font-size:18px;margin:26px 2px 4px;color:var(--navy)}
-.when2{margin:0 2px 12px;color:var(--mute);font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;align-items:start}
-.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin:0}
-.step.wide{grid-column:1/-1}
-.cap{display:flex;gap:8px;align-items:flex-start;margin:2px 2px 10px;font-size:14px;font-weight:600}
-.n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--navy);color:var(--card);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
-.step img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff}
-.step a{display:block}
-.when{display:block;font-weight:400;color:var(--mute);font-size:13px;margin-top:3px}
-.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:6px;margin-right:6px;vertical-align:1px}
+.lead{margin:2px 2px 12px}
+.lead p{margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px;color:var(--mute)}
+.pill{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;margin-right:5px;vertical-align:1px}
 .live{background:var(--live-bg);color:var(--live-fg)}
-.new{background:var(--new-bg);color:var(--new-fg)}
-.tip{background:var(--tip-bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.tip b{display:block;margin-bottom:3px}
-.tip p{margin:0}
-.tip p+p{margin-top:6px}
-.next{display:block;margin:26px 0 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--navy);font-weight:700;text-decoration:none}
-.foot{color:var(--mute);font-size:12px;margin-top:22px}
-@media (max-width:560px){.grid{grid-template-columns:1fr}.step{padding:8px}}
+.soon{background:var(--soon-bg);color:var(--soon-fg)}
+.grid{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+@media (min-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1120px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.chg{background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:12px 12px 10px;margin:0}
+.chg h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:17px;line-height:1.25;color:var(--navy)}
+.chg h2 .t{flex:1;min-width:0}
+.n{flex:0 0 24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.ba{border-radius:10px;padding:6px 10px;margin:0 0 5px;font-size:14.5px;line-height:1.4}
+.ba b{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+.ba.before{background:var(--before-bg);color:var(--before-fg)}
+.ba.now{background:var(--now-bg);color:var(--now-fg);font-weight:600}
+.shot{display:block;margin-top:10px;border-radius:10px;overflow:hidden;box-shadow:var(--shot-sh);border:1px solid var(--line);background:#fff;text-decoration:none}
+.shot img{display:block;width:100%;height:auto}
+.more{display:block;margin:6px 2px 0;font-size:13px;font-weight:600;color:var(--navy);text-decoration:underline;text-underline-offset:2px}
+.hand{background:var(--hand-bg);color:var(--hand-fg);border-radius:16px;padding:14px 14px 12px;box-shadow:var(--sh);margin:0}
+.hand h2{margin:0 0 8px;font-size:17px;color:#fff}
+.hand ol{margin:0;padding-left:22px;font-size:15px;line-height:1.45}
+.hand li{margin:3px 0}
+.hand p{margin:10px 0 0;font-size:13.5px;color:var(--hand-mute)}
+.next{display:block;margin:18px 0 0;background:var(--card);border-radius:12px;box-shadow:var(--sh);padding:12px 14px;color:var(--navy);font-weight:700;text-decoration:none}
+.foot{color:var(--mute);font-size:12px;margin-top:18px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .shot img{filter:brightness(.93)}}
+:root[data-theme="dark"] .shot img{filter:brightness(.93)}
 </style>
 </head>
 <body>
 <header><div class="in">
-  <h1>BLSLL Volunteer Process, Step by Step</h1>
-  <div class="sub">What a volunteer sees, and what the Volunteer Coordinator does. Real screens; all names are made up.</div>
+  <div class="logo"><img src="img/logo-1209.png" alt="BLSLL logo" width="40" height="40"></div>
+  <div><div class="kick">BLS Little League</div><h1>The Volunteer Process and How It Is Changing</h1></div>
 </div></header>
-<div class="navbar"><nav>
+<div class="tabs"><nav>
   <a href="#volunteer" data-t="volunteer">Volunteer</a>
   <a href="#coordinator" data-t="coordinator">Volunteer Coordinator</a>
 </nav></div>
@@ -65,104 +87,90 @@ h2{font-size:18px;margin:26px 2px 4px;color:var(--navy)}
 
 <!-- ============================== VOLUNTEER ============================== -->
 <section id="s-volunteer">
-  <div class="intro">
-    <p><b>The volunteer's side, start to finish:</b> sign up, the emails that follow, the background check, Abuse Awareness, and the welcome once they are cleared.</p>
-    <p class="key"><span class="tag live">LIVE</span>happening today &nbsp; <span class="tag new">NEW</span>starts with the new process</p>
+  <div class="lead">
+    <p>What changes for volunteers, before and now. Tap a picture to see all of it. Sample names only.</p>
+    <div class="legend"><span><span class="pill live">Live</span>working now</span><span><span class="pill soon">Soon</span>approved, not sending yet</span></div>
   </div>
-
-  <h2>1. Sign up</h2>
-  <p class="when2">About 15 minutes, on a phone or computer.</p>
   <div class="grid">
-    <figure class="step"><div class="cap"><span class="n">1</span><span>blslittleleague.org, Volunteer. Tap Baseball, Softball or Challenger.</span></div><a href="img/v01.jpg" target="_blank"><img src="img/v01.jpg" alt="League volunteer page with Baseball, Softball and Challenger buttons" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">2</span><span>Sign in with their email.</span></div><a href="img/v02.jpg" target="_blank"><img src="img/v02.jpg" alt="Sign in, email" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">3</span><span>Password. "Forgot your password?" sends a link.</span></div><a href="img/v03.jpg" target="_blank"><img src="img/v03.jpg" alt="Sign in, password" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">4</span><span>Every division is listed with its roles. Swipe to the role, tap Select.</span></div><a href="img/v04.jpg" target="_blank"><img src="img/v04.jpg" alt="Role cards by division" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">5</span><span>Who is volunteering: themselves or a family member.</span></div><a href="img/v05.jpg" target="_blank"><img src="img/v05.jpg" alt="Who would you like to sign up" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">6</span><span>The role shows Selected.</span></div><a href="img/v06.jpg" target="_blank"><img src="img/v06.jpg" alt="Role selected" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">7</span><span>Continue, at the bottom.</span></div><a href="img/v07.jpg" target="_blank"><img src="img/v07.jpg" alt="Continue button" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">8</span><span>The form starts. Legal name exactly as on their photo ID.</span></div><a href="img/v08.jpg" target="_blank"><img src="img/v08.jpg" alt="Form top" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">9</span><span>Contact details fill in from their account.</span></div><a href="img/v09.jpg" target="_blank"><img src="img/v09.jpg" alt="Contact details" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">10</span><span>Social Security number, for the background check.</span></div><a href="img/v10.jpg" target="_blank"><img src="img/v10.jpg" alt="Social Security number field" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">11</span><span>Screening questions: Yes or No, with a note box.</span></div><a href="img/v11.jpg" target="_blank"><img src="img/v11.jpg" alt="Screening questions" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">12</span><span>Three Little League agreements.</span></div><a href="img/v12.jpg" target="_blank"><img src="img/v12.jpg" alt="Agreements" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">13</span><span>Each one opens to read.</span></div><a href="img/v13.jpg" target="_blank"><img src="img/v13.jpg" alt="Agreement text" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">14</span><span>Tick the box, type first and last name, I Accept.</span></div><a href="img/v14.jpg" target="_blank"><img src="img/v14.jpg" alt="Agreement signed" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">15</span><span>Government issued ID (required): choose a photo, Upload Document.</span></div><a href="img/v15.jpg" target="_blank"><img src="img/v15.jpg" alt="Upload document" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">16</span><span>Abuse Awareness certificate. Can be added later, so nobody gets stuck. Continue.<span class="when">The question now reads: "Abuse Awareness certificate. Required to complete your volunteer registration. Take the course at LittleLeague.org/AbuseAwareness. You can return and upload it later after you submit this form and take the training."</span></span></div><a href="img/v17.jpg" target="_blank"><img src="img/v17.jpg" alt="Abuse Awareness upload and Continue" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">17</span><span>Done. They land on My Account. There is no "you're signed up" screen; the email comes next.</span></div><a href="img/v18.jpg" target="_blank"><img src="img/v18.jpg" alt="My Account after sign-up" loading="lazy"></a></figure>
-  </div>
+    <article class="chg">
+      <h2><span class="n">1</span><span class="t">Sign-up email</span><span class="pill live">Live</span></h2>
+      <div class="ba before"><b>Before</b><span>Just a note that a background check email comes within 72 hours.</span></div>
+      <div class="ba now"><b>Now</b><span>What happens next, Abuse Awareness steps with a direct link, the legal name rule, and an email option.</span></div>
+      <a class="shot" href="img/signup-full-1209.jpg" target="_blank"><img src="img/signup-note-1209.jpg" width="880" height="1080" alt="The league's note inside the Sports Connect sign-up email: next steps, how to add the Abuse Awareness certificate, Having trouble? Email your certificate to website@blslittleleague.org, and the legal name line" loading="lazy"></a>
+      <a class="more" href="img/signup-full-1209.jpg" target="_blank">Open the whole email</a>
+    </article>
 
-  <h2>2. Emails after signing up</h2>
-  <p class="when2">From Sports Connect, from the league, and from JDP (Little League's background check company).</p>
-  <div class="grid">
-    <figure class="step"><div class="cap"><span class="n">18</span><span><span class="tag live">LIVE</span>Right away: the Sports Connect sign-up email, with the league's note on what happens next.</span></div><a href="img/w-signup-email-2.jpg" target="_blank"><img src="img/w-signup-email-2.jpg" alt="Sports Connect sign-up email with the league note" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">19</span><span><span class="tag new">NEW</span>Next morning: their checklist from the league. TO DO steps are theirs.</span></div><a href="img/w-checklist-first-2.jpg" target="_blank"><img src="img/w-checklist-first-2.jpg" alt="Checklist email" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">20</span><span><span class="tag new">NEW</span>Only if their name may not match the ID: a quick name check from the coordinator.</span></div><a href="img/w-name-check.jpg" target="_blank"><img src="img/w-name-check.jpg" alt="Name check email" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">21</span><span><span class="tag live">LIVE</span>When the coordinator sends the check: JDP's email.<span class="when">From Automation@instascreen.net, so it can land in junk. 14 days to finish.</span></span></div><a href="img/w-jdp-invite.jpg" target="_blank"><img src="img/w-jdp-invite.jpg" alt="JDP background check email" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">22</span><span><span class="tag live">LIVE</span>If they have not finished: JDP's reminder.</span></div><a href="img/w-jdp-reminder.jpg" target="_blank"><img src="img/w-jdp-reminder.jpg" alt="JDP reminder email" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">23</span><span><span class="tag new">NEW</span>Once a week while a step is still open: the checklist again, up to date.</span></div><a href="img/w-checklist-later-2.jpg" target="_blank"><img src="img/w-checklist-later-2.jpg" alt="Checklist email a week later" loading="lazy"></a></figure>
-  </div>
+    <article class="chg">
+      <h2><span class="n">2</span><span class="t">Checklist email</span><span class="pill soon">Soon</span></h2>
+      <div class="ba before"><b>Before</b><span>No email showing what is done and what is left.</span></div>
+      <div class="ba now"><b>Now</b><span>What is done, what is left, how to upload. Or reply with the certificate attached.</span></div>
+      <a class="shot" href="img/checklist-full-1209.jpg" target="_blank"><img src="img/checklist-1209.jpg" width="880" height="1208" alt="Checklist email: Volunteer sign-up done, Background check to do, Abuse Awareness certificate to do with four upload steps and the reply line" loading="lazy"></a>
+      <a class="more" href="img/checklist-full-1209.jpg" target="_blank">Open the whole email</a>
+    </article>
 
-  <h2>3. Abuse Awareness</h2>
-  <p class="when2">Free course at LittleLeague.org/AbuseAwareness, about 45 minutes. Taken on or after Oct 1, 2026 counts for 2027. Little League emails a certificate when they finish.</p>
-  <div class="grid">
-    <figure class="step"><div class="cap"><span class="n">24</span><span><span class="tag live">LIVE</span>To upload it: the league's emails link straight to their volunteer page (sign in if it asks). Their role has a pencil.</span></div><a href="img/c01.jpg" target="_blank"><img src="img/c01.jpg" alt="My Roles and Certificates with the pencil" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">25</span><span>The pencil opens the same form.</span></div><a href="img/c02.jpg" target="_blank"><img src="img/c02.jpg" alt="Position Information" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">26</span><span>At Abuse Awareness: choose the certificate, Upload Document.</span></div><a href="img/c03.jpg" target="_blank"><img src="img/c03.jpg" alt="Upload certificate" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">27</span><span>Certificate attached.<span class="when">These pictures show the question's earlier wording.</span></span></div><a href="img/c05.jpg" target="_blank"><img src="img/c05.jpg" alt="Certificate attached" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">28</span><span>Save. Opened again, it is still there, and the coordinator can see it in Sports Connect.</span></div><a href="img/c06.jpg" target="_blank"><img src="img/c06.jpg" alt="Certificate saved" loading="lazy"></a></figure>
-    <div class="tip"><b><span class="tag new">NEW</span>Having trouble?</b><p>They can reply to the league's email with the certificate attached instead. The coordinator takes it from there.</p></div>
-  </div>
+    <article class="chg">
+      <h2><span class="n">3</span><span class="t">Abuse Awareness certificate</span><span class="pill live">Live</span></h2>
+      <div class="ba before"><b>Before</b><span>Only an optional shared training upload. Few used it.</span></div>
+      <div class="ba now"><b>Now</b><span>The form asks for it. Upload now, later from the direct link, or email it in.</span></div>
+      <a class="shot" href="img/aa-question-1209.jpg" target="_blank"><img src="img/aa-question-1209.jpg" width="390" height="259" alt="The Abuse Awareness certificate question in the sign-up form, with its upload button and Continue" loading="lazy"></a>
+    </article>
 
-  <h2>4. Cleared</h2>
-  <p class="when2">After the coordinator marks them Passed.</p>
-  <div class="grid">
-    <figure class="step"><div class="cap"><span class="n">29</span><span><span class="tag new">NEW</span>Next morning: a welcome email from the league.</span></div><a href="img/w-welcome.jpg" target="_blank"><img src="img/w-welcome.jpg" alt="Welcome email" loading="lazy"></a></figure>
-  </div>
+    <article class="chg">
+      <h2><span class="n">4</span><span class="t">Passed, no certificate yet</span><span class="pill soon">Soon</span></h2>
+      <div class="ba before"><b>Before</b><span>No reminder.</span></div>
+      <div class="ba now"><b>Now</b><span>One email: one step left, with the same upload steps and reply option.</span></div>
+      <a class="shot" href="img/passed-full-1209.jpg" target="_blank"><img src="img/passed-reminder-1209.jpg" width="880" height="432" alt="Reminder email: One step left for 2027, your Abuse Awareness certificate" loading="lazy"></a>
+      <a class="more" href="img/passed-full-1209.jpg" target="_blank">Open the whole email</a>
+    </article>
 
-  <a class="next" href="#coordinator">Next: the Volunteer Coordinator's side &rsaquo;</a>
+    <article class="chg">
+      <h2><span class="n">5</span><span class="t">Welcome email</span><span class="pill soon">Soon</span></h2>
+      <div class="ba before"><b>Before</b><span>Nothing. Sports Connect does not email anyone when they are marked Passed.</span></div>
+      <div class="ba now"><b>Now</b><span>The morning after Passed: you're cleared, why it matters, where you fit, keeping players safe.</span></div>
+      <a class="shot" href="img/welcome-full-1209.jpg" target="_blank"><img src="img/welcome-1209.jpg" width="880" height="366" alt="Welcome email: You're cleared to volunteer for 2027" loading="lazy"></a>
+      <a class="more" href="img/welcome-full-1209.jpg" target="_blank">Open the whole email</a>
+    </article>
+  </div>
+  <a class="next" href="#coordinator">Next: the Volunteer Coordinator &rsaquo;</a>
 </section>
 
 <!-- ============================== COORDINATOR ============================== -->
 <section id="s-coordinator">
-  <div class="intro">
-    <p><b>The Volunteer Coordinator role</b> is shared by board members for now. The work still happens in Sports Connect: compare the ID, send the check, review the report, mark Passed.</p>
-    <p>New: one morning email that says who needs what, an automatic check of Abuse Awareness certificates, and automatic emails to volunteers. These are helpers. If they ever stop, every step below still works in Sports Connect alone.</p>
-    <p class="key"><span class="tag live">LIVE</span>happening today &nbsp; <span class="tag new">NEW</span>starts with the new process</p>
+  <div class="lead">
+    <p>What changes for the Volunteer Coordinator, before and now. Sample names only.</p>
+    <div class="legend"><span><span class="pill live">Live</span>working now</span><span><span class="pill soon">Soon</span>approved, not sending yet</span></div>
   </div>
-
-  <h2>1. Every morning</h2>
   <div class="grid">
-    <figure class="step"><div class="cap"><span class="n">1</span><span><span class="tag new">NEW</span>The Daily Volunteer Check arrives: who needs what today, names only.<span class="when">Volunteer emails nobody has answered show under Messages waiting. The Open Sports Connect button is at the bottom.</span></span></div><a href="img/w-daily-check.jpg" target="_blank"><img src="img/w-daily-check.jpg" alt="Daily Volunteer Check email" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">2</span><span><span class="tag new">NEW</span>Full details are in the attached PDF.</span></div><a href="img/w-daily-pdf.jpg" target="_blank"><img src="img/w-daily-pdf.jpg" alt="Daily Volunteer Check full details PDF" loading="lazy"></a></figure>
-  </div>
+    <article class="chg">
+      <h2><span class="n">1</span><span class="t">Daily Volunteer Check</span><span class="pill soon">Soon</span></h2>
+      <div class="ba before"><b>Before</b><span>Look through Sports Connect to find who needs what.</span></div>
+      <div class="ba now"><b>Now</b><span>One email each morning: IDs to look at, checks to send, reports to review, problems. Full details in a PDF.</span></div>
+      <a class="shot" href="img/daily-full-1209b.jpg" target="_blank"><img src="img/daily-check-1209b.jpg" width="880" height="1390" alt="Daily Volunteer Check email: current requests by group, names only" loading="lazy"></a>
+      <a class="more" href="img/daily-full-1209b.jpg" target="_blank">Open the whole email</a>
+    </article>
 
-  <h2>2. Check the ID, then send the background check</h2>
-  <div class="grid">
-    <figure class="step wide"><div class="cap"><span class="n">3</span><span><span class="tag live">LIVE</span>Sports Connect: Teams, Team Personnel, Verifications. Pick the program, then filter by name.<span class="when">Other volunteers are hidden in this picture.</span></span></div><a href="img/w-sc-verifications.jpg" target="_blank"><img src="img/w-sc-verifications.jpg" alt="Verifications screen with the name filter" loading="lazy"></a></figure>
-    <figure class="step wide"><div class="cap"><span class="n">4</span><span>Their row. The eye opens their form. More lists their uploads. + Note leaves a note.<span class="when">The role is shared: add a note with your initials when you start on someone.</span></span></div><a href="img/t03.jpg" target="_blank"><img src="img/t03.jpg" alt="Volunteer row with More and Note" loading="lazy"></a></figure>
-    <figure class="step wide"><div class="cap"><span class="n">5</span><span>More: each upload has View File. Compare the ID with the form: full legal name, birth date and address must match.</span></div><a href="img/t04.jpg" target="_blank"><img src="img/t04.jpg" alt="More panel with uploads and View File" loading="lazy"></a></figure>
-    <figure class="step"><div class="cap"><span class="n">6</span><span><span class="tag new">NEW</span>If the name may not match: send this from secretary@ and wait for the reply.<span class="when">A check run on the wrong name has to be run again.</span></span></div><a href="img/w-name-check.jpg" target="_blank"><img src="img/w-name-check.jpg" alt="Name check email" loading="lazy"></a></figure>
-    <figure class="step wide"><div class="cap"><span class="n">7</span><span>Tick the row, then Send Background Check. JDP emails the volunteer and the row shows Pending.<span class="when">125 free checks a season, then $1.50 each. A rerun counts.</span></span></div><a href="img/t06.jpg" target="_blank"><img src="img/t06.jpg" alt="Send Background Check and Mark buttons" loading="lazy"></a></figure>
-  </div>
+    <article class="chg">
+      <h2><span class="n">2</span><span class="t">Abuse Awareness checks</span><span class="pill soon">Soon</span></h2>
+      <div class="ba before"><b>Before</b><span>Few certificates were in Sports Connect; any check was by hand.</span></div>
+      <div class="ba now"><b>Now</b><span>Checked each morning for name, date (on or after Oct 1) and course; only problems are listed. Emailed ones that pass are added to the record once the background check is sent (switching on soon).</span></div>
+      <a class="shot" href="img/daily-full-1209b.jpg" target="_blank"><img src="img/daily-aa-1209.jpg" width="880" height="1090" alt="The Daily Volunteer Check's Abuse Awareness lines and the Certificates sent by email section" loading="lazy"></a>
+      <a class="more" href="img/daily-full-1209b.jpg" target="_blank">Open the whole email</a>
+    </article>
 
-  <h2>3. While they finish</h2>
-  <div class="grid">
-    <div class="tip"><b>Not finished?</b><p>The morning email lists anyone sent over 10 days ago who has not finished. JDP cancels after 14 days; the check can be sent again.</p></div>
-    <div class="tip"><b><span class="tag new">NEW</span>Abuse Awareness</b><p>Uploaded certificates are checked automatically each morning. Only problems are listed: the name does not match, it is dated before Oct 1, it is a different course, or it cannot be read.</p><p>To look at one: More, Abuse Awareness, View File (step 5).</p><p>Certificate sent by email instead? Check the name, the date (on or after Oct 1) and that it says Abuse Awareness. Then add a + Note on their row, for example "AA certificate by email 12/9, OK" with your initials.</p></div>
-    <figure class="step wide"><div class="cap"><span class="n">8</span><span>Files And Documents filter: for example "Show no file uploaded".</span></div><a href="img/t05.jpg" target="_blank"><img src="img/t05.jpg" alt="Files and Documents filter" loading="lazy"></a></figure>
+    <div class="hand">
+      <h2>Stays by hand in Sports Connect</h2>
+      <ol>
+        <li>Send Background Check.</li>
+        <li>Compare the report, the form and the ID.</li>
+        <li>Mark Passed once the report and Abuse Awareness are both good (or Ineligible).</li>
+      </ol>
+      <p>Little League requires a person for these. If the morning emails ever stop, all of it still works in Sports Connect.</p>
+    </div>
   </div>
-
-  <h2>4. Report back, mark Passed</h2>
-  <div class="grid">
-    <div class="tip wide" style="grid-column:1/-1"><b>About 3 days after sending</b><p>The row shows Ready for Review. View Report, then compare the report, the form and the ID.</p><p>When the check and Abuse Awareness are both good: tick the row, Mark As Passed/Verified with both dates, Save (the buttons in step 7). Mark As Ineligible removes the person from teams automatically.</p></div>
-    <figure class="step"><div class="cap"><span class="n">9</span><span><span class="tag new">NEW</span>Next morning the volunteer gets the welcome email on their own.</span></div><a href="img/w-welcome.jpg" target="_blank"><img src="img/w-welcome.jpg" alt="Welcome email" loading="lazy"></a></figure>
-  </div>
-
   <a class="next" href="#volunteer">&lsaquo; Back to the volunteer's side</a>
 </section>
 
-<div class="foot">Bonney Lake Sumner Little League. Screens from a test sign-up on Dec 7, 2026, since removed. Sample names only.</div>
+<div class="foot">Bonney Lake Sumner Little League. Pictures use sample names only. Updated Dec 9, 2026.</div>
 </div>
 
 <script>
@@ -170,7 +178,7 @@ h2{font-size:18px;margin:26px 2px 4px;color:var(--navy)}
   var tabs=['volunteer','coordinator'];
   function show(){var t=(location.hash||'#volunteer').slice(1);if(tabs.indexOf(t)<0)t='volunteer';
     tabs.forEach(function(x){document.getElementById('s-'+x).classList.toggle('on',x===t);});
-    document.querySelectorAll('nav a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-t')===t);});
+    document.querySelectorAll('.tabs a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-t')===t);});
     window.scrollTo(0,0);}
   window.addEventListener('hashchange',show);show();
 })();
