@@ -1,0 +1,377 @@
+{
+ "about": "Made-up import map in the real map's shape. No real league data.",
+ "league": {
+  "name": "BLS Little League",
+  "short_name": "BLSLL",
+  "tz": "America/Los_Angeles",
+  "mail_domain": "blslittleleague.org",
+  "mail_from": "scheduler@blslittleleague.org"
+ },
+ "season": {
+  "name": "Spring 2027",
+  "first_day": "2027-02-15",
+  "last_day": "2027-06-26",
+  "status": "setup"
+ },
+ "entered_by": {
+  "name": "Scheduler",
+  "email": "scheduler@example.org"
+ },
+ "source_label": "Test master plan, Dec 8",
+ "text_fixes": [
+  [
+   "RIVER PARK",
+   "River Park"
+  ]
+ ],
+ "district_status": {
+  "Pending invoice": "approved",
+  "Pending Building Approver's approval": "asked",
+  "Canceled": "cancelled"
+ },
+ "district_owner": "district",
+ "district_title_prefix": "BLS LL ",
+ "permit_status_on": {
+  "100004": "2026-11-11"
+ },
+ "storage_places": {
+  "River Shed": "River shed",
+  "Storage Room": "Storage room"
+ },
+ "owners": [
+  {
+   "ref": "city",
+   "name": "Test City",
+   "kind": "city",
+   "sheet_group": "TEST CITY",
+   "confirmed": true,
+   "how_to_book": "City form \u2013 Jan 1 to 31",
+   "needs_insurance": true,
+   "insurance_rule_confirmed": false,
+   "permit_owner": "city",
+   "notes": null
+  },
+  {
+   "ref": "district",
+   "name": "Test School District",
+   "kind": "school_district",
+   "sheet_group": "TEST SCHOOL DISTRICT",
+   "confirmed": true,
+   "how_to_book": "District system",
+   "needs_insurance": true,
+   "insurance_rule_confirmed": true,
+   "permit_owner": "district",
+   "notes": null
+  },
+  {
+   "ref": "hoa",
+   "name": "Pond HOA",
+   "kind": "hoa",
+   "sheet_group": "POND HOA",
+   "confirmed": true,
+   "how_to_book": null,
+   "needs_insurance": true,
+   "insurance_rule_confirmed": false,
+   "permit_owner": "other",
+   "notes": null
+  },
+  {
+   "ref": "lions",
+   "name": "Test Lions Club",
+   "kind": "club",
+   "sheet_group": "TEST LIONS CLUB",
+   "confirmed": false,
+   "how_to_book": null,
+   "needs_insurance": true,
+   "insurance_rule_confirmed": false,
+   "permit_owner": "other",
+   "notes": "Owner to confirm. BLS has talked with them."
+  }
+ ],
+ "sites": [
+  {
+   "key": "river-park",
+   "name": "River Park",
+   "short_name": "River",
+   "owner": "city",
+   "storage_note": "Shared River shed"
+  },
+  {
+   "key": "north-elementary",
+   "name": "North Elementary",
+   "short_name": "North",
+   "owner": "district",
+   "storage_note": "2 job boxes at East"
+  },
+  {
+   "key": "hill-elementary",
+   "name": "Hill Elementary",
+   "short_name": "Hill",
+   "owner": "district",
+   "storage_note": "No storage"
+  },
+  {
+   "key": "old-elementary",
+   "name": "Old Elementary",
+   "short_name": "Old",
+   "owner": "district",
+   "active": false,
+   "storage_note": "No storage"
+  },
+  {
+   "key": "pond-park",
+   "name": "Pond Park",
+   "short_name": "Pond",
+   "owner": "hoa",
+   "storage_note": "No storage"
+  },
+  {
+   "key": "lions-park",
+   "name": "Lions Park",
+   "short_name": "Lions",
+   "owner": "lions",
+   "storage_note": "Shared storage room"
+  }
+ ],
+ "fields": {
+  "river-1": {
+   "site": "river-park",
+   "name": "1",
+   "note": "River Park spelling.",
+   "correction": "River Park spelling"
+  },
+  "river-2-turf": {
+   "site": "river-park",
+   "name": "2 (turf)",
+   "surface": "turf",
+   "note": "Bases in the River shed.",
+   "gear": {
+    "bases": {
+     "state": "yes",
+     "kept_in": "River shed"
+    }
+   }
+  },
+  "north-east": {
+   "site": "north-elementary",
+   "name": "East",
+   "note": "",
+   "gear": {
+    "chalk": {
+     "state": "yes",
+     "qty": 4,
+     "kept_in": "Job box 2"
+    }
+   }
+  },
+  "north-west": {
+   "site": "north-elementary",
+   "name": "West",
+   "note": "Chalk shared from East.",
+   "skip_notes": [
+    "Chalk shows No"
+   ],
+   "gear": {
+    "chalk": {
+     "state": "shared",
+     "kept_in": "Job box 2, East field"
+    }
+   }
+  },
+  "hill-turf": {
+   "site": "hill-elementary",
+   "name": "Turf",
+   "surface": "turf",
+   "note": ""
+  },
+  "old-field": {
+   "site": "old-elementary",
+   "name": "Field",
+   "active": false,
+   "note": "Imported inactive.",
+   "correction": "Old imported inactive"
+  },
+  "pond-field": {
+   "site": "pond-park",
+   "name": "Field",
+   "note": ""
+  },
+  "lions-1": {
+   "site": "lions-park",
+   "name": "1",
+   "note": ""
+  }
+ },
+ "permits": [
+  {
+   "key": "city-river",
+   "owner": "city",
+   "title": "City request for River Park",
+   "status": "to_confirm",
+   "fields": [
+    "river-1",
+    "river-2-turf"
+   ],
+   "note": "Requests Jan 1 to 31 only."
+  },
+  {
+   "key": "city-river-2-events",
+   "owner": "city",
+   "title": "River 2 events",
+   "status": "approved",
+   "fields": [
+    "river-2-turf"
+   ],
+   "covers_from_events": "river-2-turf"
+  },
+  {
+   "key": "pond-hoa",
+   "owner": "hoa",
+   "title": "Pond Park use",
+   "status": "to_confirm",
+   "fields": [
+    "pond-field"
+   ]
+  },
+  {
+   "key": "lions-club",
+   "owner": "lions",
+   "title": "Lions Park contract",
+   "status": "to_confirm",
+   "fields": [
+    "lions-1"
+   ],
+   "next_step": "Contract not settled"
+  }
+ ],
+ "rules": [
+  {
+   "key": "city-window",
+   "owner": "city",
+   "rule": "request_window",
+   "from_day": "2027-01-01",
+   "to_day": "2027-01-31",
+   "said": "Requests Jan 1 to 31 only."
+  },
+  {
+   "key": "city-last",
+   "owner": "city",
+   "rule": "nothing_after",
+   "from_day": "2027-05-27",
+   "said": "Nothing from Fri May 28."
+  },
+  {
+   "key": "district-starts",
+   "owner": "district",
+   "rule": "other",
+   "said": "Weeknights from 5:00 \u2014 middle schools 5:30."
+  }
+ ],
+ "insurance": {
+  "fee_cents_per_name": 5200,
+  "policies": [
+   {
+    "key": "league-policy-2026",
+    "year": 2026,
+    "policy_ref": null,
+    "covers_from": "2026-01-01",
+    "covers_to": "2027-01-01",
+    "status": "approved",
+    "source": "Test read",
+    "note": null
+   },
+   {
+    "key": "league-policy-2027",
+    "year": 2027,
+    "policy_ref": "TEST-2027-1",
+    "covers_from": "2027-01-01",
+    "covers_to": "2028-01-01",
+    "status": "approved",
+    "source": "Test read",
+    "note": null
+   }
+  ],
+  "certificates": [
+   {
+    "key": "district-certificate-2026",
+    "owner": "district",
+    "covers_from": "2026-01-01",
+    "covers_to": "2027-01-01",
+    "delivered_on": "2025-10-23"
+   }
+  ],
+  "facts_2027_names": "none_added",
+  "names": {
+   "Test City River Park Ballfields": {
+    "owner": "city",
+    "site": "river-park"
+   },
+   "Test School District Ballfields": {
+    "owner": "district",
+    "site": null,
+    "delivered_2026": "district-certificate-2026"
+   },
+   "Pond Park": {
+    "owner": "hoa",
+    "site": "pond-park"
+   },
+   "Far Away Training Center": {
+    "owner": null,
+    "site": null
+   }
+  }
+ },
+ "supplies": [
+  {
+   "item": "Base sets",
+   "place": "River shed",
+   "site": "river-park",
+   "qty": 8,
+   "said": "the sheet says 8"
+  }
+ ],
+ "need_kinds": {
+  "reservation": "paperwork",
+  "decision": "decision",
+  "equipment": "gear",
+  "project": "project",
+  "data": "field_facts",
+  "access": "access",
+  "maintenance": "upkeep"
+ },
+ "need_due": {
+  "File the Test City spring request (Jan 1 to 31 only)": "2027-01-31"
+ },
+ "program_items": [
+  {
+   "fold": "insurance-district-2027"
+  },
+  {
+   "kind": "decision",
+   "owner": "district"
+  }
+ ],
+ "needs": [
+  {
+   "key": "insurance-district-2027",
+   "kind": "insurance",
+   "owner": "district",
+   "due_on": "2026-12-31",
+   "title": "Add the school district as a 2027 additional insured",
+   "source": "Test read"
+  },
+  {
+   "key": "insurance-names-2027",
+   "kind": "insurance",
+   "due_on": "2026-12-31",
+   "title": "Decide the 2027 additional insureds",
+   "source": "Test read"
+  }
+ ],
+ "unknowns": [
+  "Which Hill diamond is which."
+ ],
+ "not_imported": [
+  "Held time: January."
+ ]
+}

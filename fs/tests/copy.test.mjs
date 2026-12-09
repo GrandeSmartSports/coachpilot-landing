@@ -21,8 +21,9 @@ for (const f of sql.filter((n) => /^(014|2\d\d)_/.test(n))) {
   const bad = strings.filter((s) => blsAlone.test(s) || names.test(s));
   rep.ok(`${f}: no "BLS" alone and no old tool name in any quoted text`, bad.length === 0, JSON.stringify(bad));
 }
-for (const f of ['lib/runner.mjs', 'db/README.md']) {
+for (const f of ['lib/runner.mjs', 'lib/import-fields.mjs', '../scripts/fs-import-fields.mjs', 'db/README.md']) {
   const t = readFileSync(join(FS_DIR, f), 'utf8');
   rep.ok(`fs/${f}: no em or en dash`, !dashes.test(t));
 }
+// The words the import writes and prints are checked end to end in import.test.mjs.
 rep.done();

@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// Fields import: owners, sites, fields, gear, requests, owner rules, insurance, supplies and needs from one master
+// file, the district's Dec 6 exports and the Data Center insurance read (design section 7; preseason plan P1 task 13).
+//
+//   node scripts/fs-import-fields.mjs                       dry run on a fresh in-memory database built from fs/db
+//   node scripts/fs-import-fields.mjs --preview --out F     dry run, saved to F, then (in memory only) apply it, prove a
+//                                                            second run adds nothing, and show the Status board
+//   node scripts/fs-import-fields.mjs --apply               write to the in-memory database (nothing leaves this machine)
+//   node scripts/fs-import-fields.mjs --target live --ok "Daniel 2026-12-11" [--apply --approved F]
+//
+// Always prints the list first. Writes only with --apply. Matches on stable keys, only adds rows and fills empty
+// columns, never overwrites a value edited in the tool, never deletes, never touches held time.
+// --target live: refuses without the owner's dated OK (today or the 7 days before) and FS_DB_URL (never printed);
+// with --apply it also needs --approved <the saved dry-run list> and refuses if the count signature differs.
+// Sources are read by path; league data never lives in this repo.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { memoryDb, pgliteDriver, postgresDriver, up, liveConnect, listFiles } from '../fs/lib/runner.mjs';
+import { loadSources, buildModel, planImport, applyImport, formatList, countSignature } from '../fs/lib/import-fields.mjs';
+
+const args = process.argv.slice(2);
+const has = (n) => args.includes(`--${n}`);
+const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
+const OPS = join(homedir(), 'Workspace', 'ops');
+const paths = {
+  master: opt('master', join(OPS, 'bls-fields/master-plan-2026-12/fields-master.json')),
+  requests: opt('requests', join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-requests-from-2027-01-01.csv')),
+  occurrences: opt('occurrences', join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-occurrences-2027-01-01-to-2027-07-31.csv')),
+  insurance: opt('insurance', join(OPS, 'bls-volunteers/datacenter/dc-insurance-2026-12-09.json')),
+  insuranceAfter: opt('insurance-after', null),
+  map: opt('map', join(OPS, 'bls-field-command/plan-2026-12-05/preseason-import-map.json')),
+};
+const target = opt('target', 'pglite');
+const say = (s) => process.stdout.write(s.endsWith('\n') ? s : s + '\n');
+
+function okDate(ok, today = new Date()) {
+  const m = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(ok || '');
+  if (!m || !/[A-Za-z]/.test(ok.replace(m[0], ''))) return null;
+  const d = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const days = (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - d) / 86400000;
+  return days >= 0 && days <= 7 ? m[0] : null;
+}
+
+function pacific(when) {
+  return new Date(when).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric',
+    year: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/,/g, '') + ' Pacific';
+}
+
+function made() {
+  return pacific(new Date());
+}
+
+function sourceLines(src) {
+  const at = (p) => p.replace(homedir(), '~');
+  const out = {
+    'fields master': `${at(paths.master)} (built ${src.master.built}, ${src.master.fields.length} fields)`,
+    'district requests': `${at(paths.requests)} (${src.requests.length} requests)`,
+    'district dates': `${at(paths.occurrences)} (${src.occurrences.length} dates)`,
+    'insurance read': `${at(paths.insurance)} (read ${src.insurance.at ? pacific(src.insurance.at) : 'date not on file'})`,
+    'import map': at(paths.map),
+  };
+  if (paths.insuranceAfter) out['insurance, later run'] = `${at(paths.insuranceAfter)} (run ${src.insuranceAfter?.at ? pacific(src.insuranceAfter.at) : 'date not on file'})`;
+  return out;
+}
+
+async function statusPreview(pg, model, asOf) {
+  const person = (await pg.query('select id from fs.people where email = $1', [model.person.email])).rows[0].id;
+  await pg.query(`insert into fs.roles (person_id, role) values ($1, 'scheduler') on conflict do nothing`, [person]);
+  const token = (await pg.query('select fs.new_session($1) as t', [person])).rows[0].t;
+  const st = (await pg.query('select fs_api.board_status($1, $2::timestamp) as s', [token, asOf])).rows[0].s;
+  const needs = (await pg.query(`select fs_api.needs_list($1, 'open', $2::timestamp) as s`, [token, asOf])).rows[0].s;
+  const lines = st.lines.map((l) => `  ${l.level === 'info' ? '     ' : l.level.padEnd(5)} ${l.text}`);
+  return { lines, needs: needs.counts };
+}
+
+async function main() {
+  if (has('help')) { say(readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n')); return; }
+  const src = loadSources(paths);
+  const model = buildModel(src);
+  const out = opt('out', null);
+
+  if (target === 'pglite') {
+    const apiRole = process.env.FS_API_ROLE || 'fs_api_caller';
+    const pg = await memoryDb({ layout: opt('layout', 'hosted'), apiRole });
+    const driver = pgliteDriver(pg);
+    const files = listFiles().length;
+    await up(driver, { apiRole });
+    const rep = await planImport(driver, model);
+    const meta = { made: made(), sources: sourceLines(src), target: `a fresh in-memory database built from fs/db (${files} files); nothing leaves this machine` };
+    const extra = [];
+    if (has('apply') || has('preview')) {
+      const asOf = opt('as-of', '2026-12-13 10:00');
+      const wrote = await applyImport(driver, model);
+      const again = await planImport(driver, model);
+      const sig1 = countSignature(rep), sigW = countSignature(wrote);
+      extra.push('IN MEMORY CHECK (this run only; the in-memory database is thrown away)');
+      extra.push(`  Applied in one transaction: ${wrote.changes} rows added or filled; the same list as above: ${sig1 === sigW ? 'yes' : 'NO'}.`);
+      extra.push(`  A second run on top adds ${Object.values(again.counts()).reduce((a, x) => a + x.add, 0)} rows and fills ${Object.values(again.counts()).reduce((a, x) => a + x.fill, 0)} columns.`);
+      const n = (await pg.query(`select (select count(*) from fs.held) as held, (select count(*) from fs.owners) as owners,
+        (select count(*) from fs.sites) as sites, (select count(*) from fs.sites where active) as sites_active,
+        (select count(*) from fs.fields) as fields, (select count(*) from fs.fields where active) as fields_active,
+        (select count(*) from fs.permits) as permits, (select count(*) from fs.needs where status = 'open') as needs`)).rows[0];
+      extra.push(`  In the database: ${n.owners} owners, ${n.sites} sites (${n.sites_active} active), ${n.fields} fields (${n.fields_active} active), ${n.permits} requests, ${n.needs} open needs, ${n.held} held time rows.`);
+      const pv = await statusPreview(pg, model, asOf);
+      extra.push('', `STATUS BOARD PREVIEW (as the Scheduler would read it on ${asOf.replace(/ .*/, '')}, from this import alone, in memory)`, ...pv.lines);
+      extra.push(`  Needs list: ${pv.needs.open} open, ${pv.needs.overdue} overdue.`);
+    }
+    const text = formatList(model, rep, { ...meta, extra });
+    say(text);
+    if (out) { writeFileSync(out, text); say(`Saved the list to ${out}`); }
+    await pg.close();
+    return;
+  }
+
+  if (target === 'live') {
+    const ok = okDate(opt('ok'));
+    if (!ok) { say('refused: --target live needs the owner\'s dated OK, for example --ok "Daniel 2026-12-11" (today or the 7 days before)'); process.exit(3); }
+    const url = process.env.FS_DB_URL;
+    if (!url) { say('refused: set FS_DB_URL first (fs/db/README.md, Settings); it is never printed'); process.exit(3); }
+    const sql = await liveConnect(url);
+    try {
+      const driver = postgresDriver(sql);
+      const rep = await planImport(driver, model);
+      const text = formatList(model, rep, { made: made(), sources: sourceLines(src), target: `the live database, under the OK dated ${ok}` });
+      say(text);
+      if (out) writeFileSync(out, text);
+      if (!has('apply')) return;
+      const approved = opt('approved');
+      if (!approved || !existsSync(approved)) { say('refused: --apply on live needs --approved <the dry-run list the owner read>'); process.exit(3); }
+      const m = /COUNT SIGNATURE[^:]*: (.*)$/m.exec(readFileSync(approved, 'utf8'));
+      if (!m || m[1].trim() !== countSignature(rep)) {
+        say('refused: the counts differ from the approved list. Nothing written.');
+        say(`approved: ${m ? m[1].trim() : '(no signature)'}`);
+        say(`now:      ${countSignature(rep)}`);
+        process.exit(4);
+      }
+      const wrote = await applyImport(driver, model);
+      say(`Written in one transaction: ${wrote.changes} rows added or filled.`);
+    } finally {
+      await sql.end();
+    }
+    return;
+  }
+  say(`unknown target ${target}`);
+  process.exit(2);
+}
+
+main().catch((e) => { console.error(e.message); process.exit(1); });

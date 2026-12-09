@@ -1,0 +1,24 @@
+"Name","Event starts","Event ends","Resources","Status","ID"
+"100001 - BLS LL NE Weekday Practice","2/15/2027 5:00:00 PM","2/15/2027 8:00:00 PM","Field NE E
+Field NE W","Pending invoice","9001"
+"100001 - BLS LL NE Weekday Practice","2/16/2027 5:00:00 PM","2/16/2027 8:00:00 PM","Field NE E
+Field NE W","Pending invoice","9002"
+"100001 - BLS LL NE Weekday Practice","2/17/2027 5:00:00 PM","2/17/2027 8:00:00 PM","Field NE E
+Field NE W","Pending invoice","9003"
+"100001 - BLS LL NE Weekday Practice","2/18/2027 5:00:00 PM","2/18/2027 8:00:00 PM","Field NE E
+Field NE W","Pending invoice","9004"
+"100001 - BLS LL NE Weekday Practice","2/19/2027 5:00:00 PM","2/19/2027 8:00:00 PM","Field NE E
+Field NE W","Pending invoice","9005"
+"100001 - BLS LL NE Weekday Practice","2/22/2027 5:00:00 PM","2/22/2027 8:00:00 PM","Field NE E
+Field NE W","Canceled","9006"
+"100002 - BLS LL NE Spring Saturdays","2/20/2027 9:00:00 AM","2/20/2027 6:00:00 PM","Field NE E
+Field NE W","Pending invoice","9007"
+"100002 - BLS LL NE Spring Saturdays","2/27/2027 2:00:00 PM","2/27/2027 6:00:00 PM","Field NE E
+Field NE W","Pending invoice","9008"
+"100003 - BLS LL HT Weekday Practice","2/15/2027 6:00:00 PM","2/15/2027 8:00:00 PM","Hill Turf Field","Pending Building Approver's approval","9009"
+"100003 - BLS LL HT Weekday Practice","2/17/2027 6:00:00 PM","2/17/2027 8:00:00 PM","Hill Turf Field","Pending Building Approver's approval","9010"
+"100003 - BLS LL HT Weekday Practice","2/19/2027 6:00:00 PM","2/19/2027 8:00:00 PM","Hill Turf Field","Pending Building Approver's approval","9011"
+"100004 - BLS LL OE Weekday Practice","2/15/2027 5:00:00 PM","2/15/2027 8:00:00 PM","Field OE E
+Field OE W","Canceled","9012"
+"100004 - BLS LL OE Weekday Practice","2/16/2027 5:00:00 PM","2/16/2027 8:00:00 PM","Field OE E
+Field OE W","Canceled","9013"

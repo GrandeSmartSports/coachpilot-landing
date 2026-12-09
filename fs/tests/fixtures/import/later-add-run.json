@@ -1,0 +1,46 @@
+{
+ "task": "made-up add run",
+ "runs": [
+  {
+   "mode": "dry",
+   "at": "2026-12-09T18:13:03.015Z",
+   "steps": [],
+   "results": []
+  },
+  {
+   "mode": "add",
+   "at": "2026-12-09T18:13:53.659Z",
+   "steps": [
+    {
+     "k": "insurance-final",
+     "v": {
+      "rows2027": [
+       {
+        "from": "1/1/2027",
+        "until": "1/1/2028",
+        "name": "Test City River Park Ballfields",
+        "status": "Approved",
+        "requested": "12/9/2026",
+        "decided": "12/9/2026"
+       },
+       {
+        "from": "1/1/2027",
+        "until": "1/1/2028",
+        "name": "Test School District Ballfields",
+        "status": "Approved",
+        "requested": "12/9/2026",
+        "decided": "12/9/2026"
+       }
+      ]
+     }
+    }
+   ],
+   "results": [
+    {
+     "name": "Pond Park",
+     "result": "skipped"
+    }
+   ]
+  }
+ ]
+}

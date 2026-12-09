@@ -1,0 +1,577 @@
+{
+ "title": "Made-up field data set",
+ "built": "2026-12-08",
+ "sources": {},
+ "notes": [],
+ "program_items": [
+  {
+   "item": "League insurance certificate on file with the district expires 1/1/2027",
+   "type": "reservation",
+   "source": [
+    "log"
+   ]
+  },
+  {
+   "item": "District cancel rule in writing (up to 3 days to cancel)",
+   "type": "decision",
+   "source": [
+    "mem"
+   ]
+  }
+ ],
+ "sheds": {
+  "notes": [
+   "River shed has 8 extra base sets"
+  ]
+ },
+ "fields": [
+  {
+   "id": "river-1",
+   "sheet_row": 3,
+   "owner_group": "TEST CITY FIELDS",
+   "owner": "Test City",
+   "name": "RIVER PARK #1",
+   "address": null,
+   "use": "Game/Practice",
+   "base_distances": {
+    "sheet": "60",
+    "feet": [
+     60
+    ],
+    "state": "listed"
+   },
+   "rubber_distances": {
+    "sheet": "35, 46",
+    "feet": [
+     35,
+     46
+    ],
+    "nail_down": false,
+    "state": "listed"
+   },
+   "bases": {
+    "sheet": "New (Dbl 1st)",
+    "condition": "new",
+    "double_first": true
+   },
+   "storage": "River Shed",
+   "equipment": {
+    "drag": "Yes",
+    "chalker": "Yes",
+    "chalk": "Yes",
+    "dig_out_tool": "Yes"
+   },
+   "sheet_comment": null,
+   "notes": [],
+   "needs": [
+    {
+     "item": "File the Test City spring request (Jan 1 to 31 only)",
+     "type": "reservation",
+     "source": [
+      "sheet"
+     ]
+    },
+    {
+     "item": "Settle who files the Test City request",
+     "type": "decision",
+     "source": [
+      "sheet"
+     ]
+    }
+   ],
+   "reservation_spring_2027": {
+    "system": "Test City",
+    "status": "to confirm",
+    "requests": []
+   },
+   "access_status": "to confirm",
+   "lights": {
+    "value": "No",
+    "source": [
+     "walk"
+    ]
+   }
+  },
+  {
+   "id": "river-2-turf",
+   "sheet_row": 4,
+   "owner_group": "TEST CITY FIELDS",
+   "owner": "Test City",
+   "name": "RIVER PARK #2 - Turf",
+   "address": null,
+   "use": "Game/Practice",
+   "base_distances": {
+    "sheet": "60",
+    "feet": [
+     60
+    ],
+    "state": "listed"
+   },
+   "rubber_distances": {
+    "sheet": "N/A",
+    "feet": [],
+    "nail_down": false,
+    "state": "n/a"
+   },
+   "bases": {
+    "sheet": "New (Dbl 1st)",
+    "condition": "new",
+    "double_first": true
+   },
+   "storage": "River Shed",
+   "equipment": {
+    "drag": "N/A",
+    "chalker": "N/A",
+    "chalk": "N/A",
+    "dig_out_tool": "N/A"
+   },
+   "sheet_comment": null,
+   "notes": [
+    {
+     "text": "Inactive last fall",
+     "source": [
+      "fd"
+     ],
+     "stale": "fall fact"
+    },
+    {
+     "text": "Turf, lights",
+     "source": [
+      "walk"
+     ]
+    }
+   ],
+   "needs": [
+    {
+     "item": "Settle who files the Test City request",
+     "type": "decision",
+     "source": [
+      "sheet"
+     ]
+    }
+   ],
+   "reservation_spring_2027": {
+    "system": "Test City",
+    "status": "confirmed for 1 date",
+    "requests": [],
+    "confirmed_dates": [
+     {
+      "date": "2027-01-30",
+      "event": "Winter Warm Up (Sat)"
+     }
+    ]
+   },
+   "access_status": "to confirm",
+   "lights": {
+    "value": "Yes",
+    "source": [
+     "walk"
+    ]
+   }
+  },
+  {
+   "id": "north-east",
+   "sheet_row": 6,
+   "owner_group": "TEST DISTRICT FIELDS",
+   "owner": "Test School District",
+   "name": "NORTH ELEMENTARY (East)",
+   "address": null,
+   "use": "Game/Practice",
+   "base_distances": {
+    "sheet": "60",
+    "feet": [
+     60
+    ],
+    "state": "listed"
+   },
+   "rubber_distances": {
+    "sheet": "46",
+    "feet": [
+     46
+    ],
+    "nail_down": false,
+    "state": "listed"
+   },
+   "bases": {
+    "sheet": "New (Dbl 1st)",
+    "condition": "new",
+    "double_first": true
+   },
+   "storage": "Job Box (2)",
+   "equipment": {
+    "drag": "Yes",
+    "chalker": "Yes",
+    "chalk": "4 Bags",
+    "dig_out_tool": "Yes"
+   },
+   "sheet_comment": null,
+   "notes": [],
+   "needs": [],
+   "reservation_spring_2027": {
+    "system": "district",
+    "status": "requested",
+    "requests": [
+     {
+      "id": "100001",
+      "name": "BLS LL NE Weekday Practice",
+      "status": "Pending invoice",
+      "resources_on_request": [
+       "Field NE E",
+       "Field NE W"
+      ],
+      "this_field_is": "Field NE E",
+      "dates_active": 5,
+      "dates_canceled": 1,
+      "notes": [
+       "BLS asked for both fields on 10/30."
+      ]
+     },
+     {
+      "id": "100002",
+      "name": "BLS LL NE Spring Saturdays",
+      "status": "Pending invoice",
+      "resources_on_request": [
+       "Field NE E",
+       "Field NE W"
+      ],
+      "this_field_is": "Field NE E",
+      "dates_active": 2,
+      "dates_canceled": 0
+     }
+    ]
+   },
+   "access_status": "to confirm"
+  },
+  {
+   "id": "north-west",
+   "sheet_row": 7,
+   "owner_group": "TEST DISTRICT FIELDS",
+   "owner": "Test School District",
+   "name": "NORTH ELEMENTARY (West)",
+   "address": null,
+   "use": "Practice",
+   "base_distances": {
+    "sheet": "60",
+    "feet": [
+     60
+    ],
+    "state": "listed"
+   },
+   "rubber_distances": {
+    "sheet": "Nail Down",
+    "feet": [],
+    "nail_down": true,
+    "state": "nail down, distance not listed"
+   },
+   "bases": {
+    "sheet": "Old",
+    "condition": "old",
+    "double_first": false
+   },
+   "storage": "Job Box",
+   "equipment": {
+    "drag": "Yes",
+    "chalker": "Yes",
+    "chalk": "No",
+    "dig_out_tool": "Yes"
+   },
+   "sheet_comment": null,
+   "notes": [
+    "Chalk shows No on this row; the East comment says its 2nd job box holds chalk for both fields."
+   ],
+   "needs": [
+    {
+     "item": "Sheet shows No for: chalk",
+     "type": "equipment",
+     "source": [
+      "sheet"
+     ]
+    }
+   ],
+   "reservation_spring_2027": {
+    "system": "district",
+    "status": "requested",
+    "requests": [
+     {
+      "id": "100001",
+      "name": "BLS LL NE Weekday Practice",
+      "status": "Pending invoice",
+      "resources_on_request": [
+       "Field NE E",
+       "Field NE W"
+      ],
+      "this_field_is": "Field NE W",
+      "dates_active": 5,
+      "dates_canceled": 1,
+      "notes": [
+       "BLS asked for both fields on 10/30."
+      ]
+     },
+     {
+      "id": "100002",
+      "name": "BLS LL NE Spring Saturdays",
+      "status": "Pending invoice",
+      "resources_on_request": [
+       "Field NE E",
+       "Field NE W"
+      ],
+      "this_field_is": "Field NE W",
+      "dates_active": 2,
+      "dates_canceled": 0
+     }
+    ]
+   },
+   "access_status": "to confirm"
+  },
+  {
+   "id": "hill-turf",
+   "sheet_row": 8,
+   "owner_group": "TEST DISTRICT FIELDS",
+   "owner": "Test School District",
+   "name": "HILL ELEMENTARY - Turf",
+   "address": null,
+   "use": "Game/Practice",
+   "base_distances": {
+    "sheet": "60",
+    "feet": [
+     60
+    ],
+    "state": "listed"
+   },
+   "rubber_distances": {
+    "sheet": "?",
+    "feet": [],
+    "nail_down": false,
+    "state": "unknown"
+   },
+   "bases": {
+    "sheet": "?",
+    "condition": "unknown",
+    "double_first": null
+   },
+   "storage": "No",
+   "equipment": {
+    "drag": "N/A",
+    "chalker": "N/A",
+    "chalk": "N/A",
+    "dig_out_tool": "N/A"
+   },
+   "sheet_comment": null,
+   "notes": [],
+   "needs": [
+    {
+     "item": "Bases, pitching rubber distance unknown (sheet shows ?)",
+     "type": "data",
+     "source": [
+      "sheet"
+     ]
+    }
+   ],
+   "reservation_spring_2027": {
+    "system": "district",
+    "status": "requested",
+    "requests": [
+     {
+      "id": "100003",
+      "name": "BLS LL HT Weekday Practice",
+      "status": "Pending Building Approver's approval",
+      "resources_on_request": [
+       "Hill Turf Field"
+      ],
+      "this_field_is": "Hill Turf Field",
+      "dates_active": 3,
+      "dates_canceled": 0
+     }
+    ]
+   },
+   "access_status": "to confirm",
+   "lights": {
+    "value": "Yes",
+    "source": [
+     "inv"
+    ]
+   }
+  },
+  {
+   "id": "old-field",
+   "sheet_row": 9,
+   "owner_group": "TEST DISTRICT FIELDS",
+   "owner": "Test School District",
+   "name": "OLD ELEMENTARY - 60",
+   "address": null,
+   "use": "Game/Practice",
+   "base_distances": {
+    "sheet": "?",
+    "feet": [],
+    "state": "unknown"
+   },
+   "rubber_distances": {
+    "sheet": "?",
+    "feet": [],
+    "nail_down": false,
+    "state": "unknown"
+   },
+   "bases": {
+    "sheet": "?",
+    "condition": "unknown",
+    "double_first": null
+   },
+   "storage": "No",
+   "equipment": {
+    "drag": "No",
+    "chalker": "No",
+    "chalk": "No",
+    "dig_out_tool": "No"
+   },
+   "sheet_comment": null,
+   "notes": [],
+   "needs": [
+    {
+     "item": "BLS judged it unusable \u2014 what it takes to open it is open",
+     "type": "project",
+     "source": [
+      "sheet"
+     ]
+    },
+    {
+     "item": "No storage or field gear on site",
+     "type": "equipment",
+     "source": [
+      "sheet"
+     ]
+    }
+   ],
+   "reservation_spring_2027": {
+    "system": "district",
+    "status": "released",
+    "requests": [
+     {
+      "id": "100004",
+      "name": "BLS LL OE Weekday Practice",
+      "status": "Canceled",
+      "resources_on_request": [
+       "Field OE E",
+       "Field OE W"
+      ],
+      "this_field_is": "Field OE E + Field OE W",
+      "dates_active": 0,
+      "dates_canceled": 2
+     }
+    ]
+   },
+   "access_status": "to confirm"
+  },
+  {
+   "id": "pond-field",
+   "sheet_row": 11,
+   "owner_group": "NEIGHBORHOOD PARKS",
+   "owner": "Pond HOA",
+   "name": "POND PARK - Pond HOA",
+   "address": null,
+   "use": "Practice",
+   "base_distances": {
+    "sheet": "No",
+    "feet": [],
+    "state": "none listed"
+   },
+   "rubber_distances": {
+    "sheet": "35",
+    "feet": [
+     35
+    ],
+    "nail_down": false,
+    "state": "listed"
+   },
+   "bases": {
+    "sheet": "No",
+    "condition": "none",
+    "double_first": null
+   },
+   "storage": "No",
+   "equipment": {
+    "drag": "No",
+    "chalker": "No",
+    "chalk": "No",
+    "dig_out_tool": "No"
+   },
+   "sheet_comment": null,
+   "notes": [],
+   "needs": [
+    {
+     "item": "Confirm access with BLS & HOA (sheet comment)",
+     "type": "access",
+     "source": [
+      "sheet"
+     ]
+    },
+    {
+     "item": "No storage or field gear on site",
+     "type": "equipment",
+     "source": [
+      "sheet"
+     ]
+    }
+   ],
+   "reservation_spring_2027": {
+    "system": "Pond HOA",
+    "status": "to confirm",
+    "requests": []
+   },
+   "access_status": "to confirm"
+  },
+  {
+   "id": "lions-1",
+   "sheet_row": 13,
+   "owner_group": "LIONS FIELDS",
+   "owner": "Lions",
+   "name": "LIONS PARK #1",
+   "address": null,
+   "use": "Game/Practice",
+   "base_distances": {
+    "sheet": "60, 70",
+    "feet": [
+     60,
+     70
+    ],
+    "state": "listed"
+   },
+   "rubber_distances": {
+    "sheet": "46",
+    "feet": [
+     46
+    ],
+    "nail_down": false,
+    "state": "listed"
+   },
+   "bases": {
+    "sheet": "New (Dbl 1st)",
+    "condition": "new",
+    "double_first": true
+   },
+   "storage": "Storage Room",
+   "equipment": {
+    "drag": "Yes",
+    "chalker": "Yes",
+    "chalk": "2 Bags",
+    "dig_out_tool": "Yes"
+   },
+   "sheet_comment": null,
+   "notes": [],
+   "needs": [
+    {
+     "item": "Settle the Lions contract",
+     "type": "access",
+     "source": [
+      "sheet"
+     ]
+    }
+   ],
+   "reservation_spring_2027": {
+    "system": "Lions",
+    "status": "to confirm",
+    "requests": []
+   },
+   "access_status": "to confirm"
+  }
+ ]
+}

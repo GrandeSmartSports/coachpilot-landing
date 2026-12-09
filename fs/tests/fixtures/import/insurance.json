@@ -1,0 +1,25 @@
+{
+ "at": "2026-12-09T16:53:33.545Z",
+ "steps": [
+  {
+   "k": "insurance-lines",
+   "v": [
+    "Manage Insurance",
+    "Liability Insurance",
+    "Effective From\tEffective Until\tProvider Name\tCoverage Level\tStatus",
+    "1/1/2027\t1/1/2028\tLLB\t$1 Million\t Approved\t Download Insurance Certificate",
+    "1/1/2026\t1/1/2027\tLLB\t$1 Million\t Approved\t Download Insurance Certificate",
+    "1/1/2025\t1/1/2026\tLLB\t$1 Million\t Approved",
+    "Additional Insureds",
+    "Effective From\tEffective Until\tLegal Name\tStatus\tDate Requested\tDate Approved/Rejected",
+    "1/1/2026\t1/1/2027\tTest City River Park Ballfields\t Approved\t10/23/2025\t10/23/2025",
+    "1/1/2026\t1/1/2027\tTest School District Ballfields\t Approved\t10/23/2025\t10/23/2025",
+    "1/1/2026\t1/1/2027\tPond Park\t Approved\t10/23/2025\t10/23/2025",
+    "1/1/2026\t1/1/2027\tFar Away Training Center\t Approved\t1/31/2026\t1/31/2026",
+    "1/1/2025\t1/1/2026\tTest City River Park Ballfields\t Approved\t10/13/2024\t10/13/2024",
+    "Accident Insurance",
+    "1/1/2027\t1/1/2028\tLLB\t Approved\t Download Insurance Certificate"
+   ]
+  }
+ ]
+}

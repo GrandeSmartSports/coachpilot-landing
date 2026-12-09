@@ -11,6 +11,7 @@ const runs = [
   ['design-checks.test.mjs'],
   ['sign-in.test.mjs', 'hosted'], ['sign-in.test.mjs', 'plain'],
   ['board.test.mjs', 'hosted'], ['board.test.mjs', 'plain'],
+  ['import.test.mjs', 'hosted'], ['import.test.mjs', 'plain'],
   ['copy.test.mjs'],
 ];
 let pass = 0, fail = 0, pending = 0, broken = 0;

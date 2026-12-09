@@ -89,3 +89,17 @@ Signed in (first argument the session token; writes take a request number second
 Board side = Scheduler, fields crew, viewer, umpire lead. Coaches, umpires and strangers get `not_allowed` on every
 board call. Errors are plain words: `sign_in`, `not_allowed`, `not_found`, `bad_change`, `bad_value`,
 `nothing_to_change`, `say_why`, `say_what`, `pick_a_kind`, `not_crew`, `not_open`, `still_open`, `pick_an_owner`.
+
+## The import (`scripts/fs-import-fields.mjs`, `fs/lib/import-fields.mjs`)
+
+Loads owners, sites, fields, gear, requests, owner rules, the league's policies, additional insureds, certificates,
+supplies and needs from files read by path in `~/Workspace/ops` (the fields master file, the district's requests and
+dates exports, the Data Center insurance read and the import map, which is design section 7 as data). League data never
+lives in this repo; `fs/tests/fixtures/import` is a made-up league in the same shape.
+
+- Always prints the list first (counts, conflicts and unknowns, then every row). Writes only with `--apply`.
+- Matches on stable keys; only adds rows and fills empty columns ("unknown" counts as empty); never overwrites a value
+  edited in the tool; never deletes; never touches held time. A second run adds nothing.
+- `--preview` (in memory): applies to the throwaway database, proves a second run adds nothing, shows the Status board.
+- `--target live`: the owner's dated OK and `FS_DB_URL`; `--apply` also needs `--approved <saved list>` and refuses if
+  the count signature differs. `--insurance-after <file>` takes a later Data Center add run (the newer 2027 names).
