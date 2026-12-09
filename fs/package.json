@@ -1,0 +1,14 @@
+{
+  "name": "fs-field-scheduler-db",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Fields database layer: numbered SQL files, the runner and its tests (in-memory Postgres).",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "postgres": "3.4.11"
+  }
+}
