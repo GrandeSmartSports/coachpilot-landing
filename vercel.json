@@ -67,6 +67,28 @@
       "permanent": false
     },
     {
+      "source": "/:path(fields(?:/(?!league(?:/|$)|f(?:/|$)|s(?:/|$)|fs-).*)?)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "go.blslittleleague.org"
+        }
+      ],
+      "destination": "https://go.blslittleleague.org/fields/",
+      "permanent": false
+    },
+    {
+      "source": "/fields/:old(coach-invite\\.html|setup\\.html|league-setup\\.html|gc-rollout\\.html|kress-fall-2026\\.html|schedule-cleanup-sept2026\\.html|emails(?:/.*)?|templates(?:/.*)?|ics(?:/.*)?)",
+      "has": [
+        {
+          "type": "host",
+          "value": "go.blslittleleague.org"
+        }
+      ],
+      "destination": "https://go.blslittleleague.org/fields/",
+      "permanent": false
+    },
+    {
       "source": "/fields",
       "destination": "/fields/",
       "permanent": false

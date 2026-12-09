@@ -637,8 +637,16 @@ function coachNoticeEmailHtml(leagueName: string, heading: string, lines: string
 </body></html>`;
 }
 
+// LIGHTS OUT (2026-12-09): the fall tool is closed. Every call (signed out,
+// coach/umpire PIN sign-in, admin PIN, one-tap tokens) answers "closed" with
+// no data and touches nothing. Fall data was exported first to
+// ~/Workspace/ops/bls-field-command/fall-2026-export/. To reopen: set this to
+// false and deploy exactly as DEPLOY.md says (--no-verify-jwt).
+const LIGHTS_OUT = true;
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (LIGHTS_OUT) return json({ ok: false, error: "closed" }, 410);
   const url = new URL(req.url);
   const action = url.searchParams.get("action") ?? "";
 

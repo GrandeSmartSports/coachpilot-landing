@@ -10,9 +10,9 @@ const CLIENT_HEADERS = { apikey: ANON, Authorization: "Bearer " + ANON };
 
 type Check = { name: string; url: string; headers?: Record<string, string>; must: string[] };
 const CHECKS: Check[] = [
-  // Field Command gateway — HEADERLESS on purpose: that is how /fields calls it.
-  { name: "flm-gateway state", url: "https://geigvuysptjvvqanumld.supabase.co/functions/v1/flm-gateway?action=state", must: ['"ok":true', '"settings"'] },
-  { name: "fields page", url: "https://coachpilot.org/fields/", must: ["flm-gateway"] },
+  // 12/9/2026 lights out: the fall gateway answers "closed" on purpose, so it is no longer checked. The fields
+  // address shows the holding note until the spring field scheduler opens; check that note (follows the redirect).
+  { name: "fields holding page", url: "https://coachpilot.org/fields/", must: ["opens for spring"] },
   { name: "cougars hub", url: "https://coachpilot.org/cougars/", must: [] },
   // OnDeck clients send the anon key — mimic that.
   { name: "ondeck gameday", url: "https://geigvuysptjvvqanumld.supabase.co/functions/v1/ondeck-gateway?action=gameday&team_id=e960debc-19c8-44a9-b084-e60d03bebdcc", headers: CLIENT_HEADERS, must: ['"ok":true', '"entries"'] },

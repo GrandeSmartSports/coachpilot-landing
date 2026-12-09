@@ -22,7 +22,15 @@ const HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
 };
 
+// 12/9/2026 lights out (Coach: "hold the old fields put a note and move on"): the fall calendar feed returns an
+// empty calendar, so old subscriptions clear quietly instead of erroring. Set to false and redeploy to reopen.
+const LIGHTS_OUT = true;
+const EMPTY_ICS = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Bonney Lake Sumner Little League//Field scheduler//EN", "X-WR-CALNAME:BLS Little League fields (closed until spring)", "END:VCALENDAR", ""].join("\r\n");
+
 Deno.serve(async (req: Request) => {
+  if (LIGHTS_OUT && req.method !== "OPTIONS") {
+    return new Response(EMPTY_ICS, { status: 200, headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
+  }
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "content-type" } });
   }
