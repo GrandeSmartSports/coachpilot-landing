@@ -13,6 +13,9 @@ const runs = [
   ['board.test.mjs', 'hosted'], ['board.test.mjs', 'plain'],
   ['import.test.mjs', 'hosted'], ['import.test.mjs', 'plain'],
   ['copy.test.mjs'],
+  ['router.test.mjs', 'hosted'], ['router.test.mjs', 'plain'],
+  ['copy-pages.test.mjs'],
+  ['pages.smoke.mjs'],
 ];
 let pass = 0, fail = 0, pending = 0, broken = 0;
 for (const [file, layout] of runs) {

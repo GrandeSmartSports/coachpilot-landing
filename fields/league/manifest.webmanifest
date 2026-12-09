@@ -1,0 +1,14 @@
+{
+  "name": "BLSLL Fields",
+  "short_name": "BLSLL Fields",
+  "description": "The field scheduler: fields, owners and the open needs.",
+  "start_url": "/fields/league/",
+  "scope": "/fields/league/",
+  "display": "standalone",
+  "background_color": "#00013a",
+  "theme_color": "#00013a",
+  "icons": [
+    { "src": "/fields/league/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/fields/league/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
