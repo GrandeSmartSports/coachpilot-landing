@@ -115,6 +115,11 @@
       "source": "/bls/volunteers",
       "destination": "/bls/volunteers/",
       "permanent": false
+    },
+    {
+      "source": "/bls/registration",
+      "destination": "/bls/registration/",
+      "permanent": false
     }
   ],
   "rewrites": [
