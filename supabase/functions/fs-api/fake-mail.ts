@@ -1,7 +1,7 @@
 // A local stand-in for the league mailbox: tests and the local preview only. Nothing leaves the machine; every
 // message is kept in memory so a test (or the preview's sign-in helper) can read the code it carried.
 
-import { leagueFrom, type LeagueMailer, type LeagueMessage, type SendResult } from "../_shared/league-mail.ts";
+import { leagueFrom, type LeagueMailer, type LeagueMessage, type SendResult } from "./lib/league-mail.ts";
 
 export type FakeMailer = LeagueMailer & { sent: LeagueMessage[]; lastCode: (to: string) => string | null; down: boolean };
 

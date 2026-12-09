@@ -115,10 +115,19 @@ export async function up(driver, { dir = DB_DIR, apiRole, log = () => {} } = {})
   return { applied: files.map((f) => f.name) };
 }
 
+// How postgres.js sends values, made to match the in-memory engine the tests prove: a string given for a json or
+// jsonb value is already JSON text and goes as is (postgres.js would JSON.stringify it again and store a JSON
+// string), and a string given for a date or time goes as written (postgres.js would read it as this Mac's local
+// time and send it in UTC). Found by the Postgres 17 run (fs/tests/pg17.mjs). Parsing is postgres.js's own.
+export const PG_TYPES = {
+  json: { to: 114, from: [114, 3802], serialize: (x) => (typeof x === 'string' ? x : JSON.stringify(x)), parse: (x) => JSON.parse(x) },
+  date: { to: 1184, from: [1082, 1114, 1184], serialize: (x) => (x instanceof Date ? x.toISOString() : String(x)), parse: (x) => new Date(x) },
+};
+
 // The live connection, by hand only (scripts/fs-db.mjs --target live). The driver lives in fs/node_modules.
 export async function liveConnect(url) {
   const { default: postgres } = await import('postgres');
-  return postgres(url, { max: 1, onnotice: () => {} });
+  return postgres(url, { max: 1, onnotice: () => {}, types: PG_TYPES });
 }
 
 // A fresh in-memory database with the extensions and roles the hosted project has.

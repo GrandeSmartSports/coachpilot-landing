@@ -15,6 +15,7 @@ const runs = [
   ['copy.test.mjs'],
   ['router.test.mjs', 'hosted'], ['router.test.mjs', 'plain'],
   ['copy-pages.test.mjs'],
+  ['ops.test.mjs'],
   ['pages.smoke.mjs'],
 ];
 let pass = 0, fail = 0, pending = 0, broken = 0;

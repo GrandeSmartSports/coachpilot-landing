@@ -505,10 +505,15 @@ create function fs.need_card(p_need uuid, p_today date, p_person uuid) returns j
            'fields', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'park', f.park)
                                                 order by f.park, f.sort, f.name), '[]'::jsonb)
                         from fs.need_fields nf join fs.fields f on f.id = nf.field_id where nf.need_id = n.id),
+           -- A field on the need's own site is named by its field name only, and left out when the site has one field
+           -- or the field is just "Field" (the site's name already says where).
            'where', nullif(concat_ws(' · ', o.name, si.name,
                       (select string_agg(case when f.site_id = si.id then f.name else f.park || ' ' || f.name end, ', '
                                          order by f.park, f.sort, f.name)
-                         from fs.need_fields nf join fs.fields f on f.id = nf.field_id where nf.need_id = n.id)), ''),
+                         from fs.need_fields nf join fs.fields f on f.id = nf.field_id
+                        where nf.need_id = n.id
+                          and not (f.site_id = si.id
+                                   and (f.name = 'Field' or (select count(*) from fs.fields f2 where f2.site_id = si.id) = 1)))), ''),
            'assigned', case when a.id is not null then jsonb_build_object('id', a.id, 'name', a.name) end,
            'note', n.note, 'closed_note', n.closed_note, 'source', n.source,
            'last', (select jsonb_build_object('what', e.what, 'note', e.note, 'at', e.at, 'by', pe.name)
@@ -640,8 +645,9 @@ begin
   if v_pol.id is not null then
     select * into v_prev from fs.insurance_policies where covers_from < v_pol.covers_from order by covers_from desc limit 1;
     select count(*) filter (where status in ('requested','approved','delivered')),
-           count(*) filter (where status in ('to_decide','add'))
-      into v_n, v_m from fs.insured_names where policy_id = v_pol.id;
+           count(*) filter (where status in ('to_decide','add')),
+           count(*) filter (where status = 'delivered')
+      into v_n, v_m, v_k from fs.insured_names where policy_id = v_pol.id;
     if v_n = 0 then
       v_text := v_pol.year || ' additional insureds: none added.';
       if v_prev.id is not null then
@@ -655,6 +661,11 @@ begin
     elsif v_m > 0 then
       v_lines := v_lines || fs.status_line('insured_names', 'amber',
                    v_pol.year || ' additional insureds: ' || v_n || ' added, ' || v_m || ' still to do.', 'owners', v_pol.id);
+    elsif v_k < v_n then
+      -- Every name added; certificates still to reach the owners (Delivered on the Owners tab).
+      v_lines := v_lines || fs.status_line('insured_names', case when v_pol.covers_from - v_today <= 30 then 'amber' else 'info' end,
+                   v_pol.year || ' additional insureds: all ' || v_n || ' added, '
+                   || case when v_k = 0 then 'none delivered yet.' else v_k || ' delivered.' end, 'owners', v_pol.id);
     end if;
     v_lines := v_lines || fs.status_line('policy', case when v_pol.status = 'approved' then 'info' else 'amber' end,
                                          fs.policy_card(v_pol.id) ->> 'text', 'owners', v_pol.id);
@@ -873,7 +884,7 @@ begin
   by_kind as (
     select p.kind, count(*) as n,
            jsonb_agg(fs.need_card(p.id, v_today, v_me)
-                     order by (p.status in ('open','doing') and p.due_on < v_today) desc, p.due_on nulls last, p.ref) as needs
+                     order by coalesce(p.status in ('open','doing') and p.due_on < v_today, false) desc, p.due_on nulls last, p.ref) as needs
       from picked p group by p.kind)
   select jsonb_build_object(
     'chip', p_chip, 'today', v_today,

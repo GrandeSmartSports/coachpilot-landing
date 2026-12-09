@@ -88,6 +88,11 @@
    "notes": "Owner to confirm. BLS has talked with them."
   }
  ],
+ "contacts_owners": {
+  "Test School District": ["district"],
+  "Test City (River Park)": ["city"],
+  "Lions and Pond (shared)": ["lions", "hoa"]
+ },
  "sites": [
   {
    "key": "river-park",

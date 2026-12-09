@@ -2,7 +2,7 @@
 // hash (fs_api.start_sign_in), and the code goes out at once through the league mail driver, never through the
 // message queue. The page gets the same answer whether or not the email is on file.
 
-import type { LeagueMessage } from "../_shared/league-mail.ts";
+import type { LeagueMessage } from "./lib/league-mail.ts";
 
 // Six digits, every value equally likely (rejection sampling on a 32 bit random number).
 export function sixDigits(): string {

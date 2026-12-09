@@ -75,9 +75,12 @@ export function toast(text) {
   toastTimer = setTimeout(() => t.remove(), 2600);
 }
 
-// A bottom sheet. build(el, close) fills it and wires its buttons.
+// A bottom sheet. build(el, close) fills it and wires its buttons. A toast still showing goes first, so it never
+// sits over the sheet's Save button.
 export function sheet(build) {
   closeSheet();
+  clearTimeout(toastTimer);
+  document.querySelector('.toast')?.remove();
   const scrim = document.createElement('div');
   scrim.className = 'scrim';
   scrim.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div><div class="in"></div></div>';

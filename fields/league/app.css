@@ -280,6 +280,10 @@ h2.sec .n { font: 700 12px/1 var(--body); color: var(--muted); }
 .listrow .body > .t, .listrow .body > .m { display: block; }
 .listrow .t .m { font-weight: 500; }
 .listrow[disabled] { cursor: default; color: inherit; opacity: 1; }
+.contact .links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 3px; }
+.contact a, .contacts .m a { color: var(--red-ink); font-weight: 600; font-size: 13.5px; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.contacts .listrow .body > .pill { margin-bottom: 2px; }
+.contacts .addc { margin-top: 8px; }
 .need .body > .t, .need .body > .m, .need .body > .pills { display: block; }
 .need .body > .pills { display: flex; }
 .owner .ins .pill { border: 0; cursor: pointer; }

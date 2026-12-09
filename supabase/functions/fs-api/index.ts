@@ -12,7 +12,7 @@
 
 import { makeHandler } from "./core.ts";
 import { postgrestRpc } from "./rpc-postgrest.ts";
-import { leagueMail } from "../_shared/league-mail.ts";
+import { leagueMail } from "./lib/league-mail.ts";
 
 const env = (k: string) => Deno.env.get(k) || "";
 const ready = env("SUPABASE_URL") && env("FS_DB_KEY") && env("FS_MAIL_USER");

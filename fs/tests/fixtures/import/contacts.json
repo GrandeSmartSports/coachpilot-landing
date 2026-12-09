@@ -1,0 +1,48 @@
+{
+ "_about": "Made-up owner contacts in the shape of the league's owner contacts file. No real name, address or number.",
+ "owners": [
+  {
+   "owner": "Test School District",
+   "source": "Test district booking page",
+   "contacts": [
+    {
+     "name": "Pat Builder",
+     "role": "Facilities scheduling",
+     "email": "pat.builder@example.org"
+    },
+    {
+     "name": "Fields Desk",
+     "role": "Shared district mailbox \u2014 BLS requests",
+     "email": "fields@example.org",
+     "phone": "555-0100",
+     "hours": "Mon to Fri 8 to 4"
+    }
+   ],
+   "system": "TestBook: https://book.example.org"
+  },
+  {
+   "owner": "Test City (River Park)",
+   "contacts": [
+    {
+     "name": "Robin Parks",
+     "role": "Parks desk",
+     "phone": "555-0111"
+    }
+   ]
+  },
+  {
+   "owner": "Lions and Pond (shared)",
+   "contacts": [],
+   "note": "Contact needed"
+  },
+  {
+   "owner": "Nobody We Know",
+   "contacts": [
+    {
+     "name": "Lost Person",
+     "email": "lost@example.org"
+    }
+   ]
+  }
+ ]
+}

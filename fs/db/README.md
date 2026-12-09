@@ -6,6 +6,8 @@ Numbered SQL files for the field scheduler's database: schema `fs` for tables, s
 - **Live server:** Postgres 17.6 (read Dec 8, 2026). Extensions live in their own schema there, while every `fs_api`
   call pins `search_path = fs, pg_temp`; the tests build both ways (`hosted` and `plain`).
 - **Tests:** an in-memory Postgres (PGlite 0.6.3). `npm --prefix fs test`. No league data: every test name is made up.
+  `npm --prefix fs run test:pg17` runs the design checks, sign-in, board, import and router tests again on a
+  throwaway real Postgres 17 (Homebrew `postgresql@17`, unix socket only, time zone UTC as hosted).
 - **Runner:** `node scripts/fs-db.mjs up` (in memory) or `plan`. `--target live` refuses without the owner's dated OK
   and the settings below. Never `supabase/migrations/`.
 
@@ -59,6 +61,7 @@ Numbered SQL files for the field scheduler's database: schema `fs` for tables, s
 | 201_needs.sql | needs, need_fields, need_events | new |
 | 202_insurance.sql | the league's policies and its additional insureds; Delivered writes the certificate | new |
 | 203_board_api.sql | the board reads and edits | new |
+| 204_owner_contacts.sql | owner contacts: several per owner, board side only; add and change by Scheduler and fields crew | new (owner's request, Dec 9) |
 
 `fs.schema_log` (which files are applied, with checksums) is made by the runner before the first file.
 
@@ -84,6 +87,8 @@ Signed in (first argument the session token; writes take a request number second
 | `edit_field`, `edit_site`, `edit_gear(field, item, changes)` | Scheduler, fields crew | the change before and after, the fresh form |
 | `add_need(need)`, `work_need(need, action, note, changes)` | Scheduler, fields crew | the need card |
 | `edit_owner`, `set_permit`, `add_certificate`, `set_certificate`, `set_insured_name`, `add_insured_name` | Scheduler | |
+| `owner_contacts` | board side | every owner with its current contacts, `needed` when it has none, `can_edit` |
+| `add_owner_contact(owner, contact)`, `edit_owner_contact(contact, changes)` | Scheduler, fields crew | the contact; "No longer the contact" is `active: false`, never a delete |
 | `site_page`, `show_codes`, `report_problem`, `work_issue`, `close_field`, ... | as the design says | unchanged design calls |
 
 Board side = Scheduler, fields crew, viewer, umpire lead. Coaches, umpires and strangers get `not_allowed` on every
@@ -97,9 +102,12 @@ supplies and needs from files read by path in `~/Workspace/ops` (the fields mast
 dates exports, the Data Center insurance read and the import map, which is design section 7 as data). League data never
 lives in this repo; `fs/tests/fixtures/import` is a made-up league in the same shape.
 
-- Always prints the list first (counts, conflicts and unknowns, then every row). Writes only with `--apply`.
+- Always prints the list first (counts, conflicts and unknowns, then every row). Writes only with `--write` (`--apply`
+  is the same).
 - Matches on stable keys; only adds rows and fills empty columns ("unknown" counts as empty); never overwrites a value
   edited in the tool; never deletes; never touches held time. A second run adds nothing.
 - `--preview` (in memory): applies to the throwaway database, proves a second run adds nothing, shows the Status board.
-- `--target live`: the owner's dated OK and `FS_DB_URL`; `--apply` also needs `--approved <saved list>` and refuses if
-  the count signature differs. `--insurance-after <file>` takes a later Data Center add run (the newer 2027 names).
+- `--target live`: the owner's dated OK and `FS_DB_URL`; `--write` also needs `--approved <saved list>` and refuses if
+  the signature differs: the counts and a hash of every row, so a list with the same counts but other rows is refused.
+- Sources by default (`OPS_SOURCES`): the Dec 9 Data Center read, the Dec 9 add run (all 13 additional insureds
+  Approved for 2027; `--insurance-after none` leaves it out) and the owner contacts file (`--contacts none`).

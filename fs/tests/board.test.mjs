@@ -329,7 +329,8 @@ ok('a new name for 2027 starts To decide', added.name.status === 'to_decide' && 
 
 // ---------- needs ----------
 const an = await call('add_need', T.crew, U(), JSON.stringify({ title: 'Confirm the gate', kind: 'access', site_id: SI.lions, fields: [F.l1], due_on: '2026-12-20' }));
-ok('Add a need: crew, with a site, a field and a due date', an.need.status === 'open' && an.need.where === 'Lions Park · 1' && an.need.source === 'Added in the tool');
+ok('Add a need: crew, with a site, a field and a due date (a one-field site is named alone)', an.need.status === 'open' && an.need.where === 'Lions Park'
+   && an.need.fields.length === 1 && an.need.source === 'Added in the tool', an.need.where);
 ok('Add a need: a title and a kind are needed', (await attempt('add_need', T.crew, [{ kind: 'gear' }]))?.includes('say_what')
    && (await attempt('add_need', T.crew, [{ title: 'x' }]))?.includes('pick_a_kind'));
 const w = (tok, id, action, note = null, changes = null) => call('work_need', tok, U(), id, action, note, changes ? JSON.stringify(changes) : null);
@@ -388,5 +389,83 @@ const everyText = JSON.stringify([await status(), await call('fields_list', T.sc
   await call('needs_list', T.sched, 'all', NOW), await call('field_board', T.sched, F.ne, NOW), await call('edit_form', T.sched, 'field', F.ne)]);
 ok('no em or en dash in anything the board returns', !/[–—]/.test(everyText));
 ok('never "BLS" alone, never the old tool names', !/\bBLS\b(?! Little League)/.test(everyText) && !/Field Command|CoachPilot|Field Master/i.test(everyText));
+
+// ---------- the needs list order and where a need is ----------
+await call('add_need', T.sched, U(), JSON.stringify({ title: 'Undated insurance need', kind: 'insurance' }));
+const insList = (await call('needs_list', T.sched, 'open', NOW)).kinds.find((k) => k.kind === 'insurance').needs.map((n) => n.title);
+ok('Needs: a need with no due date sorts after the dated ones', insList[0] === 'Add the district as a 2027 additional insured'
+   && insList[insList.length - 1] === 'Undated insurance need', JSON.stringify(insList));
+const pondNeed = await call('add_need', T.sched, U(), JSON.stringify({ title: 'Rake the pond infield', kind: 'upkeep', site_id: SI.pond, fields: [F.pond] }));
+ok('Need location: a field named "Field" on its own site is left out', pondNeed.need.where === 'Pond Park', pondNeed.need.where);
+const westNeed = await call('add_need', T.sched, U(), JSON.stringify({ title: 'Rake West', kind: 'upkeep', site_id: SI.north, fields: [F.nw] }));
+ok('Need location: on a site with several fields the field is named', westNeed.need.where === 'North Elementary · West', westNeed.need.where);
+
+// ---------- Status: every 2027 name added ----------
+await q(`update fs.insured_names set status = 'approved', approved_on = '2026-12-09', delivered_on = null where policy_id = $1`, [POL.y27]);
+const n27 = Number(await val(`select count(*) from fs.insured_names where policy_id = $1`, [POL.y27]));
+const allAdded = line(await status(), 'insured_names');
+ok('Status: every 2027 name added, none delivered: amber "all N added, none delivered yet."', allAdded.length === 1
+   && allAdded[0].text === `2027 additional insureds: all ${n27} added, none delivered yet.` && allAdded[0].level === 'amber', JSON.stringify(allAdded));
+ok('Status: the same line is info more than 30 days before the policy starts',
+   line(await status(T.sched, '2026-11-15 09:00'), 'insured_names')[0]?.level === 'info');
+await call('set_insured_name', T.sched, U(), N.c27, JSON.stringify({ status: 'delivered', delivered_on: '2026-12-12' }));
+ok('Status: one delivered: "all N added, 1 delivered."', line(await status(), 'insured_names')[0]?.text === `2027 additional insureds: all ${n27} added, 1 delivered.`);
+for (const r of await q(`select id, owner_id from fs.insured_names where policy_id = $1 and status <> 'delivered'`, [POL.y27])) {
+  if (r.owner_id) await call('set_insured_name', T.sched, U(), r.id, JSON.stringify({ status: 'delivered', delivered_on: '2026-12-12' }));
+  else await q(`update fs.insured_names set status = 'not_needed' where id = $1`, [r.id]);
+}
+ok('Status: all delivered: the line goes away', line(await status(), 'insured_names').length === 0);
+
+// ---------- owner contacts (fs/db/204): board side only ----------
+const ocs = (tok = T.viewer) => call('owner_contacts', tok);
+for (const who of ['coach', 'ump', 'stranger']) {
+  ok(`Contacts: a ${who} is refused`, (await err(`select fs_api.owner_contacts($1)`, [T[who]]))?.includes('not_allowed'));
+}
+const nOwners = Number(await val(`select count(*) from fs.owners`));
+let oc0 = await ocs();
+ok('Contacts: every owner listed, each "needed" while it has none; a viewer reads but cannot change', oc0.owners.length === nOwners
+   && oc0.owners.every((o) => o.needed && o.contacts.length === 0) && oc0.needed === nOwners && oc0.can_edit === false);
+ok('Contacts: the crew and the Scheduler may change them, the umpire lead may not', (await ocs(T.crew)).can_edit === true
+   && (await ocs(T.sched)).can_edit === true && (await ocs(T.umplead)).can_edit === false);
+const rqc = U();
+const pat = JSON.stringify({ name: 'Pat Facilities', role: 'Facilities scheduling', email: 'pat.facilities@example.org', phone: '555-0100' });
+const c1 = await call('add_owner_contact', T.crew, rqc, O.district, pat);
+const c1b = await call('add_owner_contact', T.crew, rqc, O.district, pat);
+ok('Contacts: the crew adds one; a repeated tap adds once', c1.contact.name === 'Pat Facilities' && JSON.stringify(c1) === JSON.stringify(c1b)
+   && Number(await val(`select count(*) from fs.owner_contacts`)) === 1);
+const addLog = await one(`select person_id, detail from fs.log where action = 'contact_added' and subject = $1`, [c1.contact.id]);
+ok('Contacts: the add is logged with who and what', addLog?.person_id === P.crew && addLog.detail.after.email === 'pat.facilities@example.org');
+oc0 = await ocs();
+const dist = oc0.owners.find((o) => o.id === O.district);
+ok('Contacts: the district shows its contact and is no longer "needed"', dist.contacts.length === 1 && dist.needed === false && oc0.needed === nOwners - 1);
+const cTries = [['add_owner_contact', [O.city, { name: 'X' }]], ['edit_owner_contact', [c1.contact.id, { phone: '555-0199' }]]];
+for (const who of ['viewer', 'umplead', 'coach', 'stranger']) {
+  let refused = 0;
+  for (const [fn, args] of cTries) if ((await attempt(fn, T[who], args))?.match(/not_allowed|sign_in/)) refused++;
+  ok(`Contacts: a ${who} may not add or change one`, refused === cTries.length, String(refused));
+}
+ok('Contacts: a contact needs a name', (await attempt('add_owner_contact', T.crew, [O.city, { email: 'a@example.org' }]))?.includes('say_what'));
+ok('Contacts: a bad email is refused in plain words', (await attempt('add_owner_contact', T.crew, [O.city, { name: 'Y', email: 'not an email' }]))?.includes('bad_value'));
+ok('Contacts: a fact that is not on a contact is refused', (await attempt('edit_owner_contact', T.crew, [c1.contact.id, { owner_id: O.city }]))?.includes('bad_change'));
+ok('Contacts: an empty change is refused', (await attempt('edit_owner_contact', T.crew, [c1.contact.id, {}]))?.includes('nothing_to_change'));
+const ed = await call('edit_owner_contact', T.sched, U(), c1.contact.id, JSON.stringify({ phone: '555-0199', note: 'Mornings' }));
+ok('Contacts: the Scheduler changes one; logged before and after', ed.contact.phone === '555-0199'
+   && JSON.stringify(ed.changed.before) === '{"note":null,"phone":"555-0100"}' && ed.changed.after.phone === '555-0199');
+await call('edit_owner_contact', T.crew, U(), c1.contact.id, JSON.stringify({ active: false }));
+const oc1 = await ocs();
+ok('Contacts: "No longer the contact" takes it off the card and keeps the row', oc1.owners.find((o) => o.id === O.district).needed === true
+   && Number(await val(`select count(*) from fs.owner_contacts where not active`)) === 1);
+await call('edit_owner_contact', T.crew, U(), c1.contact.id, JSON.stringify({ active: true }));
+const coachSide = JSON.stringify((await one(`select fs_api.site_page($1,$2,$3) r`, [T.coach, SI.north, NOW])).r);
+ok('Contacts: the coach side site page never carries a contact', !coachSide.includes('pat.facilities@example.org') && !coachSide.includes('Pat Facilities'));
+const readers = (await q(`select n.nspname || '.' || p.proname as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                           where n.nspname in ('fs','fs_api') and p.prosrc ilike '%owner_contacts%' order by 1`)).map((r) => r.f);
+ok('Contacts: only the contact calls read the table (no coach side call does)',
+   JSON.stringify(readers) === JSON.stringify(['fs.contact_card', 'fs_api.add_owner_contact', 'fs_api.edit_owner_contact', 'fs_api.owner_contacts']), JSON.stringify(readers));
+const cr = await one(`select has_table_privilege('${API_ROLE}','fs.owner_contacts','select') t, has_function_privilege('${API_ROLE}','fs_api.owner_contacts(text)','execute') f,
+  has_function_privilege('anon','fs_api.owner_contacts(text)','execute') a`);
+ok('Contacts: rights: the API role runs the calls, reads no table; anon runs nothing', !cr.t && cr.f && !cr.a);
+const contactText = JSON.stringify(await ocs(T.sched));
+ok('Contacts: no em or en dash and never "BLS" alone in what the call returns', !/[\u2013\u2014]/.test(contactText) && !/\bBLS\b(?! Little League)/.test(contactText));
 
 rep.done();

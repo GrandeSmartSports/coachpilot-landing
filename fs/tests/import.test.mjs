@@ -3,13 +3,13 @@
 // Part 2 runs only on the Mac that holds the real files in ~/Workspace/ops (pending elsewhere): the counts and the
 // design section 7 corrections, read from the import map's "checks", so no league data is written in this repo.
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, existsSync, utimesSync, rmSync } from 'node:fs';
-import { tmpdir, homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { freshDb, reporter, U } from './lib.mjs';
 import { pgliteDriver } from '../lib/runner.mjs';
-import { loadSources, buildModel, planImport, applyImport, formatList, countSignature, cleanText } from '../lib/import-fields.mjs';
+import { loadSources, buildModel, planImport, applyImport, formatList, countSignature, cleanText, OPS_SOURCES } from '../lib/import-fields.mjs';
 
 const rep = reporter('import');
 const ok = rep.ok;
@@ -25,7 +25,7 @@ const work = mkdtempSync(join(tmpdir(), 'fs-import-'));
 cpSync(FIX, work, { recursive: true });
 const fx = (extra = {}) => ({
   master: join(work, 'master.json'), requests: join(work, 'requests.csv'), occurrences: join(work, 'occurrences.csv'),
-  insurance: join(work, 'insurance.json'), map: join(work, 'map.json'), ...extra,
+  insurance: join(work, 'insurance.json'), map: join(work, 'map.json'), contacts: join(work, 'contacts.json'), ...extra,
 });
 const totals = (r) => Object.values(r.counts()).reduce((a, x) => ({ add: a.add + x.add, fill: a.fill + x.fill }), { add: 0, fill: 0 });
 
@@ -41,7 +41,9 @@ async function importedText(q) {
     union all select title from fs.needs union all select note from fs.needs union all select source from fs.needs
     union all select note from fs.need_events union all select note from fs.insured_names
     union all select note from fs.insurance_policies union all select source from fs.insurance_policies
-    union all select item from fs.supplies union all select place from fs.supplies`);
+    union all select item from fs.supplies union all select place from fs.supplies
+    union all select name from fs.owner_contacts union all select role from fs.owner_contacts
+    union all select note from fs.owner_contacts union all select source from fs.owner_contacts`);
   return rows.map((r) => r.t).filter((t) => t != null);
 }
 
@@ -79,6 +81,19 @@ async function session(q, val, email, role) {
   ok('the list shows needs with their fields', /\+ No storage or field gear on site\n\s+Where: Old Field, Pond Field\./.test(list), list.slice(list.indexOf('NEEDS')));
   ok('the list has no em or en dash and no "BLS" alone', !dashes.test(list) && !blsAlone.test(list));
   ok('the list ends with the count signature', list.trim().endsWith(countSignature(dry)));
+  ok('the list shows each owner\'s contacts, and "Contact needed" where there are none', /OWNER CONTACTS \(4;/.test(list)
+    && /\+ Pat Builder, Facilities scheduling, pat\.builder@example\.org/.test(list) && /Pond HOA: Contact needed/.test(list)
+    && /Test Lions Club: Contact needed/.test(list), list.slice(list.indexOf('OWNER CONTACTS'), list.indexOf('SUPPLIES')));
+  ok('a contacts group that matches no owner is a conflict, not imported', model.conflicts.some((x) => /Owner contacts for "Nobody We Know" match no owner/.test(x)));
+  {
+    // Same counts, different rows: the signature differs, so a live write refuses a list the owner did not read.
+    const other = structuredClone(model);
+    other.names = other.names.map((x) => (x.year === 2027 ? { ...x, status: 'approved' } : x));
+    const repOther = await planImport(db, other);
+    const counts = (s) => s.replace(/ rows=.*$/, '');
+    ok('signature: same counts with other rows signs differently', counts(countSignature(repOther)) === counts(countSignature(dry))
+      && countSignature(repOther) !== countSignature(dry) && / rows=[0-9a-f]{16}$/.test(countSignature(dry)));
+  }
 
   // Write.
   const wrote = await applyImport(db, model);
@@ -134,6 +149,15 @@ async function session(q, val, email, role) {
   ok('bags are yes with a count; job boxes count', G['lions-1 chalk'].qty === 2 && G['north-east job_box'].qty === 2 && G['north-east chalk'].kept_in === 'Job box 2');
   ok('the map\'s gear corrections', G['north-west chalk'].state === 'shared' && G['north-west chalk'].kept_in === 'Job box 2, East field'
     && G['river-2-turf bases'].kept_in === 'River shed' && G['pond-field job_box'].state === 'no');
+
+  const CT = Object.fromEntries((await q(`select c.key, to_jsonb(c) j, o.name owner from fs.owner_contacts c join fs.owners o on o.id = c.owner_id`)).map((r) => [r.key, { ...r.j, owner: r.owner }]));
+  ok('owner contacts: 4 rows, each on its owner, with a stable key', Object.keys(CT).length === 4
+    && CT['contact-district-pat-builder']?.owner === 'Test School District' && CT['contact-city-robin-parks']?.phone === '555-0111', JSON.stringify(Object.keys(CT)));
+  ok('owner contacts: hours go in the note; dash and "BLS" cleaned in a role', CT['contact-district-fields-desk']?.note === 'Hours: Mon to Fri 8 to 4'
+    && CT['contact-district-fields-desk']?.role === 'Shared district mailbox, BLSLL requests', JSON.stringify(CT['contact-district-fields-desk']));
+  ok('owner contacts: the booking system is one line', CT['contact-district-testbook']?.role === 'Booking system' && CT['contact-district-testbook']?.note === 'https://book.example.org');
+  ok('owner contacts: the group source is kept; none made by a person', CT['contact-district-pat-builder']?.source === 'Test district booking page'
+    && CT['contact-city-robin-parks']?.source === 'Owner contacts list, Dec 9' && Object.values(CT).every((x) => x.made_by === null && x.active));
 
   const site = await one(`select owner_contact from fs.sites where key = 'north-elementary'`);
   ok('the approving users are the crew-only fix-it contact', site.owner_contact === 'Approvers in the district system: Pat Builder, Sam Scheduler (Dec 6 export)', site.owner_contact);
@@ -208,6 +232,13 @@ async function session(q, val, email, role) {
   const r1 = await one(`select base_feet, notes from fs.fields where key = 'river-1'`);
   ok('a field edited in the tool keeps its value on a re-run', JSON.stringify(r1.base_feet) === '[60,70]' && r1.notes === 'Checked by the crew');
   ok('gear edited in the tool keeps its count', +(await val(`select g.qty from fs.field_gear g join fs.fields f on f.id = g.field_id where f.key = 'lions-1' and g.item = 'chalk'`)) === 5);
+  await val(`select fs_api.edit_owner_contact($1, $2, (select id from fs.owner_contacts where key = 'contact-city-robin-parks'), $3::jsonb)`,
+    [crew, U(), '{"phone":"555-0199","note":"Call mornings"}']);
+  await val(`select fs_api.edit_owner_contact($1, $2, (select id from fs.owner_contacts where key = 'contact-district-pat-builder'), '{"active":false}'::jsonb)`, [crew, U()]);
+  await applyImport(db, model);
+  const rp = await one(`select phone, note from fs.owner_contacts where key = 'contact-city-robin-parks'`);
+  ok('a contact edited in the tool keeps its values on a re-run; a retired one stays retired', rp.phone === '555-0199' && rp.note === 'Call mornings'
+    && (await val(`select active from fs.owner_contacts where key = 'contact-district-pat-builder'`)) === false);
   ok('a request status changed in the tool stays', await (async () => {
     await q(`update fs.permits set status = 'approved' where key = 'pond-hoa'`);
     await applyImport(db, model);
@@ -262,12 +293,16 @@ async function session(q, val, email, role) {
   rmSync(join(work, 'dc-add-insureds-test.json'));
 
   // The command line: a dry run with the in-memory proof; live refuses without the dated OK and the URL.
-  const args = ['--master', fx().master, '--requests', fx().requests, '--occurrences', fx().occurrences, '--insurance', fx().insurance, '--map', fx().map];
+  const args = ['--master', fx().master, '--requests', fx().requests, '--occurrences', fx().occurrences, '--insurance', fx().insurance, '--map', fx().map,
+    '--contacts', fx().contacts, '--insurance-after', 'none'];
   const out = join(work, 'dry-run.txt');
   const cli = spawnSync(process.execPath, [SCRIPT, ...args, '--preview', '--out', out], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
   ok('CLI dry run: exit 0, saved, nothing written, second run adds nothing', cli.status === 0 && existsSync(out)
     && /DRY RUN\. Nothing was written\./.test(cli.stdout) && /A second run on top adds 0 rows and fills 0 columns\./.test(cli.stdout), cli.stderr + cli.stdout.slice(-400));
   ok('CLI dry run shows the Status preview', /STATUS BOARD PREVIEW/.test(cli.stdout) && /red\s+Test School District: certificate runs out Fri Jan 1\./.test(cli.stdout));
+  const w = spawnSync(process.execPath, [SCRIPT, ...args, '--write'], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
+  ok('CLI: --write is the same as --apply (here: the in-memory database)', w.status === 0 && /IN MEMORY CHECK/.test(w.stdout) && /the same list as above: yes/.test(w.stdout), w.stderr);
+  ok('CLI: the list names the contacts file it read', /owner contacts\s+.*contacts\.json \(4 owner groups\)/.test(cli.stdout));
   const live1 = spawnSync(process.execPath, [SCRIPT, ...args, '--target', 'live'], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
   ok('CLI live refuses without the dated OK', live1.status === 3 && /refused/.test(live1.stdout));
   const today = new Date().toISOString().slice(0, 10);
@@ -279,14 +314,7 @@ async function session(q, val, email, role) {
 
 // ---------- part 2: the real files, on this Mac only ----------
 {
-  const OPS = join(homedir(), 'Workspace', 'ops');
-  const real = {
-    master: join(OPS, 'bls-fields/master-plan-2026-12/fields-master.json'),
-    requests: join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-requests-from-2027-01-01.csv'),
-    occurrences: join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-occurrences-2027-01-01-to-2027-07-31.csv'),
-    insurance: join(OPS, 'bls-volunteers/datacenter/dc-insurance-2026-12-09.json'),
-    map: join(OPS, 'bls-field-command/plan-2026-12-05/preseason-import-map.json'),
-  };
+  const real = OPS_SOURCES;
   if (!Object.values(real).every((p) => existsSync(p))) {
     rep.pending('real files: counts, corrections, re-run, crew edit kept, Status lines', 'the league files are only on the build Mac');
   } else {
@@ -319,7 +347,9 @@ async function session(q, val, email, role) {
     const nm = await q(`select p.year, count(*)::int n, count(*) filter (where n.status in ('requested','approved','delivered'))::int added
                           from fs.insured_names n join fs.insurance_policies p on p.id = n.policy_id group by p.year`);
     const y = (yr) => nm.find((r) => r.year === yr) || { n: 0, added: 0 };
-    ok('real files: 2026 names as history, 2027 none added', y(2026).n === K.names_2026 && y(2027).n === K.names_2027 && y(2027).added === K.names_2027_added, JSON.stringify(nm));
+    ok('real files: 2026 names as history, 2027 as the newest Data Center run', y(2026).n === K.names_2026 && y(2027).n === K.names_2027 && y(2027).added === K.names_2027_added, JSON.stringify(nm));
+    const ct = await one(`select (select count(*) from fs.owner_contacts) n, (select count(*) from fs.owners o where not exists (select 1 from fs.owner_contacts c where c.owner_id = o.id)) needed`);
+    ok('real files: owner contacts, and owners with "Contact needed"', +ct.n === K.owner_contacts && +ct.needed === K.owners_contact_needed, JSON.stringify(ct));
     for (const [key, want] of Object.entries(K.fields_by_key)) {
       const f = await one(`select to_jsonb(f) j, si.key site, o.name owner from fs.fields f join fs.sites si on si.id = f.site_id
                              join fs.owners o on o.id = si.owner_id where f.key = $1`, [key]);

@@ -13,8 +13,9 @@ const OLD = /Field Command|CoachPilot|Field Master/i;
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 
 const page = walk(join(ROOT, 'fields/league')).filter((p) => /\.(html|css|js|webmanifest)$/.test(p));
-const fns = [...walk(join(ROOT, 'supabase/functions/fs-api')), join(ROOT, 'supabase/functions/_shared/league-mail.ts')];
-const lib = ['fs/lib/preview.mjs', 'fs/lib/pglite-rpc.mjs', 'fs/lib/ts-functions.mjs', 'scripts/fs-preview.mjs'].map((p) => join(ROOT, p));
+const fns = walk(join(ROOT, 'supabase/functions/fs-api'));                     // the router, its mail driver in lib/
+const lib = ['fs/lib/preview.mjs', 'fs/lib/pglite-rpc.mjs', 'fs/lib/ts-functions.mjs', 'fs/lib/ops.mjs', 'scripts/fs-preview.mjs',
+  'scripts/fs-grant.mjs', 'scripts/fs-backup.mjs', 'scripts/fs-deploy.sh', 'docs/fs/runbook.md'].map((p) => join(ROOT, p));
 
 // the text a person can read: quoted strings and template text in code, everything in html and the manifest
 const shown = (file, t) => (/\.(js|ts|mjs)$/.test(file)

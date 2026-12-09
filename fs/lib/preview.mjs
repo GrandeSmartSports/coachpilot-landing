@@ -10,20 +10,14 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, normalize, extname } from 'node:path';
-import { homedir } from 'node:os';
 import { memoryDb, pgliteDriver, up, FS_DIR } from './runner.mjs';
 import { pgliteRpc } from './pglite-rpc.mjs';
 import { loadFunction } from './ts-functions.mjs';
+import { OPS_SOURCES } from './import-fields.mjs';
 
 const ROOT = join(FS_DIR, '..');
-const OPS = join(homedir(), 'Workspace', 'ops');
-export const SOURCES = {
-  master: join(OPS, 'bls-fields/master-plan-2026-12/fields-master.json'),
-  requests: join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-requests-from-2027-01-01.csv'),
-  occurrences: join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-occurrences-2027-01-01-to-2027-07-31.csv'),
-  insurance: join(OPS, 'bls-volunteers/datacenter/dc-insurance-2026-12-09.json'),
-  map: join(OPS, 'bls-field-command/plan-2026-12-05/preseason-import-map.json'),
-};
+// The same files the dry run reads (fs/lib/import-fields.mjs), the Dec 9 insurance add run and owner contacts included.
+export const SOURCES = OPS_SOURCES;
 export const TEST_PEOPLE = [
   { key: 'crew', name: 'Crew Test', email: 'crew.test@example.org', role: 'fields_crew' },
   { key: 'viewer', name: 'Viewer Test', email: 'viewer.test@example.org', role: 'viewer' },

@@ -95,6 +95,20 @@ export function parseInsuranceAddRun(json) {
   };
 }
 
+// The league's files, read by path from ~/Workspace/ops (never this repo). One list for the script, the preview and the
+// tests. insuranceAfter is the Data Center "add additional insureds" run of Dec 9 (all 13 names Approved for 2027):
+// the newest insurance fact, so a go-live run cannot fall back to the 8:53 AM read by leaving a flag off.
+const OPS = join(homedir(), 'Workspace', 'ops');
+export const OPS_SOURCES = {
+  master: join(OPS, 'bls-fields/master-plan-2026-12/fields-master.json'),
+  requests: join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-requests-from-2027-01-01.csv'),
+  occurrences: join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-occurrences-2027-01-01-to-2027-07-31.csv'),
+  insurance: join(OPS, 'bls-volunteers/datacenter/dc-insurance-2026-12-09.json'),
+  insuranceAfter: join(OPS, 'bls-volunteers/datacenter/dc-add-insureds-2026-12-09.json'),
+  contacts: join(OPS, 'bls-fields/owner-contacts.json'),
+  map: join(OPS, 'bls-field-command/plan-2026-12-05/preseason-import-map.json'),
+};
+
 export function loadSources(paths) {
   const need = (k) => {
     if (!paths[k]) throw new Error(`no path for ${k}`);
@@ -110,8 +124,10 @@ export function loadSources(paths) {
     map: JSON.parse(need('map')),
     insuranceAfter: null,
     laterReads: [],
+    contacts: null,
   };
   if (paths.insuranceAfter) src.insuranceAfter = parseInsuranceAddRun(JSON.parse(need('insuranceAfter')));
+  if (paths.contacts) src.contacts = JSON.parse(need('contacts'));
   // Any later "add" run next to the read, so a newer state of the Data Center is never missed silently.
   const dir = dirname(paths.insurance);
   const readTime = statSync(paths.insurance).mtimeMs;
@@ -421,6 +437,33 @@ export function buildModel(src) {
 
   const supplies = (map.supplies || []).map((s) => ({ ...s, item: clean(s.item), place: clean(s.place), low_at: s.low_at ?? 0 }));
 
+  // Owner contacts (the board's Contacts section): people at each owner, plus its booking system as one line.
+  // Board side only. A group may cover two owners ("Orting": the Lions and the City of Orting); each gets its own row.
+  const contacts = [];
+  if (src.contacts) {
+    const groupOwners = map.contacts_owners || {};
+    for (const g of src.contacts.owners || []) {
+      const refs = groupOwners[g.owner];
+      if (!refs) { say(`Owner contacts for "${g.owner}" match no owner in the import map: not imported.`); continue; }
+      const rows = (g.contacts || []).map((c) => ({
+        name: c.name, role: c.role, email: c.email, phone: c.phone,
+        note: [c.note, c.hours ? `Hours: ${c.hours}` : null].filter(Boolean).join('. ') || null,
+      }));
+      if (g.system) {
+        const m = /^([^:]{1,60}):\s*(.+)$/.exec(String(g.system));
+        rows.push({ name: m ? m[1] : 'Booking system', role: 'Booking system', note: m ? m[2] : g.system });
+      }
+      for (const ref of refs) {
+        own(ref, `contacts "${g.owner}"`);
+        rows.forEach((c, i) => contacts.push({
+          key: `contact-${slug(ref)}-${slug(c.name)}`, owner: ref, name: clean(c.name), role: clean(c.role) ?? null,
+          email: c.email ? String(c.email).trim() : null, phone: clean(c.phone) ?? null, note: clean(c.note) ?? null,
+          source: clean(g.source) || 'Owner contacts list, Dec 9', sort: i + 1,
+        }));
+      }
+    }
+  }
+
   // Needs: the master file's field needs, one per item with every field it covers; the league items; the map's own.
   const source = map.source_label || 'Fields master plan';
   const groups = new Map();
@@ -475,7 +518,7 @@ export function buildModel(src) {
 
   return {
     built: master.built, league: map.league, season: map.season, person: map.entered_by,
-    owners, sites, fields, gear, permits, rules, policies, certs, names, supplies, needs,
+    owners, sites, fields, gear, permits, rules, policies, certs, names, supplies, needs, contacts: src.contacts ? contacts : null,
     conflicts, corrections, unknowns: (map.unknowns || []).map(clean), notImported: (map.not_imported || []).map(clean),
     checks: map.checks || null,
   };
@@ -770,6 +813,19 @@ export async function syncImport(db, model, { write = false } = {}) {
         compare: ['status'], where: 'id = $1', whereVals: [ex.id] });
     }
   }
+  // owner contacts, by key (fs/db/204): only adds and fills; a contact edited or retired in the tool stays as it is
+  for (const c of model.contacts || []) {
+    const ex = await one('select to_jsonb(c) as r from fs.owner_contacts c where key = $1', [c.key]);
+    const row = { key: c.key, owner_id: id.owner.get(c.owner), name: c.name, role: c.role, email: c.email, phone: c.phone,
+                  note: c.note, source: c.source, sort: c.sort };
+    if (!ex) {
+      rep.add('owner_contacts', { label: c.key, c });
+      if (write) await insert('fs.owner_contacts', row);
+    } else {
+      await settle('owner_contacts', c.key, ex, row, { fill: ['role', 'email', 'phone', 'note', 'source'], compare: ['name'],
+        where: 'id = $1', whereVals: [ex.id] });
+    }
+  }
   // supplies, by item and place
   for (const s of model.supplies) {
     const ex = await one('select to_jsonb(s) as r from fs.supplies s where item = $1 and place = $2', [s.item, s.place]);
@@ -839,8 +895,8 @@ const TABLES = [
   ['league', 'League row'], ['seasons', 'Season'], ['people', 'People'], ['owners', 'Owners'], ['sites', 'Sites'],
   ['fields', 'Fields'], ['field_gear', 'Gear rows'], ['permits', 'Requests'], ['permit_fields', 'Request fields'],
   ['owner_rules', 'Owner rules'], ['insurance_policies', 'League policies'], ['insurance_certs', 'Certificates'],
-  ['insured_names', 'Additional insureds'], ['supplies', 'Supplies'], ['needs', 'Needs'], ['need_fields', 'Need fields'],
-  ['need_events', 'Need history lines'],
+  ['insured_names', 'Additional insureds'], ['owner_contacts', 'Owner contacts'], ['supplies', 'Supplies'], ['needs', 'Needs'],
+  ['need_fields', 'Need fields'], ['need_events', 'Need history lines'],
 ];
 const dateWords = (d) => (d ? `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)} ${d.slice(0, 4)}` : '');
 
@@ -862,9 +918,20 @@ const gearWords = (g) => `${GEAR_WORD[g.item]}: ${[
   g.qty !== null ? (g.item === 'chalk' ? plural(g.qty, 'bag', 'bags') : String(g.qty)) : null,
   g.kept_in].filter(Boolean).join(', ')}`;
 
+// The counts, then a hash of every row the run would add or fill: two lists with the same counts but different rows
+// (13 names To decide against 13 Approved) sign differently, so a live write refuses a list the owner did not read.
+export function rowsHash(rep) {
+  const h = createHash('sha256');
+  for (const [t] of TABLES) {
+    const x = rep.tables.get(t) || { add: [], fill: [] };
+    h.update(`${t}\n${JSON.stringify(x.add)}\n${JSON.stringify(x.fill)}\n`, 'utf8');
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
 export function countSignature(rep) {
   const c = rep.counts();
-  return TABLES.map(([t]) => `${t}=${c[t]?.add ?? 0}+${c[t]?.fill ?? 0}`).join(' ');
+  return TABLES.map(([t]) => `${t}=${c[t]?.add ?? 0}+${c[t]?.fill ?? 0}`).join(' ') + ` rows=${rowsHash(rep)}`;
 }
 
 export function formatList(model, rep, meta = {}) {
@@ -919,6 +986,8 @@ export function formatList(model, rep, meta = {}) {
     const addedN = ys.filter((n) => ['requested', 'approved', 'delivered'].includes(n.status)).length;
     L.push(`  ${y} additional insureds: ${ys.length} (${st})${y === Math.max(...model.names.map((n) => n.year)) ? `; ${addedN === 0 ? 'none added yet' : `${addedN} added`}` : ', history'}.`);
   }
+  const contactless = model.owners.filter((o) => !(model.contacts || []).some((x) => x.owner === o.ref));
+  if (model.contacts) L.push(`  ${plural(model.contacts.length, 'owner contact', 'owner contacts')} for ${plural(model.owners.length - contactless.length, 'owner', 'owners')}; "Contact needed" on ${contactless.length}.`);
   L.push(`  ${model.supplies.length} supply counts. ${openNeeds} open needs: ${Object.entries(NEED_KIND).map(([k, w]) => [w, model.needs.filter((n) => n.kind === k).length]).filter(([, n]) => n).map(([w, n]) => `${w} ${n}`).join(', ')}.`);
 
   L.push('', 'CONFLICTS AND UNKNOWNS');
@@ -1017,6 +1086,18 @@ export function formatList(model, rep, meta = {}) {
   }
   fillLines('insurance_certs'); fillLines('insurance_policies'); fillLines('insured_names');
 
+  const ctAdd = added('owner_contacts');
+  if (model.contacts) L.push('', `OWNER CONTACTS (${model.contacts.length}; board side only, never on the coach side)`);
+  for (const o of model.contacts ? model.owners : []) {
+    const cs = (model.contacts || []).filter((x) => x.owner === o.ref);
+    if (!cs.length) { L.push(`    ${o.name}: Contact needed`); continue; }
+    L.push(`    ${o.name}:`);
+    for (const x of cs) {
+      L.push(`  ${mark(ctAdd, x.key)} ${[x.name, x.role, x.email, x.phone].filter(Boolean).join(', ')}${x.note ? `. ${x.note}` : ''}`);
+    }
+  }
+  fillLines('owner_contacts');
+
   const supAdd = added('supplies');
   L.push('', `SUPPLIES (${model.supplies.length}; the five shed notes)`);
   for (const s of model.supplies) L.push(`  ${mark(supAdd, `${s.item} ${s.place}`)} ${s.place}: ${s.item} ${s.qty}${s.said ? ` (${s.said})` : ''}`);
@@ -1029,8 +1110,12 @@ export function formatList(model, rep, meta = {}) {
     if (!ns.length) continue;
     L.push(`  ${w} (${ns.length}):`);
     for (const n of [...ns].sort((a, b) => (a.due_on || '9').localeCompare(b.due_on || '9'))) {
+      // as the board shows it: a field on the need's own site by its name, left out when the site has one field or
+      // the field is just "Field"
+      const shown = n.fields.filter((x) => !(n.site && field(x)?.site === n.site
+        && (field(x).name === 'Field' || model.fields.filter((f) => f.site === n.site).length === 1)));
       const where = [n.owner ? owner(n.owner).name : null, n.site ? site(n.site).name : null,
-                     n.fields.length ? n.fields.map((x) => (n.site && field(x)?.site === n.site ? field(x).name : fieldName(x))).join(', ') : null]
+                     shown.length ? shown.map((x) => (n.site && field(x)?.site === n.site ? field(x).name : fieldName(x))).join(', ') : null]
         .filter(Boolean).join(' · ');
       L.push(`  ${mark(needAdd, n.key)} ${n.title}`);
       L.push(`      ${[where ? `Where: ${where}` : 'Where: the league', n.permit ? `Request: ${model.permits.find((p) => p.key === n.permit).title}` : null,

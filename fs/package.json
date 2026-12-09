@@ -5,7 +5,8 @@
   "description": "Fields database layer: numbered SQL files, the runner and its tests (in-memory Postgres).",
   "type": "module",
   "scripts": {
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "test:pg17": "node tests/pg17.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",

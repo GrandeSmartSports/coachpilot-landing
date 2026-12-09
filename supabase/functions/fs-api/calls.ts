@@ -27,6 +27,7 @@ export const CALLS: Record<string, Call> = {
   site_page: { fn: "site_page", args: [token, a("site", "uuid")] },
   owners_board: { fn: "owners_board", args: [token] },
   needs_list: { fn: "needs_list", args: [token, a("chip")] },
+  owner_contacts: { fn: "owner_contacts", args: [token] },
   edit_form: { fn: "edit_form", args: [token, a("kind"), a("id", "uuid")] },
 
   // the board side: edits (each with a request number, so a repeated tap changes nothing twice)
@@ -47,6 +48,8 @@ export const CALLS: Record<string, Call> = {
   },
   add_need: { fn: "add_need", args: [token, rq, a("need", "jsonb")], write: true },
   work_need: { fn: "work_need", args: [token, rq, a("need", "uuid"), a("action"), a("note"), a("changes", "jsonb")], write: true },
+  add_owner_contact: { fn: "add_owner_contact", args: [token, rq, a("owner", "uuid"), a("contact", "jsonb")], write: true },
+  edit_owner_contact: { fn: "edit_owner_contact", args: [token, rq, a("contact", "uuid"), a("changes", "jsonb")], write: true },
 
   // the Scheduler's people tools
   sign_out_person: { fn: "sign_out_person", args: [token, rq, a("person", "uuid")], write: true },

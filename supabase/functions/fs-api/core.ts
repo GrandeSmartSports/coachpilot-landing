@@ -12,7 +12,7 @@
 
 import { CALLS, ERRORS, type Arg, type Call } from "./calls.ts";
 import { codeMessage, sixDigits } from "./auth.ts";
-import type { LeagueMailer } from "../_shared/league-mail.ts";
+import type { LeagueMailer } from "./lib/league-mail.ts";
 
 export const PAGE_VERSION = 1;      // what the pages in fields/league/ send today
 export const MIN_PAGE = 1;          // the oldest page this server still answers
@@ -27,7 +27,16 @@ export type Deps = {
   minPage?: number;
   newCode?: () => string;
   log?: (line: string) => void;     // never given a token, a code or an email
+  // Keeps the sign-in mail going after the answer is sent. Default: the edge runtime's waitUntil when there is one.
+  // The answer never waits for the mailbox, so a known email answers as fast as an unknown one (design section 7:
+  // nobody can test which addresses are on file by timing the answer).
+  defer?: (work: Promise<unknown>) => void;
 };
+
+function runtimeDefer(work: Promise<unknown>): void {
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  if (rt && typeof rt.waitUntil === "function") rt.waitUntil(work);
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -65,6 +74,7 @@ export function makeHandler(deps: Deps) {
   const minPage = deps.minPage ?? MIN_PAGE;
   const newCode = deps.newCode ?? sixDigits;
   const log = deps.log ?? ((l: string) => console.log(l));
+  const defer = deps.defer ?? runtimeDefer;
   const origins = new Set(deps.origins ?? []);
 
   const cors = (req: Request): Record<string, string> => {
@@ -123,11 +133,15 @@ export function makeHandler(deps: Deps) {
     try {
       if (name === "start_sign_in") {
         // Same answer whether or not the email is on file; the code is mailed only when the database says so.
+        // The mail is started here and finished after the answer (defer), never awaited by the answer itself.
         const code = newCode();
         const r = (await rpc(call.fn, argsFor(call, body, code))) as { send?: boolean; to?: string };
         if (r && r.send && r.to) {
-          const sent = await deps.mail.send(codeMessage(r.to, code));
-          if (!sent.ok) log(`[fs-api] sign-in code not sent: ${sent.error || sent.status || "unknown"}`);
+          const sending = Promise.resolve()
+            .then(() => deps.mail.send(codeMessage(r.to as string, code)))
+            .then((sent) => { if (!sent.ok) log(`[fs-api] sign-in code not sent: ${sent.error || sent.status || "unknown"}`); })
+            .catch(() => log("[fs-api] sign-in code not sent: mail_error"));
+          defer(sending);
         }
         return answer(req, { ok: true, data: { check_email: true } });
       }

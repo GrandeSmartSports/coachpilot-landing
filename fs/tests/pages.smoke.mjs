@@ -1,7 +1,8 @@
 // The board page end to end, in headless Chromium: the local preview (in-memory database loaded by the fields
 // import from the ops files, the fs-api router, the fake mailbox) and fields/league/. Signs in by emailed code,
-// walks Status, Fields, a Field, a Site, Owners, Needs and More, edits a field, works a need, checks a viewer sees
-// no Edit, signs out. At 390 and 1366 wide, light and dark. Pictures go to the ops folder, never the repo.
+// walks Status, Fields, a Field, a Site, Owners (with each owner's Contacts), Needs and More, edits a field, works a
+// need, adds an owner contact, checks a viewer sees no Edit, signs out. At 360 and 390 wide (phones), light and dark,
+// with no sideways scroll. Pictures go to the ops folder (FS_SHOTS), never the repo.
 // Runs only where the ops files and the browser are (this Mac); elsewhere it is pending.
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -59,14 +60,16 @@ const textOk = (t) => !DASH.test(t) && !BLS_ALONE.test(t) && !OLD.test(t);
 const [{ fid, sid }] = await q(`select f.id as fid, f.site_id as sid from fs.fields f join fs.sites s on s.id = f.site_id
   where f.active and s.active order by s.sort, s.name, f.sort, f.name limit 1`);
 
-for (const [width, scheme] of [[390, 'light'], [390, 'dark'], [1366, 'light'], [1366, 'dark']]) {
+const noSideways = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [390, 'dark']]) {
   const tag = `${width}-${scheme}`;
   const { ctx, p } = await page(width, scheme);
   await signIn(p, 'scheduler@blslittleleague.org', tag);
   await p.waitForSelector('.hero');
   await p.waitForTimeout(300);
   await shot(p, tag, '03-status');
-  if (width === 390 && scheme === 'light') await shot(p, tag, '03-status-whole', true);
+  if (scheme === 'light') await shot(p, tag, '03-status-whole', true);
+  ok(`${tag}: Status fits the phone (no sideways scroll)`, await noSideways(p));
   const statusText = await p.innerText('main');
   ok(`${tag}: Status shows the insurance, the 2027 names, the city, Lions and the district`,
     /certificate runs out/.test(statusText) && /2027 additional insureds/.test(statusText) && /Requests Jan 1 to 31/.test(statusText)
@@ -86,6 +89,13 @@ for (const [width, scheme] of [[390, 'light'], [390, 'dark'], [1366, 'light'], [
   await shot(p, tag, '07-owners');
   const ownersText = await p.innerText('main');
   ok(`${tag}: Owners: needs you, policies, owner cards`, /Needs you/.test(ownersText) && /League policy 2027/.test(ownersText) && textOk(ownersText));
+  ok(`${tag}: Owners: a Contacts section on every owner card, "Contact needed" where there is none`,
+    (await p.locator('.owner .contacts').count()) === (await p.locator('.owner').count()) && /Contact needed/.test(ownersText)
+    && (await p.locator('.owner .contacts a[href^="mailto:"]').count()) > 0);
+  ok(`${tag}: Owners fits the phone (no sideways scroll)`, await noSideways(p));
+  await p.locator('.owner .contacts').first().scrollIntoViewIfNeeded();
+  await p.evaluate(() => window.scrollBy(0, -90));
+  await shot(p, tag, '07b-owner-contacts');
   await p.click('.owner [data-ins]');
   await p.waitForSelector('.sheet');
   await shot(p, tag, '08-owner-insurance');
@@ -167,6 +177,28 @@ for (const [width, scheme] of [[390, 'light'], [390, 'dark'], [1366, 'light'], [
   await p.waitForSelector('.toast');
   ok('Add a need', (await q(`select count(*)::int n from fs.needs where title = 'Count the chalk bags in the job boxes'`))[0].n === 1);
 
+  // an owner contact: add one where none is on file, as the Scheduler
+  await go(p, '#/owners', '[data-add-contact]');
+  const ownerWithNone = await p.evaluate(() => [...document.querySelectorAll('.owner')].find((o) => /Contact needed/.test(o.textContent))?.id.slice(2));
+  await p.evaluate(() => import('/fields/league/js/ui.js').then((m) => m.toast('Saved')));
+  const toastUp = (await p.locator('.toast').count()) === 1;
+  await p.click(`#o-${ownerWithNone} [data-add-contact]`);
+  await p.waitForSelector('.sheet [data-k="name"]');
+  ok('a toast still showing is gone when a sheet opens (never over Save)', toastUp && (await p.locator('.toast').count()) === 0);
+  await p.fill('.sheet [data-k="name"]', 'Field Desk Test');
+  await p.fill('.sheet [data-k="role"]', 'Bookings');
+  await p.fill('.sheet [data-k="email"]', 'field.desk@example.org');
+  await shot(p, '390-light', '18-add-contact');
+  await p.click('.sheet #save');
+  await p.waitForSelector('.toast');
+  await p.waitForSelector(`#o-${ownerWithNone} .contact`);
+  const ct = await q(`select c.name, c.made_by, p.email from fs.owner_contacts c join fs.people p on p.id = c.made_by where c.owner_id = $1`, [ownerWithNone]);
+  ok('Add contact: saved on that owner, made by the Scheduler, shown on the card', ct.length === 1 && ct[0].name === 'Field Desk Test'
+    && ct[0].email === 'scheduler@blslittleleague.org' && !(await p.innerText(`#o-${ownerWithNone}`)).includes('Contact needed'));
+  ok('Add contact: logged', (await q(`select count(*)::int n from fs.log where action = 'contact_added'`))[0].n === 1);
+  await p.locator(`#o-${ownerWithNone} .contacts`).scrollIntoViewIfNeeded();
+  await shot(p, '390-light', '19-contact-added');
+
   // a request's status, from Owners
   await go(p, '#/owners', '[data-permit]');
   await p.click('[data-permit]');
@@ -193,6 +225,8 @@ for (const [width, scheme] of [[390, 'light'], [390, 'dark'], [1366, 'light'], [
   ok('a viewer sees no Edit on a field', !(await p.isVisible('#edit')) && !(await p.isVisible('#gear')));
   await go(p, '#/owners', '.owner');
   ok('a viewer sees no Edit on owners', (await p.locator('[data-edit-owner]').count()) === 0);
+  ok('a viewer reads the contacts but cannot add or change one', (await p.locator('.owner .contacts').count()) > 0
+    && (await p.locator('[data-add-contact], [data-contact]').count()) === 0);
   await go(p, '#/needs', '.need');
   ok('a viewer cannot add a need', !(await p.isVisible('#add')));
   await go(p, '#/more', '#edits');
@@ -207,6 +241,10 @@ for (const [width, scheme] of [[390, 'light'], [390, 'dark'], [1366, 'light'], [
   ok('the crew sees Edit on a field', await p.isVisible('#edit'));
   await go(p, '#/owners', '.owner');
   ok('the crew sees no Edit on owners', (await p.locator('[data-edit-owner]').count()) === 0);
+  ok('the crew may add and change contacts', (await p.locator('[data-add-contact]').count()) > 0 && (await p.locator('[data-contact]').count()) > 0);
+  await p.locator('.owner .contacts').first().scrollIntoViewIfNeeded();
+  await p.evaluate(() => window.scrollBy(0, -90));
+  await shot(p, '390-dark', '20-crew-contacts');
   await ctx.close();
 }
 

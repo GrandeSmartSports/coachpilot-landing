@@ -12,7 +12,7 @@ const rep = reporter('router');
 const ok = rep.ok;
 const { makeHandler, MIN_PAGE, PAGE_VERSION } = await loadFunction('fs-api/core.ts');
 const { fakeMail } = await loadFunction('fs-api/fake-mail.ts');
-const { leagueMail, leagueFrom, buildMime } = await loadFunction('_shared/league-mail.ts');
+const { leagueMail, leagueFrom, buildMime } = await loadFunction('fs-api/lib/league-mail.ts');
 const { postgrestRpc } = await loadFunction('fs-api/rpc-postgrest.ts');
 const { sixDigits, codeMessage } = await loadFunction('fs-api/auth.ts');
 const { CALLS } = await loadFunction('fs-api/calls.ts');
@@ -40,7 +40,9 @@ const rpc = async (fn, args) => {
   if (failNext.length) throw Object.assign(new Error('could not serialize access'), { code: failNext.shift() });
   return baseRpc(fn, args);
 };
-const handle = makeHandler({ rpc, mail, log: (l) => logs.push(l), origins: ['https://go.example.org'] });
+const pending = [];                                             // sign-in mail still going after the answer
+const flush = () => Promise.all(pending.splice(0));
+const handle = makeHandler({ rpc, mail, log: (l) => logs.push(l), origins: ['https://go.example.org'], defer: (p) => pending.push(p) });
 const post = async (body, init = {}) => {
   const r = await handle(new Request('http://local/fs-api', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), ...init }));
   return { status: r.status, headers: r.headers, ...(await r.json().catch(() => ({}))) };
@@ -62,6 +64,7 @@ ok('the design calls the board does not use are not reachable (message worker, c
 
 // ---------- sign in ----------
 const known = await post({ call: 'start_sign_in', v: PAGE_VERSION, args: { email: 'Sched@Example.org ' } });
+await flush();
 const sentOne = mail.sent.length === 1 && mail.sent[0].to[0] === 'sched@example.org';
 ok('a known email: "check your email", and the code goes out at once', known.ok && known.data.check_email === true && sentOne);
 const code = mail.lastCode('sched@example.org');
@@ -81,6 +84,7 @@ ok('me: the Scheduler sees the board and edits all', me.ok && me.data.board === 
 ok('a used code does not work twice', (await post({ call: 'finish_sign_in', v: PAGE_VERSION, args: { email: 'sched@example.org', code } })).error === 'wrong_code');
 
 await post({ call: 'start_sign_in', v: PAGE_VERSION, args: { email: 'parent@example.org' } });
+await flush();
 const pc = mail.lastCode('parent@example.org');
 const ch = await post({ call: 'finish_sign_in', v: PAGE_VERSION, args: { email: 'parent@example.org', code: pc } });
 ok('one email, two people: "who are you?" with both names', ch.ok && Array.isArray(ch.data.choose) && ch.data.choose.length === 2);
@@ -112,6 +116,15 @@ ok('the crew adds a need', need.ok && need.data.need.title === 'Check the gate l
 ok('Drop with no line why: "say_why"', (await callAs(T.crew, 'work_need', { need: need.data.need.id, action: 'drop' }, { rq: U() })).error === 'say_why');
 ok('Doing', (await callAs(T.crew, 'work_need', { need: need.data.need.id, action: 'doing' }, { rq: U() })).data.need.status === 'doing');
 
+// ---------- owner contacts: board side only ----------
+const oc = await callAs(T.viewer, 'owner_contacts');
+ok('Contacts: a viewer reads them; the owner with none says "needed"', oc.ok && oc.data.owners.length === 1 && oc.data.owners[0].needed === true && oc.data.can_edit === false);
+ok('Contacts: a coach is refused', (await callAs(T.coach, 'owner_contacts')).error === 'not_allowed');
+const added = await callAs(T.crew, 'add_owner_contact', { owner, contact: { name: 'Parks Desk', email: 'parks@example.org' } }, { rq: U() });
+ok('Contacts: the crew adds one through the router', added.ok && added.data.contact.name === 'Parks Desk');
+ok('Contacts: a viewer is refused on an edit', (await callAs(T.viewer, 'edit_owner_contact', { contact: added.data.contact.id, changes: { phone: '555-0100' } }, { rq: U() })).error === 'not_allowed');
+ok('Contacts: a contact with no name: "say_what"', (await callAs(T.crew, 'add_owner_contact', { owner, contact: { email: 'x@example.org' } }, { rq: U() })).error === 'say_what');
+
 // ---------- one retry on a lost race ----------
 logs.length = 0;
 failNext = ['40001'];
@@ -139,11 +152,31 @@ ok('the crew cannot use Help sign in', (await callAs(T.crew, 'help_sign_in', { p
 mail.down = true;
 logs.length = 0;
 const down = await post({ call: 'start_sign_in', v: PAGE_VERSION, args: { email: 'viewer@example.org' } });
+await flush();
 ok('league mail down: the phone gets the same answer', JSON.stringify(down) === JSON.stringify(known));
 ok('league mail down: one log line, with no address and no code', logs.length === 1 && /not sent/.test(logs[0]) && !logs[0].includes('@') && !/\d{6}/.test(logs[0]));
 mail.down = false;
 const out = await callAs(T.sched, 'sign_out_everywhere');
 ok('sign out everywhere ends the sessions on the server', out.ok && out.data.sessions >= 1 && (await callAs(T.sched, 'me')).error === 'sign_in');
+
+// ---------- the answer never waits for the mailbox ----------
+{
+  // A mailbox that takes 2 seconds: the known email still answers at once, the same as an unknown one.
+  const slowMail = { from: mail.from, sent: [], send: (m) => new Promise((r) => setTimeout(() => { slowMail.sent.push(m); r({ ok: true }); }, 2000)) };
+  const later = [];
+  const h2 = makeHandler({ rpc, mail: slowMail, log: () => {}, defer: (p) => later.push(p) });
+  const ask = async (email) => {
+    const t0 = performance.now();
+    const r = await h2(new Request('http://local/fs-api', { method: 'POST', body: JSON.stringify({ call: 'start_sign_in', v: PAGE_VERSION, args: { email } }) }));
+    return { ms: performance.now() - t0, body: await r.json() };
+  };
+  const k = await ask('crew@example.org');
+  const u = await ask('nobody-here@example.org');
+  ok('sign-in timing: a known email answers before its mail is sent, like an unknown one', k.ms < 1000 && u.ms < 1000
+    && JSON.stringify(k.body) === JSON.stringify(u.body) && slowMail.sent.length === 0 && later.length === 1, `${k.ms} ${u.ms}`);
+  await Promise.all(later);
+  ok('sign-in timing: the deferred mail still goes out', slowMail.sent.length === 1 && slowMail.sent[0].to[0] === 'crew@example.org');
+}
 
 // ---------- what the router says and logs ----------
 const allLogs = logs.join('\n');
@@ -189,7 +222,7 @@ ok('no mailbox sign-in on file: "mail_down", nothing called', (await noCreds.sen
 let injected = '';
 try { buildMime('BLS Little League <a@blslittleleague.org>', 'x', { to: ['a@example.org\r\nBcc: b@example.org'], subject: 's', text: 't', html: 'h' }, 'b1'); } catch (e) { injected = e.message; }
 ok('a recipient with a line break is refused', injected === 'no_recipient');
-const drv = readFileSync(new URL('_shared/league-mail.ts', FUNCTIONS), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/ .*$/gm, '');
+const drv = readFileSync(new URL('fs-api/lib/league-mail.ts', FUNCTIONS), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/ .*$/gm, '');
 ok('the driver has no backup sender (no Resend, no coachpilot.org, no cueops.io)', !/resend|coachpilot\.org|cueops/i.test(drv));
 
 // ---------- the live rpc, with a fake fetch ----------

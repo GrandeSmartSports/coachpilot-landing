@@ -6,31 +6,37 @@
 //   node scripts/fs-import-fields.mjs --preview --out F     dry run, saved to F, then (in memory only) apply it, prove a
 //                                                            second run adds nothing, and show the Status board
 //   node scripts/fs-import-fields.mjs --apply               write to the in-memory database (nothing leaves this machine)
-//   node scripts/fs-import-fields.mjs --target live --ok "Daniel 2026-12-11" [--apply --approved F]
+//   node scripts/fs-import-fields.mjs --target live --ok "Daniel 2026-12-11" [--write --approved F]
 //
-// Always prints the list first. Writes only with --apply. Matches on stable keys, only adds rows and fills empty
+// Sources (fs/lib/import-fields.mjs OPS_SOURCES, all in ~/Workspace/ops; each can be given by flag): --master,
+// --requests, --occurrences, --insurance (the Dec 9 read), --insurance-after (the Dec 9 add run: all 13 names for
+// 2027 Approved; "none" to leave it out), --contacts (owner-contacts.json; "none" to leave it out), --map.
+//
+// Always prints the list first. Writes only with --write (or --apply, the same). Matches on stable keys, only adds rows and fills empty
 // columns, never overwrites a value edited in the tool, never deletes, never touches held time.
 // --target live: refuses without the owner's dated OK (today or the 7 days before) and FS_DB_URL (never printed);
-// with --apply it also needs --approved <the saved dry-run list> and refuses if the count signature differs.
+// with --write it also needs --approved <the saved dry-run list> and refuses if the signature differs (the counts
+// and a hash of every row, so a list with the same counts but other rows is refused too).
 // Sources are read by path; league data never lives in this repo.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { memoryDb, pgliteDriver, postgresDriver, up, liveConnect, listFiles } from '../fs/lib/runner.mjs';
-import { loadSources, buildModel, planImport, applyImport, formatList, countSignature } from '../fs/lib/import-fields.mjs';
+import { loadSources, buildModel, planImport, applyImport, formatList, countSignature, OPS_SOURCES } from '../fs/lib/import-fields.mjs';
 
 const args = process.argv.slice(2);
 const has = (n) => args.includes(`--${n}`);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
-const OPS = join(homedir(), 'Workspace', 'ops');
+const orNone = (v) => (v === 'none' ? null : v);
 const paths = {
-  master: opt('master', join(OPS, 'bls-fields/master-plan-2026-12/fields-master.json')),
-  requests: opt('requests', join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-requests-from-2027-01-01.csv')),
-  occurrences: opt('occurrences', join(OPS, 'bls-fmx/recheck-2026-12-06/live-export-occurrences-2027-01-01-to-2027-07-31.csv')),
-  insurance: opt('insurance', join(OPS, 'bls-volunteers/datacenter/dc-insurance-2026-12-09.json')),
-  insuranceAfter: opt('insurance-after', null),
-  map: opt('map', join(OPS, 'bls-field-command/plan-2026-12-05/preseason-import-map.json')),
+  master: opt('master', OPS_SOURCES.master),
+  requests: opt('requests', OPS_SOURCES.requests),
+  occurrences: opt('occurrences', OPS_SOURCES.occurrences),
+  insurance: opt('insurance', OPS_SOURCES.insurance),
+  insuranceAfter: orNone(opt('insurance-after', OPS_SOURCES.insuranceAfter)),
+  contacts: orNone(opt('contacts', OPS_SOURCES.contacts)),
+  map: opt('map', OPS_SOURCES.map),
 };
+const write = has('write') || has('apply');
 const target = opt('target', 'pglite');
 const say = (s) => process.stdout.write(s.endsWith('\n') ? s : s + '\n');
 
@@ -61,6 +67,7 @@ function sourceLines(src) {
     'import map': at(paths.map),
   };
   if (paths.insuranceAfter) out['insurance, later run'] = `${at(paths.insuranceAfter)} (run ${src.insuranceAfter?.at ? pacific(src.insuranceAfter.at) : 'date not on file'})`;
+  if (paths.contacts) out['owner contacts'] = `${at(paths.contacts)} (${(src.contacts?.owners || []).length} owner groups)`;
   return out;
 }
 
@@ -89,7 +96,7 @@ async function main() {
     const rep = await planImport(driver, model);
     const meta = { made: made(), sources: sourceLines(src), target: `a fresh in-memory database built from fs/db (${files} files); nothing leaves this machine` };
     const extra = [];
-    if (has('apply') || has('preview')) {
+    if (write || has('preview')) {
       const asOf = opt('as-of', '2026-12-13 10:00');
       const wrote = await applyImport(driver, model);
       const again = await planImport(driver, model);
@@ -125,12 +132,12 @@ async function main() {
       const text = formatList(model, rep, { made: made(), sources: sourceLines(src), target: `the live database, under the OK dated ${ok}` });
       say(text);
       if (out) writeFileSync(out, text);
-      if (!has('apply')) return;
+      if (!write) return;
       const approved = opt('approved');
-      if (!approved || !existsSync(approved)) { say('refused: --apply on live needs --approved <the dry-run list the owner read>'); process.exit(3); }
+      if (!approved || !existsSync(approved)) { say('refused: --write on live needs --approved <the dry-run list the owner read>'); process.exit(3); }
       const m = /COUNT SIGNATURE[^:]*: (.*)$/m.exec(readFileSync(approved, 'utf8'));
       if (!m || m[1].trim() !== countSignature(rep)) {
-        say('refused: the counts differ from the approved list. Nothing written.');
+        say('refused: the counts or the rows differ from the approved list. Nothing written.');
         say(`approved: ${m ? m[1].trim() : '(no signature)'}`);
         say(`now:      ${countSignature(rep)}`);
         process.exit(4);

@@ -26,8 +26,7 @@ const DEFS = {
   ],
   owner: [
     ['name', 'text', 'Name'], ['kind', 'choice', 'Kind'], ['confirmed', 'bool', 'Owner confirmed'],
-    ['how_to_book', 'text', 'How to book'], ['contact_name', 'text', 'Contact'], ['contact_email', 'email', 'Contact email'],
-    ['contact_phone', 'text', 'Contact phone'], ['needs_insurance', 'bool', 'Wants a certificate'],
+    ['how_to_book', 'text', 'How to book'], ['needs_insurance', 'bool', 'Wants a certificate'],
     ['insurance_rule_confirmed', 'bool', 'Certificate rule confirmed by the owner'], ['notes', 'area', 'Notes'],
   ],
   permit: [
@@ -235,6 +234,41 @@ export function openInsuredName(ctx, n, canEdit) {
       if (!Object.keys(changes).length) return close();
       try { await ctx.write('set_insured_name', { name: n.id, changes }); close(); ctx.refresh(); }
       catch (x) { const err = el.querySelector('#err'); err.textContent = errWords(x); err.classList.remove('hide'); }
+    });
+  });
+}
+
+// One owner contact: add (owner only) or change (owner and contact). Scheduler and fields crew. "No longer the
+// contact" keeps the row for the history and takes it off the card; nothing is deleted.
+const CONTACT = [['name', 'text', 'Name', 'A person, or a shared mailbox or booking system.'], ['role', 'text', 'Role'],
+  ['email', 'email', 'Email'], ['phone', 'text', 'Phone'], ['note', 'area', 'Note', 'Hours, a booking link, when to call.']];
+export function openContact(ctx, { owner, contact = null }) {
+  const rec = contact || {};
+  sheet((el, close) => {
+    el.innerHTML = `<h2>${esc(contact ? contact.name : 'Add contact')}</h2><p class="sub">${esc(owner.name)} · board side only, never shown to coaches</p>
+      <form id="f" novalidate>${CONTACT.map((d) => input(d, rec[d[0]], {})).join('')}
+      ${contact ? '<label class="tick"><input type="checkbox" data-k="gone" />No longer the contact</label>' : ''}
+      <div class="err hide" id="err"></div>
+      <button class="btn red wide" id="save">${contact ? 'Save' : 'Add contact'}</button></form>
+      <div class="btns"><button class="btn ghost wide" id="cancel">Cancel</button></div>`;
+    el.querySelector('#cancel').onclick = close;
+    el.querySelector('#f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = el.querySelector('#err');
+      const b = el.querySelector('#save');
+      const changes = readForm(el, CONTACT, rec);
+      if (contact && el.querySelector('[data-k="gone"]').checked) changes.active = false;
+      if (!Object.keys(changes).length) { close(); return; }
+      b.disabled = true;
+      try {
+        if (contact) await ctx.write('edit_owner_contact', { contact: contact.id, changes });
+        else await ctx.write('add_owner_contact', { owner: owner.id, contact: changes }, 'Added');
+        close();
+        ctx.refresh();
+      } catch (x) {
+        b.disabled = false;
+        err.textContent = errWords(x); err.classList.remove('hide');
+      }
     });
   });
 }
