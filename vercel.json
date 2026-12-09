@@ -110,6 +110,11 @@
       "source": "/bls/softball",
       "destination": "/bls/softball/",
       "permanent": false
+    },
+    {
+      "source": "/bls/volunteers",
+      "destination": "/bls/volunteers/",
+      "permanent": false
     }
   ],
   "rewrites": [
