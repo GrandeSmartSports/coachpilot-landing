@@ -8,19 +8,16 @@
 :root{color-scheme:light;
   --ground:#e9edf3;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#dde3ea;--navy:#0b2a5b;--head:#0b2a5b;--red:#c8102e;
   --before-bg:#f1f3f6;--before-fg:#5b6577;--now-bg:#e8f0fb;--now-fg:#123a78;
-  --live-bg:#dff3e6;--live-fg:#13602c;--soon-bg:#fff1d6;--soon-fg:#7a4b00;
   --hand-bg:#0b2a5b;--hand-fg:#fff;--hand-mute:#c9d6ee;
   --sh:0 1px 2px rgba(20,33,61,.10),0 8px 24px rgba(20,33,61,.10);--shot-sh:0 1px 1px rgba(20,33,61,.12),0 4px 12px rgba(20,33,61,.10)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --ground:#0d131d;--card:#18212f;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3547;--navy:#9cbcf0;--head:#08203f;--red:#ff6b7f;
   --before-bg:#141b27;--before-fg:#a3adbd;--now-bg:#1b2d4d;--now-fg:#cfe0ff;
-  --live-bg:#173524;--live-fg:#9fe0b4;--soon-bg:#3a2c10;--soon-fg:#ffd58a;
   --hand-bg:#1f3a66;--hand-fg:#fff;--hand-mute:#c9d6ee;
   --sh:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(156,188,240,.10);--shot-sh:0 1px 2px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.4)}}
 :root[data-theme="dark"]{color-scheme:dark;
   --ground:#0d131d;--card:#18212f;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3547;--navy:#9cbcf0;--head:#08203f;--red:#ff6b7f;
   --before-bg:#141b27;--before-fg:#a3adbd;--now-bg:#1b2d4d;--now-fg:#cfe0ff;
-  --live-bg:#173524;--live-fg:#9fe0b4;--soon-bg:#3a2c10;--soon-fg:#ffd58a;
   --hand-bg:#1f3a66;--hand-fg:#fff;--hand-mute:#c9d6ee;
   --sh:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(156,188,240,.10);--shot-sh:0 1px 2px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.4)}
 *{box-sizing:border-box}
@@ -42,12 +39,27 @@ h1{margin:2px 0 0;font-size:20px;line-height:1.2;letter-spacing:.005em}
 .wrap{padding:0 14px 40px}
 section{display:none;padding-top:14px}
 section.on{display:block}
-.lead{margin:2px 2px 12px}
-.lead p{margin:0}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:13px;color:var(--mute)}
-.pill{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;margin-right:5px;vertical-align:1px}
-.live{background:var(--live-bg);color:var(--live-fg)}
-.soon{background:var(--soon-bg);color:var(--soon-fg)}
+.intro{max-width:1180px;margin:0 auto;padding:22px 16px 20px}
+.intro h2{margin:0 0 12px;font-size:31px;line-height:1.12;letter-spacing:-.005em;color:var(--navy)}
+.intro p{margin:0 0 14px;font-size:19.5px;line-height:1.5;max-width:38em}
+.ask{display:inline-block;font-size:17px;font-weight:700;color:var(--navy);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+@media (min-width:700px){.intro{padding:30px 16px 24px}.intro h2{font-size:40px}.intro p{font-size:21px}}
+.qbox{background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:18px 16px 16px;margin:24px 0 0;max-width:640px;scroll-margin-top:64px}
+.qbox h2{margin:0 0 4px;font-size:25px;line-height:1.2;color:var(--navy)}
+.qbox label{display:block;margin:14px 0 6px;font-size:14px;font-weight:700;color:var(--mute)}
+.qbox input,.qbox textarea{display:block;width:100%;font:400 17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.qbox textarea{min-height:130px;resize:vertical}
+.qbox input:focus,.qbox textarea:focus{outline:2px solid var(--navy);outline-offset:1px;border-color:var(--navy)}
+.qsend{display:block;width:100%;margin-top:14px;font:800 18px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;letter-spacing:.02em;padding:16px;border:0;border-radius:12px;background:#c8102e;color:#fff;cursor:pointer}
+.qsend:disabled{opacity:.6}
+.qsend:focus-visible,.qagain:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+@media (min-width:700px){.qsend{width:auto;padding:15px 40px}}
+.qstatus{margin:10px 0 0;font-size:15px;font-weight:600}
+.qstatus:empty{display:none}
+.qthanks{margin:16px 0 4px;font-size:21px;font-weight:800;color:var(--navy)}
+.qdone p{margin:0}
+.qagain{margin-top:12px;background:none;border:0;padding:4px 0;font:700 16px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--navy);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.qtext{margin:16px 0 0;font-size:17px;color:var(--ink)}
 .grid{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
 @media (min-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1120px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -78,6 +90,12 @@ section.on{display:block}
   <div class="logo"><img src="img/logo-1209.png" alt="BLSLL logo" width="40" height="40"></div>
   <div><div class="kick">BLS Little League</div><h1>The Volunteer Process and How It Is Changing</h1></div>
 </div></header>
+<div class="intro" id="intro">
+  <h2>Changes to volunteer onboarding</h2>
+  <p>Here are the changes we are making to the volunteer onboarding process. Our parts stay the same for now. We have added a few things along the way to make the whole process run smoother.</p>
+  <p>Take a look below and let me know if anything looks off, or if you have any questions or concerns. If not, we will get it all pushed live and make a plan to process the pile of background checks.</p>
+  <a class="ask" href="#questions">Send a question or concern</a>
+</div>
 <div class="tabs"><nav>
   <a href="#volunteer" data-t="volunteer">Volunteer</a>
   <a href="#coordinator" data-t="coordinator">Volunteer Coordinator</a>
@@ -87,13 +105,9 @@ section.on{display:block}
 
 <!-- ============================== VOLUNTEER ============================== -->
 <section id="s-volunteer">
-  <div class="lead">
-    <p>What changes for volunteers, before and now. Tap a picture to see all of it. Sample names only.</p>
-    <div class="legend"><span><span class="pill live">Live</span>working now</span><span><span class="pill soon">Soon</span>approved, not sending yet</span></div>
-  </div>
   <div class="grid">
     <article class="chg">
-      <h2><span class="n">1</span><span class="t">Sign-up email</span><span class="pill live">Live</span></h2>
+      <h2><span class="n">1</span><span class="t">Sign-up email</span></h2>
       <div class="ba before"><b>Before</b><span>Just a note that a background check email comes within 72 hours.</span></div>
       <div class="ba now"><b>Now</b><span>What happens next, Abuse Awareness steps with a direct link, the legal name rule, and an email option.</span></div>
       <a class="shot" href="img/signup-full-1209.jpg" target="_blank"><img src="img/signup-note-1209.jpg" width="880" height="1080" alt="The league's note inside the Sports Connect sign-up email: next steps, how to add the Abuse Awareness certificate, Having trouble? Email your certificate to website@blslittleleague.org, and the legal name line" loading="lazy"></a>
@@ -101,7 +115,7 @@ section.on{display:block}
     </article>
 
     <article class="chg">
-      <h2><span class="n">2</span><span class="t">Checklist email</span><span class="pill soon">Soon</span></h2>
+      <h2><span class="n">2</span><span class="t">Checklist email</span></h2>
       <div class="ba before"><b>Before</b><span>No email showing what is done and what is left.</span></div>
       <div class="ba now"><b>Now</b><span>What is done, what is left, how to upload. Or reply with the certificate attached.</span></div>
       <a class="shot" href="img/checklist-full-1209.jpg" target="_blank"><img src="img/checklist-1209.jpg" width="880" height="1208" alt="Checklist email: Volunteer sign-up done, Background check to do, Abuse Awareness certificate to do with four upload steps and the reply line" loading="lazy"></a>
@@ -109,14 +123,14 @@ section.on{display:block}
     </article>
 
     <article class="chg">
-      <h2><span class="n">3</span><span class="t">Abuse Awareness certificate</span><span class="pill live">Live</span></h2>
+      <h2><span class="n">3</span><span class="t">Abuse Awareness certificate</span></h2>
       <div class="ba before"><b>Before</b><span>Only an optional shared training upload. Few used it.</span></div>
       <div class="ba now"><b>Now</b><span>The form asks for it. Upload now, later from the direct link, or email it in.</span></div>
       <a class="shot" href="img/aa-question-1209.jpg" target="_blank"><img src="img/aa-question-1209.jpg" width="390" height="259" alt="The Abuse Awareness certificate question in the sign-up form, with its upload button and Continue" loading="lazy"></a>
     </article>
 
     <article class="chg">
-      <h2><span class="n">4</span><span class="t">Passed, no certificate yet</span><span class="pill soon">Soon</span></h2>
+      <h2><span class="n">4</span><span class="t">Passed, no certificate yet</span></h2>
       <div class="ba before"><b>Before</b><span>No reminder.</span></div>
       <div class="ba now"><b>Now</b><span>One email: one step left, with the same upload steps and reply option.</span></div>
       <a class="shot" href="img/passed-full-1209.jpg" target="_blank"><img src="img/passed-reminder-1209.jpg" width="880" height="432" alt="Reminder email: One step left for 2027, your Abuse Awareness certificate" loading="lazy"></a>
@@ -124,7 +138,7 @@ section.on{display:block}
     </article>
 
     <article class="chg">
-      <h2><span class="n">5</span><span class="t">Welcome email</span><span class="pill soon">Soon</span></h2>
+      <h2><span class="n">5</span><span class="t">Welcome email</span></h2>
       <div class="ba before"><b>Before</b><span>Nothing. Sports Connect does not email anyone when they are marked Passed.</span></div>
       <div class="ba now"><b>Now</b><span>The morning after Passed: you're cleared, why it matters, where you fit, keeping players safe.</span></div>
       <a class="shot" href="img/welcome-full-1209.jpg" target="_blank"><img src="img/welcome-1209.jpg" width="880" height="366" alt="Welcome email: You're cleared to volunteer for 2027" loading="lazy"></a>
@@ -136,13 +150,9 @@ section.on{display:block}
 
 <!-- ============================== COORDINATOR ============================== -->
 <section id="s-coordinator">
-  <div class="lead">
-    <p>What changes for the Volunteer Coordinator, before and now. Sample names only.</p>
-    <div class="legend"><span><span class="pill live">Live</span>working now</span><span><span class="pill soon">Soon</span>approved, not sending yet</span></div>
-  </div>
   <div class="grid">
     <article class="chg">
-      <h2><span class="n">1</span><span class="t">Daily Volunteer Check</span><span class="pill soon">Soon</span></h2>
+      <h2><span class="n">1</span><span class="t">Daily Volunteer Check</span></h2>
       <div class="ba before"><b>Before</b><span>Look through Sports Connect to find who needs what.</span></div>
       <div class="ba now"><b>Now</b><span>One email each morning: IDs to look at, checks to send, reports to review, problems. Full details in a PDF.</span></div>
       <a class="shot" href="img/daily-full-1209b.jpg" target="_blank"><img src="img/daily-check-1209b.jpg" width="880" height="1390" alt="Daily Volunteer Check email: current requests by group, names only" loading="lazy"></a>
@@ -150,7 +160,7 @@ section.on{display:block}
     </article>
 
     <article class="chg">
-      <h2><span class="n">2</span><span class="t">Abuse Awareness checks</span><span class="pill soon">Soon</span></h2>
+      <h2><span class="n">2</span><span class="t">Abuse Awareness checks</span></h2>
       <div class="ba before"><b>Before</b><span>Few certificates were in Sports Connect; any check was by hand.</span></div>
       <div class="ba now"><b>Now</b><span>Checked each morning for name, date (on or after Oct 1) and course; only problems are listed. Emailed ones that pass are added to the record once the background check is sent (switching on soon).</span></div>
       <a class="shot" href="img/daily-full-1209b.jpg" target="_blank"><img src="img/daily-aa-1209.jpg" width="880" height="1090" alt="The Daily Volunteer Check's Abuse Awareness lines and the Certificates sent by email section" loading="lazy"></a>
@@ -170,17 +180,60 @@ section.on{display:block}
   <a class="next" href="#volunteer">&lsaquo; Back to the volunteer's side</a>
 </section>
 
+<div class="qbox" id="questions">
+  <h2>Questions or concerns?</h2>
+  <form id="q-form" novalidate>
+    <label for="q-name">Your name</label>
+    <input id="q-name" type="text" autocomplete="name" maxlength="80" placeholder="First and last name">
+    <label for="q-note">Your question or concern</label>
+    <textarea id="q-note" maxlength="4000"></textarea>
+    <button class="qsend" id="q-send" type="submit">Send</button>
+    <p class="qstatus" id="q-status" aria-live="polite"></p>
+  </form>
+  <div class="qdone" id="q-done" hidden>
+    <p class="qthanks" id="q-thanks" tabindex="-1">Thank you.</p>
+    <p>Your note was sent.</p>
+    <button class="qagain" id="q-again" type="button">Send another note</button>
+  </div>
+  <p class="qtext">Or just text Daniel.</p>
+</div>
+
 <div class="foot">Bonney Lake Sumner Little League. Pictures use sample names only. Updated Dec 9, 2026.</div>
 </div>
 
 <script>
 (function(){
-  var tabs=['volunteer','coordinator'];
-  function show(){var t=(location.hash||'#volunteer').slice(1);if(tabs.indexOf(t)<0)t='volunteer';
+  var tabs=['volunteer','coordinator'],cur='volunteer',intro=document.getElementById('intro');
+  function setTab(t){cur=t;
     tabs.forEach(function(x){document.getElementById('s-'+x).classList.toggle('on',x===t);});
-    document.querySelectorAll('.tabs a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-t')===t);});
-    window.scrollTo(0,0);}
+    document.querySelectorAll('.tabs a').forEach(function(a){a.classList.toggle('on',a.getAttribute('data-t')===t);});}
+  function show(){var t=(location.hash||'#volunteer').slice(1);
+    if(t==='questions'){setTab(cur);document.getElementById('questions').scrollIntoView();return;}
+    if(tabs.indexOf(t)<0)t='volunteer';setTab(t);
+    var top=intro.offsetTop+intro.offsetHeight;if(window.scrollY>top)window.scrollTo(0,top);}
   window.addEventListener('hashchange',show);show();
+})();
+(function(){
+  var API="https://geigvuysptjvvqanumld.supabase.co/functions/v1/bls-gateway";
+  var REVIEW="volunteer-process-2027";
+  var form=document.getElementById('q-form'),nameIn=document.getElementById('q-name'),note=document.getElementById('q-note'),
+      send=document.getElementById('q-send'),status=document.getElementById('q-status'),
+      done=document.getElementById('q-done'),thanks=document.getElementById('q-thanks'),again=document.getElementById('q-again');
+  form.addEventListener('submit',function(e){e.preventDefault();
+    var name=nameIn.value.replace(/\s+/g," ").trim(),text=note.value.trim();
+    if(name.length<2){status.textContent="Add your name first.";nameIn.focus();return;}
+    if(!text){status.textContent="Type your question or concern first.";note.focus();return;}
+    send.disabled=true;status.textContent="Sending";
+    fetch(API+"?action=review_submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({review:REVIEW,name:name,data:{items:{},accounts:{},general:text}})})
+      .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+      .then(function(r){
+        if(r.ok){status.textContent="";note.value="";thanks.textContent="Thank you, "+name+".";form.hidden=true;done.hidden=false;thanks.focus();}
+        else status.textContent=r.j.error||"Could not send. Try again.";
+      })
+      .catch(function(){status.textContent="Could not send. Check your connection and try again.";})
+      .then(function(){send.disabled=false;});
+  });
+  again.addEventListener('click',function(){done.hidden=true;form.hidden=false;note.focus();});
 })();
 </script>
 </body></html>

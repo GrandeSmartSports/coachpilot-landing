@@ -9,6 +9,8 @@ const REVIEWS: Record<string, { title: string; items: number; url: string; names
     names: ["Home page news", "Calendar", "Fan Store slide", "Sudden Cardiac Arrest menu", "Safety Plan menu link", "Sponsor logo links", "Social media icons", "Fall Ball page",
       "Between-season pages", "Cleared volunteer list", "Coaches Corner", "Health & Safety heading", "All-Stars page", "Forms", "Corporate Match page", "FAQ question"],
   },
+  // Questions box on the volunteer walkthrough: a name and one note, nothing to mark (items 0).
+  "volunteer-process-2027": { title: "Volunteer process changes", items: 0, url: "https://go.blslittleleague.org/bls/volunteers/", names: [] },
 };
 const ACCT_KEYS = ["instagram", "youtube", "twitter", "flickr"];
 const DECISIONS = ["", "approve", "discuss"];
@@ -45,6 +47,21 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 async function emailCoach(review: string, name: string, data: any): Promise<boolean> {
   const meta = REVIEWS[review];
+  if (!meta.items) { // a note box with nothing to mark: one line and the note, no approved or discuss counts
+    const line = `${name} sent a note on ${meta.title}.`;
+    const noteHtml = `<!doctype html><html><body style="margin:0;padding:0;background:#eef2f6"><div style="max-width:600px;margin:0 auto;padding:16px">
+<div style="background:#fff;border-radius:14px 14px 0 0;border-top:5px solid #cd163f;padding:18px 22px 14px">
+  <img src="https://coachpilot.org/bls/assets/bls-logo.png" width="72" height="72" border="0" alt="BLS Little League" style="display:block;width:72px;height:72px;margin:0 0 10px">
+  <div style="font:700 11px/1.3 -apple-system,Helvetica,Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#cd163f">Bonney Lake Sumner Little League</div>
+  <div style="margin-top:4px;font:800 22px/1.15 -apple-system,Helvetica,Arial,sans-serif;color:#00013a">${esc(meta.title)}</div>
+</div>
+<div style="background:#fff;border-radius:0 0 14px 14px;padding:16px 22px 22px;border-top:1px solid #dde3ea">
+  <p style="margin:0;font:600 16px/1.4 -apple-system,Helvetica,Arial,sans-serif;color:#1f2326">${esc(line)}</p>
+  <p style="margin:12px 0 0;font:400 15px/1.5 -apple-system,Helvetica,Arial,sans-serif;color:#1f2326;white-space:pre-wrap">${esc(data.general || "")}</p>
+  <p style="margin:22px 0 0;font:400 13px/1.4 -apple-system,Helvetica,Arial,sans-serif;color:#6b7279">Sent from <a href="${meta.url}" style="color:#1452a0">${meta.url.replace("https://", "")}</a></p>
+</div></div></body></html>`;
+    return (await resendSend({ to: [NOTIFY_TO], subject: line.slice(0, -1), text: [line, "", data.general || "", "", `Sent from ${meta.url}`].join("\n"), html: noteHtml })).ok;
+  }
   const vals = Object.values(data.items) as any[];
   const approved = vals.filter((x) => x.d === "approve").length;
   const discuss = vals.filter((x) => x.d === "discuss").length;
