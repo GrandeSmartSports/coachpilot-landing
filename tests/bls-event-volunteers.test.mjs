@@ -42,6 +42,11 @@ ok(M.EV_PEOPLE.filter((p) => p.group === "Baseball").every((p) => eq(p.sports, [
 ok(eq(M.evPerson("jason-guertin").sports, ["baseball", "softball"]) && eq(M.evSports("other"), ["baseball", "softball"]), "League Player Agent and Someone else see both sports");
 ok(eq(M.evEventsFor("jeremy-olsen").map((e) => e.key), ["bb-warmup", "bb-evals", "bb-makeup"]) && eq(M.evEventsFor("luke-kress").map((e) => e.key), ["sb-warmup", "sb-evals"]) && M.evEventsFor("jason-guertin").length === 5 && M.evEventsFor("nobody").length === 0, "events per person");
 ok(M.evTitle(M.evPerson("jeremy-olsen")) === "VP of Baseball" && M.evTitle(M.evPerson("ramey-harguess")) === "Softball Majors player agent" && M.evTitle(M.evPerson("jason-guertin")) === "League Player Agent", "title lines");
+ok(M.evTitle(M.evPerson("derrick-finnegan")) === "Tee Ball player agent" && M.evTitle(M.evPerson("greg-potts")) === "Baseball AA player agent", "Tee Ball title has no Baseball in front (its own division)");
+ok(eq(M.EV_PEOPLE.map((p) => p.div || ""), ["", "Tee Ball", "Coach Pitch", "AA", "Minors (AAA)", "Majors", "Juniors and Seniors", "", "AA and Coach Pitch", "Majors", ""]), "each player agent carries the division their number is for");
+ok(M.evPerson("derrick-finnegan").title === "Tee Ball player agent" && M.EV_PEOPLE.every((p) => !p.div || p.title === p.div + " player agent"), "division matches the title on the Board page");
+ok(["jeremy-olsen", "luke-kress", "jason-guertin", "other"].every(M.evAsksScope) && !["greg-potts", "derrick-finnegan", "ramey-harguess", "nobody", ""].some(M.evAsksScope), "VPs, League Player Agent and Someone else are asked whole event or one division; player agents are not");
+ok(M.evFor("greg-potts", "event") === "AA" && M.evFor("jeremy-olsen", "event") === "the whole event" && M.evFor("other", "division") === "one division" && M.evFor("luke-kress", "") === "" && M.evFor("luke-kress", "bogus") === "", "what a number is for");
 
 // ---- evCheck: the whole submit check ----
 const bad = (b) => M.evCheck(b).error || "";
@@ -51,6 +56,12 @@ ok(/enter your name/i.test(bad({ name: " P ", data: { who: "other", events: { "b
 ok(/Nothing to send/.test(bad({ data: { who: "jeremy-olsen", events: {} } })), "nothing answered is refused");
 ok(/Nothing to send/.test(bad({ data: { who: "luke-kress", events: { "bb-warmup": { count: "4" } } } })), "an answer for the other sport only counts as nothing");
 ok(/tap your name/i.test(bad(null)) && /tap your name/i.test(bad({})), "empty body is refused politely");
+ok(/Please tap your name first\./.test(bad({ review: "event-volunteers-2027", data: {} })), "send.js probe body gets 'Please tap your name first.' (fails before any save)");
+for (const typed of ["Jeremy Olsen", "  JEREMY   olsen ", "jason guertin", "Ramey Harguess"])
+  ok(bad({ name: typed, data: { who: "other", events: { "bb-warmup": { count: "2" } } } }) === "That name is in the list. Tap Change, then tap the name.", `Someone else typing a listed name (${JSON.stringify(typed)}) is refused, so it cannot replace that person's answers`);
+ok(!bad({ name: "Jeremy Olsen Jr", data: { who: "other", events: { "bb-warmup": { count: "2" } } } }) && !bad({ name: "Pat Olsen", data: { who: "other", events: { "bb-warmup": { count: "2" } } } }), "Someone else with a name not on the list is fine");
+ok(M.evCheck({ data: { who: "jeremy-olsen", scope: "event", events: { "bb-warmup": { count: "4" } } } }).data.scope === "event" && M.evCheck({ name: "Pat Smith", data: { who: "other", scope: "division", events: { "bb-warmup": { count: "4" } } } }).data.scope === "division", "VP and Someone else: whole event or one division kept");
+ok(!("scope" in M.evCheck({ data: { who: "greg-potts", scope: "event", events: { "bb-warmup": { count: "4" } } } }).data) && !("scope" in M.evCheck({ data: { who: "luke-kress", scope: "everything", events: { "sb-warmup": { count: "4" } } } }).data), "scope dropped for a player agent and when not one of the two choices");
 
 const r1 = M.evCheck({ name: "Somebody Typed", junk: 1, data: { who: "jeremy-olsen", extra: "x", general: "  thanks  ", events: {
   "bb-warmup": { count: "4", roles: ["setup", "station-coach", "bogus", "station-coach", "evaluator"], other: "ignored, Other not picked", note: "  bring cones " },
@@ -72,9 +83,27 @@ ok(eq(Object.keys(r2.data.events), ["bb-warmup", "sb-evals"]) && r2.data.events[
 ok(M.evCheck({ data: { who: "jason-guertin", events: { "sb-warmup": { note: "ask me" } } } }).data?.events?.["sb-warmup"]?.note === "ask me", "a note alone is an answer");
 ok(M.evCheck({ data: { who: "jason-guertin", general: "will call", events: "nope" } }).data?.general === "will call", "events that are not an object are ignored");
 
+// ---- a new send merges into the saved answers, event by event ----
+const greg1 = M.evCheck({ data: { who: "greg-potts", general: "from the laptop", events: { "bb-warmup": { count: "3", roles: ["setup"] }, "bb-evals": { count: "4" }, "bb-makeup": { count: "2", note: "short day" } } } }).data;
+const greg2 = M.evCheck({ data: { who: "greg-potts", events: { "bb-evals": { count: "6", roles: ["evaluator"] } } } }).data; // the phone, blank form
+const gm = M.evMerge(greg1, greg2);
+ok(eq(gm.events["bb-evals"], { count: "6", roles: ["evaluator"] }), "merge: the event in the new send replaces the saved one", gm.events["bb-evals"]);
+ok(eq(gm.events["bb-warmup"], greg1.events["bb-warmup"]) && eq(gm.events["bb-makeup"], greg1.events["bb-makeup"]), "merge: events left out keep what was saved (answering one event from another phone does not wipe the rest)");
+ok(eq(Object.keys(gm.events), ["bb-warmup", "bb-evals", "bb-makeup"]) && gm.general === "from the laptop" && gm.who === "greg-potts", "merge: event order kept; general note kept when the new send has none");
+const gm2 = M.evMerge(gm, M.evCheck({ data: { who: "greg-potts", general: "new note", events: { "bb-makeup": { count: "0" } } } }).data);
+ok(gm2.events["bb-makeup"].count === "0" && gm2.general === "new note", "merge: None takes back a number; a new general note replaces the old");
+ok(eq(M.evMerge(null, greg2), greg2) && eq(M.evMerge("junk", greg2), greg2) && eq(M.evMerge({ who: "other", events: { "bb-warmup": { count: "8" } } }, greg2), greg2), "merge: nothing saved, junk, or a different person's row is not merged in");
+const jm = M.evMerge({ who: "jeremy-olsen", scope: "event", general: "", events: { "sb-warmup": { count: "8" }, "bb-warmup": { count: "9", roles: ["bogus", "setup"] } } }, M.evCheck({ data: { who: "jeremy-olsen", events: { "bb-evals": { count: "2" } } } }).data);
+ok(eq(Object.keys(jm.events), ["bb-warmup", "bb-evals"]) && eq(jm.events["bb-warmup"], { count: "", roles: ["setup"] }) && jm.scope === "event", "merge: saved answers are cleaned again (other sport, bad count, unknown role dropped); scope kept", jm);
+ok(M.evMerge({ who: "jeremy-olsen", scope: "event", events: {} }, M.evCheck({ data: { who: "jeremy-olsen", scope: "division", events: { "bb-evals": { count: "2" } } } }).data).scope === "division", "merge: a new scope replaces the old");
+
 // ---- the notice to website@ ----
 const m1 = M.evEmail(r1.name, d1);
 ok(m1.subject === "Event volunteers: Jeremy Olsen (VP of Baseball)", "notice subject", m1.subject);
+ok(m1.text.split("\n")[1] === "Did not say whole event or one division", "notice: a VP who did not pick says so", m1.text.split("\n")[1]);
+ok(M.evEmail("Jeremy Olsen", { ...d1, scope: "event" }).text.split("\n")[1] === "Numbers are for the whole event" && M.evEmail("Greg Potts", greg1).text.split("\n")[1] === "Numbers are for AA", "notice: what the numbers are for (whole event, or the player agent's division)");
+ok(M.evEmail("Derrick Finnegan", M.evCheck({ data: { who: "derrick-finnegan", events: { "bb-warmup": { count: "2" } } } }).data).subject === "Event volunteers: Derrick Finnegan (Tee Ball player agent)", "notice: Tee Ball player agent, no Baseball in front");
+ok(M.evEmail("Jeremy Olsen", { ...d1, scope: "event" }).html.includes("Numbers are for the whole event"), "notice html: what the numbers are for");
 ok(m1.text.includes("Baseball Winter Warm Up") && m1.text.includes("4 volunteers") && m1.text.includes("Roles: Station coach, Setup and cleanup") && m1.text.includes("Notes: bring cones"), "text: warm up count, roles and note");
 ok(m1.text.includes("No number given") && m1.text.includes("Roles: Base running timer, Other: Bucket carrier"), "text: evaluations without a number, Other role text");
 ok(!m1.text.includes("Softball"), "text: only the person's sport");
@@ -88,20 +117,29 @@ ok(imgs.length === 1 && imgs[0] === "https://go.blslittleleague.org/bls/assets/b
 ok(!/\bBLS\b(?! Little League)/.test(m1.text + m2.text), "notice text never says BLS alone");
 
 // ---- totals for review_report ----
-const T = M.evTotals([{ name: "a", data: d1 }, { name: "b", data: r2.data }, { name: "c", data: null }]);
-ok(T["bb-warmup"].answered === 2 && T["bb-warmup"].volunteers === 4 && T["bb-warmup"].roles["Station coach"] === 1, "totals: warm up answered 2, 4 volunteers", T["bb-warmup"]);
-ok(T["sb-evals"].volunteers === 10 && T["sb-evals"].plus === true && T["sb-evals"].roles["Hits grounders and fly balls"] === 1, "totals: 10 or more counts as 10 plus", T["sb-evals"]);
-ok(T["bb-evals"].answered === 0 && T["bb-evals"].roles["Other"] === 1, "totals: no number is not counted as answered; roles still tallied", T["bb-evals"]);
+const T = M.evTotals([{ name: "Jeremy Olsen", data: { ...d1, scope: "event" } }, { name: "Pat Smith", data: r2.data }, { name: "c", data: null }, { name: "Greg Potts", data: greg1 }]);
+ok(T["bb-warmup"].answered === 3 && T["bb-warmup"].sum_of_answers === 7 && T["bb-warmup"].roles["Station coach"] === 1 && !("volunteers" in T["bb-warmup"]), "totals: the sum is named sum_of_answers (not a head count)", T["bb-warmup"]);
+ok(eq(T["bb-warmup"].by, [{ name: "Jeremy Olsen", title: "VP of Baseball", for: "the whole event", count: "4" }, { name: "Pat Smith", title: "Someone else", for: "not said", count: "None" }, { name: "Greg Potts", title: "Baseball AA player agent", for: "AA", count: "3" }]), "totals: who asked for how many, and for what", T["bb-warmup"].by);
+ok(T["sb-evals"].sum_of_answers === 10 && T["sb-evals"].plus === true && T["sb-evals"].by[0].count === "10 or more" && T["sb-evals"].roles["Hits to fielders"] === 1, "totals: 10 or more counts as 10 plus", T["sb-evals"]);
+ok(T["bb-evals"].answered === 1 && T["bb-evals"].by.length === 1 && T["bb-evals"].by[0].name === "Greg Potts" && T["bb-evals"].roles["Other"] === 1, "totals: no number is not counted as answered; roles still tallied", T["bb-evals"]);
 
 // ---- gateway wiring (index.ts) ----
-ok(/import \{ EV_REVIEW, evCheck, evEmail, evTotals \} from "\.\/event-volunteers\.ts";/.test(gw), "index.ts imports the module");
+ok(/import \{ EV_NOTICE_HOURLY, EV_REVIEW, evCheck, evEmail, evMerge, evTotals \} from "\.\/event-volunteers\.ts";/.test(gw), "index.ts imports the module");
+ok(M.EV_NOTICE_HOURLY === 40, "notice cap: 40 saves an hour");
 const sub = gw.slice(gw.indexOf('action === "review_submit"'), gw.indexOf('action === "review_report"'));
 ok(sub.indexOf("review === EV_REVIEW") > 0 && sub.indexOf("review === EV_REVIEW") < sub.indexOf("if (!REVIEWS[review])"), "new key is handled before the website review lookup");
 const evPart = sub.slice(sub.indexOf("review === EV_REVIEW"), sub.indexOf("if (!REVIEWS[review])"));
 ok(/String\(body\.website \|\| ""\)\.trim\(\)\) return json\(\{ ok: true \}\)/.test(evPart), "honeypot: a filled website field gets a quiet ok");
 ok(evPart.indexOf("body.website") < evPart.indexOf("evCheck(body)") && evPart.indexOf("evCheck(body)") < evPart.indexOf("upsert"), "honeypot, then the check, then the save");
-ok(/from\("bls_review_responses"\)\.upsert\(\{ review, name_key: c\.name\.toLowerCase\(\), reviewer_name: c\.name, data: c\.data/.test(evPart) && /onConflict: "review,name_key"/.test(evPart), "saved in bls_review_responses keyed by review and name");
+ok(/const name_key = c\.name\.toLowerCase\(\)/.test(evPart) && /from\("bls_review_responses"\)\.upsert\(\{ review, name_key, reviewer_name: c\.name, data,/.test(evPart) && /onConflict: "review,name_key"/.test(evPart), "saved in bls_review_responses keyed by review and name");
+ok(/select\("data"\)\.eq\("review", review\)\.eq\("name_key", name_key\)\.maybeSingle\(\)/.test(evPart) && /const data = evMerge\(prev\.data\?\.data, c\.data\);/.test(evPart), "the saved row is read and merged event by event before the save");
+ok(/if \(prev\.error\) return json\(\{ error: "Could not send\. Please try again\." \}, 500\);/.test(evPart) && evPart.indexOf("prev.error") < evPart.indexOf(".upsert("), "if the saved row cannot be read, nothing is overwritten");
+ok(/select\("name_key", \{ count: "exact", head: true \}\)\.eq\("review", review\)\.gte\("updated_at", since\)/.test(evPart) && /since = new Date\(Date\.now\(\) - 3600_000\)/.test(evPart), "counts this key's saves in the last hour");
+ok(/if \(\(recent\.count \|\| 0\) >= EV_NOTICE_HOURLY \|\| evNoticeTimes\.length >= EV_NOTICE_HOURLY\) return json\(\{ ok: true, emailed: false \}\);/.test(evPart) && evPart.indexOf(".upsert(") < evPart.indexOf("EV_NOTICE_HOURLY") && evPart.indexOf("EV_NOTICE_HOURLY") < evPart.indexOf("leagueSend("), "over the cap (names saved, or notices sent, in the last hour): answers still saved, notice email skipped");
+ok(/const evNoticeTimes: number\[\] = \[\];/.test(gw) && /evNoticeTimes\[0\] < now - 3600_000\) evNoticeTimes\.shift\(\)/.test(evPart) && evPart.indexOf("evNoticeTimes.push(now)") > evPart.indexOf("emailed: false") && evPart.indexOf("evNoticeTimes.push(now)") < evPart.indexOf("leagueSend("), "resending under one name is capped too (notices counted, not just rows)");
+ok(/const m = evEmail\(c\.name, data\);/.test(evPart), "notice shows the merged answers");
 ok(/leagueSend\(\{ to: \[NOTIFY_TO\]/.test(evPart) && /NOTIFY_TO = "website@blslittleleague\.org"/.test(gw), "notice goes to website@ through the league sender");
+ok(/The event volunteers notice \(EV_REVIEW\) goes through leagueSend: league Gmail first/.test(gw), "sender comment says the event volunteers notice goes Gmail first");
 const rep = gw.slice(gw.indexOf('action === "review_report"'), gw.indexOf('return json({ error: "Unknown action" }'));
 ok(/adminCode\(\)/.test(rep) && /pin !== code\) return json\(\{ error: "Wrong PIN" \}, 401\)/.test(rep), "report still behind the admin code");
 ok(/review === EV_REVIEW \? \{ totals: evTotals\(responses\) \}/.test(rep), "report adds totals for the new key");
@@ -121,7 +159,13 @@ ok(text.includes("Tawnie asked us to find out how many volunteers each division 
 ok(text.includes("Volunteer sign ups are on paper plus a QR code. Daneen Galvez runs the welcome table."), "info card: paper plus QR code, Daneen runs the welcome table");
 ok(text.includes("Who is answering?") && text.includes("Anything else") && /<button class="send" id="send" type="submit">Send<\/button>/.test(body), "who card, general notes, one Send");
 ok(text.includes("Times to come.") && page.includes("'Someone else'"), "times to come; Someone else choice");
-ok(page.includes("Thank you, ' + name.split(' ')[0]") && text.includes("To change them later, come back to this page, tap the same name and send again."), "thank-you says they can come back with the same name");
+ok(page.includes("Thank you, ' + name.split(' ')[0]") && text.includes("To change them later, come back to this page, tap your name and send again.") && page.includes("'To change them later, come back to this page, tap Someone else, type the same name and send again.'"), "thank-you says how to come back: tap your name, or Someone else and the same typed name");
+ok(/<a class="start" href="#who">Start /.test(body), "first screen: a Start button that jumps to the name list");
+ok(text.includes("Your numbers are for") && text.includes("The whole event") && text.includes("One division"), "whole event or one division choice");
+ok(page.includes("'How many volunteers for ' + pp.div + '?'") && page.includes("'How many volunteers for the whole event?'") && page.includes("'How many volunteers for your division?'"), "the number question says who it is for");
+ok(page.includes("'Add a note'") && page.includes("nb.hidden = !a.note"), "event notes fold behind Add a note");
+ok(page.includes("'$1,\\u00a0$2\\u00a0$3'"), "dates keep 'Sun, Feb 7' on one line");
+ok(page.includes("'That name is in the list. Tap Change, then tap the name.'") && /<p class="ferr" id="name-err" role="alert"><\/p>/.test(body), "name problems show under the name box");
 ok(!DASH.test(page), "page: no em or en dashes");
 ok(!BANNED.test(page), "page: no banned words");
 ok(!/\bBLS\b(?! Little League)/.test(text + JSON.stringify(cfg)), "page text never says BLS alone");

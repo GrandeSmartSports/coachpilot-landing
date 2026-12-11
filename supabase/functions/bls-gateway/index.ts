@@ -2,7 +2,7 @@
 // Table: bls_review_responses (CoachPilot project, bls_ prefix). Admin report behind the BLS board admin code (stored in the database).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { BATCH_MS, BATCH_SIZE, confirmMsg, LEAGUE_ADDR, LEAGUE_FROM, reminderMsg, SEND_TIMEOUT_MS, sendInBatches, sendLeagueFirst } from "./remind.ts";
-import { EV_REVIEW, evCheck, evEmail, evTotals } from "./event-volunteers.ts";
+import { EV_NOTICE_HOURLY, EV_REVIEW, evCheck, evEmail, evMerge, evTotals } from "./event-volunteers.ts";
 
 const REVIEWS: Record<string, { title: string; items: number; url: string; names: string[] }> = {
   "website-updates-2026": {
@@ -14,6 +14,8 @@ const REVIEWS: Record<string, { title: string; items: number; url: string; names
   "volunteer-process-2027": { title: "Volunteer process changes", items: 0, url: "https://go.blslittleleague.org/bls/volunteers/", names: [] },
 };
 // The event volunteer ask (EV_REVIEW, "event-volunteers-2027") is not in this list: its answers have their own shape (event-volunteers.ts).
+// Its notice emails sent by this worker in the last hour: resending under one name updates one row, so the row count alone would not cap it.
+const evNoticeTimes: number[] = [];
 const ACCT_KEYS = ["instagram", "youtube", "twitter", "flickr"];
 const DECISIONS = ["", "approve", "discuss"];
 const NOTIFY_TO = "website@blslittleleague.org";
@@ -163,7 +165,8 @@ async function gmailSend(msg: Record<string, unknown>): Promise<{ ok: boolean; i
 }
 // Backup sender: CoachPilot's Resend account (noreply@coachpilot.org), Reply-To the league inbox. For reminder and
 // confirmation mail it is used only when Gmail did not take that message (leagueSend). The internal notices to
-// website@ (review form, secure handoff) still use resendSend: Resend first, Gmail as their fallback.
+// website@ for the website review form and the secure handoff still use resendSend: Resend first, Gmail as their fallback.
+// The event volunteers notice (EV_REVIEW) goes through leagueSend: league Gmail first, Resend only as its backup.
 const RESEND_KEY = Deno.env.get("RESEND_API_KEY") || "";
 const CP_FROM = "BLS Little League <noreply@coachpilot.org>";
 async function cpSend(to: string[], subject: string, text: string, html: string, headers?: Record<string, string>): Promise<{ ok: boolean; id?: string; status?: number }> {
@@ -297,9 +300,20 @@ Deno.serve(async (req) => {
         if (String(body.website || "").trim()) return json({ ok: true }); // honeypot: pretend
         const c = evCheck(body);
         if ("error" in c) return json({ error: c.error }, 400);
-        const { error } = await db.from("bls_review_responses").upsert({ review, name_key: c.name.toLowerCase(), reviewer_name: c.name, data: c.data, updated_at: new Date().toISOString() }, { onConflict: "review,name_key" });
+        const name_key = c.name.toLowerCase(), since = new Date(Date.now() - 3600_000).toISOString();
+        const [prev, recent] = await Promise.all([ // saved answers for this name (merged event by event), and sends in the last hour
+          db.from("bls_review_responses").select("data").eq("review", review).eq("name_key", name_key).maybeSingle(),
+          db.from("bls_review_responses").select("name_key", { count: "exact", head: true }).eq("review", review).gte("updated_at", since),
+        ]);
+        if (prev.error) return json({ error: "Could not send. Please try again." }, 500);
+        const data = evMerge(prev.data?.data, c.data);
+        const { error } = await db.from("bls_review_responses").upsert({ review, name_key, reviewer_name: c.name, data, updated_at: new Date().toISOString() }, { onConflict: "review,name_key" });
         if (error) return json({ error: "Could not send. Please try again." }, 500);
-        const m = evEmail(c.name, c.data); // league Gmail as website@ first, Resend only if Gmail did not take it
+        const now = Date.now();
+        while (evNoticeTimes.length && evNoticeTimes[0] < now - 3600_000) evNoticeTimes.shift();
+        if ((recent.count || 0) >= EV_NOTICE_HOURLY || evNoticeTimes.length >= EV_NOTICE_HOURLY) return json({ ok: true, emailed: false }); // quiet cap: saved, no notice, website@ Gmail quota kept for families
+        evNoticeTimes.push(now);
+        const m = evEmail(c.name, data); // league Gmail as website@ first, Resend only if Gmail did not take it
         const sent = await leagueSend({ to: [NOTIFY_TO], subject: m.subject, text: m.text, html: m.html, headers: {} }, "event-volunteers notice");
         return json({ ok: true, emailed: sent.ok });
       }

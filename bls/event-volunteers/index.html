@@ -35,10 +35,12 @@ body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 -apple-sy
 .bar{height:4px;background:rgba(255,255,255,.14);margin:0 -14px}
 .bar i{display:block;height:100%;width:0;background:#e8384f;transition:width .25s ease-out}
 
-.hero{background:var(--head);background-image:radial-gradient(120% 90% at 0% 0%,rgba(156,188,240,.22),rgba(156,188,240,0) 60%);color:#fff;padding:20px 16px 70px;border-bottom:3px solid #c8102e}
+.hero{background:var(--head);background-image:radial-gradient(120% 90% at 0% 0%,rgba(156,188,240,.22),rgba(156,188,240,0) 60%);color:#fff;padding:18px 16px 70px;border-bottom:3px solid #c8102e}
 .kick{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#c9d6ee}
 h1{margin:6px 0 10px;font-size:clamp(32px,9vw,44px);line-height:1.04;font-weight:800;letter-spacing:-.01em}
 .lead{margin:0;font-size:18px;line-height:1.45;color:#dfe7f5;max-width:34em}
+.start{display:inline-flex;align-items:center;gap:8px;margin-top:14px;min-height:48px;padding:0 22px;border-radius:12px;background:#c8102e;color:#fff;font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 1px 1px rgba(0,0,0,.2),0 6px 16px rgba(200,16,46,.35)}
+.start:focus-visible{outline:3px solid #fff;outline-offset:3px}
 
 .wrap{padding:0 14px 30px}
 .sched{position:relative;margin:-54px 0 0;background:var(--card);border-radius:16px;box-shadow:var(--sh-lift);padding:6px 14px 12px}
@@ -64,19 +66,23 @@ fieldset.card{margin-inline:0}
 h2{margin:0;font-size:24px;line-height:1.15;font-weight:800;color:var(--navy)}
 .grp{margin:18px 0 8px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
 .people{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-@media (max-width:350px){.people{grid-template-columns:1fr}}
 .chip{position:relative;display:block}
 .chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
 .chip span{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:2px solid var(--chip-line);border-radius:10px;background:var(--card);font-weight:700;font-size:16px;line-height:1.25;color:var(--ink);transition:background-color .12s,border-color .12s,color .12s}
 .chip input:checked+span{background:var(--sel-bg);border-color:var(--sel-bg);color:var(--sel-fg)}
 .chip input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
 @media (hover:hover){.chip input:not(:checked)+span:hover{border-color:var(--navy);background:var(--chip-hover)}}
-.pchip span{display:block;min-height:64px;height:100%}
-.pchip b{display:block;font-size:15.5px}
+.pchip span{display:block;min-height:64px;height:100%;padding:10px}
+.pchip b{display:block;font-size:15px}
 .pchip small{display:block;margin-top:2px;font-size:13px;font-weight:600;color:var(--mute)}
 .pchip input:checked+span small{color:inherit;opacity:.85}
 .pchip.wide{grid-column:1/-1}
 .pchip.wide span{min-height:48px;display:flex;align-items:center}
+@media (max-width:379px){ /* small phones: one name per row, role beside it */
+  .people{grid-template-columns:1fr}
+  .pchip span{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px}
+  .pchip b{flex:none;white-space:nowrap}
+  .pchip small{flex:1 1 0;min-width:0;margin-top:0;text-align:right}}
 
 .chosen{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--navy-soft);color:var(--navy-soft-fg)}
 .chosen .who{flex:1;min-width:0}
@@ -97,17 +103,20 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 .evh h2{font-size:21px}
 .evh .p{margin-top:2px;font-size:14.5px;color:var(--mute);line-height:1.35}
 .evh .tbd{display:inline-block;margin-top:4px;font-size:13px;font-weight:800;color:var(--red)}
-.sport{display:inline-block;margin-top:7px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--navy-soft);color:var(--navy-soft-fg)}
-.sb .sport{background:var(--red-soft);color:var(--red)}
-.q{margin:20px 0 8px;font-size:17px;font-weight:800;color:var(--ink)}
+.q{margin:16px 0 8px;font-size:17px;font-weight:800;color:var(--ink)}
 .q small{font-size:14px;font-weight:600;color:var(--mute)}
-.counts{display:flex;flex-wrap:wrap;gap:8px}
-.counts .chip span{justify-content:center;min-width:54px;padding:10px 12px;font-size:17px}
-.roles{display:flex;flex-wrap:wrap;gap:8px}
-.roles .chip span{min-height:44px;font-size:15px;padding:8px 12px;gap:8px}
-.roles .chip span::before{content:"";flex:none;width:20px;height:20px;border:2px solid var(--navy);border-radius:5px;background:var(--card);background-repeat:no-repeat;background-position:center}
+.counts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.counts .chip span{justify-content:center;padding:10px 2px;font-size:17px}
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.roles .chip span{height:100%;min-height:48px;font-size:15px;line-height:1.2;padding:6px 8px;gap:7px}
+.roles .chip span::before{content:"";flex:none;width:18px;height:18px;border:2px solid var(--navy);border-radius:5px;background:var(--card);background-repeat:no-repeat;background-position:center}
 .roles .chip input:checked+span::before{border-color:var(--sel-fg);background-color:var(--sel-fg);background-image:var(--check);background-size:14px}
 .otherrole{margin-top:8px}
+.addnote{margin-top:8px;font-size:15.5px}
+.ferr{margin:8px 0 0;font-size:15.5px;font-weight:700;color:var(--red)}
+.ferr:empty{display:none}
+.scope{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scope .chip span{justify-content:center;text-align:center}
 
 .note{margin:16px 0 0;padding:14px 16px;border-radius:14px;background:var(--navy-soft);color:var(--navy-soft-fg);display:flex;gap:12px;align-items:flex-start}
 .note .ic{flex:0 0 40px;height:40px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 1px rgba(20,33,61,.12),0 3px 8px rgba(20,33,61,.10)}
@@ -131,6 +140,8 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 .thanks .linkbtn{margin-top:10px}
 .foot{margin:22px 2px 0;font-size:13px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:379px){.wrap{padding:0 12px 30px}.card{padding:14px 13px 16px}}
+@media (min-width:560px){.counts{grid-template-columns:repeat(9,minmax(0,1fr))}}
 @media (min-width:700px){.hero{padding:30px 16px 76px}.people{grid-template-columns:1fr 1fr 1fr}.send{width:auto;padding:0 48px}}
 </style>
 </head>
@@ -145,6 +156,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   <div class="kick">Winter warm ups and evaluations</div>
   <h1>How many volunteers do you need?</h1>
   <p class="lead">Tawnie asked us to find out how many volunteers each division needs for winter warm ups and evaluations.</p>
+  <a class="start" href="#who">Start <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </div></header>
 
 <main class="wrap"><div class="in">
@@ -165,7 +177,15 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
       </div>
       <div id="other-box" hidden>
         <label class="f" for="other-name">Your name</label>
-        <input id="other-name" type="text" autocomplete="name" maxlength="80" placeholder="First and last name">
+        <input id="other-name" type="text" autocomplete="name" maxlength="80" placeholder="First and last name" aria-describedby="name-err">
+        <p class="ferr" id="name-err" role="alert"></p>
+      </div>
+      <div id="scope-box" hidden>
+        <div class="q" id="scope-q">Your numbers are for</div>
+        <div class="scope" role="radiogroup" aria-labelledby="scope-q">
+          <label class="chip"><input type="radio" name="scope" value="event"><span>The whole event</span></label>
+          <label class="chip"><input type="radio" name="scope" value="division"><span>One division</span></label>
+        </div>
       </div>
     </fieldset>
 
@@ -194,7 +214,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     <div class="ok" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h2 id="done-h">Thank you.</h2>
     <p>Your answers were sent.</p>
-    <p>To change them later, come back to this page, tap the same name and send again.</p>
+    <p id="done-again">To change them later, come back to this page, tap your name and send again.</p>
     <button type="button" class="linkbtn" id="again">Change my answers</button>
   </section>
 
@@ -205,8 +225,8 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 {"review":"event-volunteers-2027",
 "counts":[["0","None"],["1","1"],["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["8","8"],["10+","10 or more"]],
 "roles":{
-  "warmup":[["station-coach","Station coach"],["station-helper","Station helper"],["group-leader","Group leader"],["pitch-catch","Pitching and catching help"],["equipment","Equipment"],["setup","Setup and cleanup"],["other","Other"]],
-  "eval":[["evaluator","Evaluator (scores players)"],["pitcher","Pitches to hitters"],["fungo","Hits grounders and fly balls"],["catcher","Catcher"],["timer","Base running timer"],["group-leader","Group leader"],["score-sheets","Collects score sheets"],["setup","Setup and cleanup"],["other","Other"]]},
+  "warmup":[["station-coach","Station coach"],["station-helper","Station helper"],["group-leader","Group leader"],["pitch-catch","Pitching and catching"],["equipment","Equipment"],["setup","Setup and cleanup"],["other","Other"]],
+  "eval":[["evaluator","Evaluator"],["pitcher","Pitches to hitters"],["fungo","Hits to fielders"],["catcher","Catcher"],["timer","Base running timer"],["group-leader","Group leader"],["score-sheets","Collects score sheets"],["setup","Setup and cleanup"],["other","Other"]]},
 "events":[
   {"key":"bb-warmup","sport":"baseball","kind":"warmup","title":"Baseball Winter Warm Up","date":"Sat, Jan 30, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"},
   {"key":"sb-warmup","sport":"softball","kind":"warmup","title":"Softball Winter Warm Up","date":"Sat, Jan 30, 2027","place":"Donald Eismann Elementary turf (DEE)","time":"Time to come"},
@@ -215,15 +235,15 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   {"key":"bb-makeup","sport":"baseball","kind":"eval","title":"Baseball Evaluations Makeup","date":"Mon, Feb 8, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"}],
 "people":[
   {"key":"jeremy-olsen","name":"Jeremy Olsen","title":"VP of Baseball","group":"Baseball","sports":["baseball"]},
-  {"key":"derrick-finnegan","name":"Derrick Finnegan","title":"Tee Ball player agent","group":"Baseball","sports":["baseball"]},
-  {"key":"megan-seibert","name":"Megan Seibert","title":"Coach Pitch player agent","group":"Baseball","sports":["baseball"]},
-  {"key":"greg-potts","name":"Greg Potts","title":"AA player agent","group":"Baseball","sports":["baseball"]},
-  {"key":"matt-kriesel","name":"Matt Kriesel","title":"Minors (AAA) player agent","group":"Baseball","sports":["baseball"]},
-  {"key":"josh-naset","name":"Josh Naset","title":"Majors player agent","group":"Baseball","sports":["baseball"]},
-  {"key":"jacob-thomas","name":"Jacob Thomas","title":"Juniors and Seniors player agent","group":"Baseball","sports":["baseball"]},
+  {"key":"derrick-finnegan","name":"Derrick Finnegan","title":"Tee Ball player agent","group":"Baseball","sports":["baseball"],"div":"Tee Ball"},
+  {"key":"megan-seibert","name":"Megan Seibert","title":"Coach Pitch player agent","group":"Baseball","sports":["baseball"],"div":"Coach Pitch"},
+  {"key":"greg-potts","name":"Greg Potts","title":"AA player agent","group":"Baseball","sports":["baseball"],"div":"AA"},
+  {"key":"matt-kriesel","name":"Matt Kriesel","title":"Minors (AAA) player agent","group":"Baseball","sports":["baseball"],"div":"Minors (AAA)"},
+  {"key":"josh-naset","name":"Josh Naset","title":"Majors player agent","group":"Baseball","sports":["baseball"],"div":"Majors"},
+  {"key":"jacob-thomas","name":"Jacob Thomas","title":"Juniors and Seniors player agent","group":"Baseball","sports":["baseball"],"div":"Juniors and Seniors"},
   {"key":"luke-kress","name":"Luke Kress","title":"VP of Softball","group":"Softball","sports":["softball"]},
-  {"key":"zach-thibodeau","name":"Zach Thibodeau","title":"AA and Coach Pitch player agent","group":"Softball","sports":["softball"]},
-  {"key":"ramey-harguess","name":"Ramey Harguess","title":"Majors player agent","group":"Softball","sports":["softball"]},
+  {"key":"zach-thibodeau","name":"Zach Thibodeau","title":"AA and Coach Pitch player agent","group":"Softball","sports":["softball"],"div":"AA and Coach Pitch"},
+  {"key":"ramey-harguess","name":"Ramey Harguess","title":"Majors player agent","group":"Softball","sports":["softball"],"div":"Majors"},
   {"key":"jason-guertin","name":"Jason Guertin","title":"League Player Agent","group":"League","sports":["baseball","softball"]}]}
 </script>
 <script>
@@ -236,13 +256,19 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
-  var S = { who: '', name: '', events: {}, general: '', sentAt: null };
+  var S = { who: '', name: '', scope: '', events: {}, general: '', sentAt: null };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && typeof saved === 'object') for (var p in saved) S[p] = saved[p]; } catch (e) {}
   if (!S.events || typeof S.events !== 'object') S.events = {};
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} progress(); }
 
   function person(k) { for (var i = 0; i < CFG.people.length; i++) if (CFG.people[i].key === k) return CFG.people[i]; return null; }
   function sports(k) { var pp = person(k); return pp ? pp.sports : k === OTHER ? BOTH : []; }
+  function asksScope(k) { var pp = person(k); return k === OTHER || (!!pp && !pp.div); } // VPs, League Player Agent, Someone else
+  function howMany() { // who the number is for: a player agent's division, or the whole event or one division
+    var pp = person(S.who); if (pp && pp.div) return 'How many volunteers for ' + pp.div + '?';
+    return S.scope === 'event' ? 'How many volunteers for the whole event?' : S.scope === 'division' ? 'How many volunteers for your division?' : 'How many volunteers?';
+  }
+  function titleOf(pp) { return pp.group === 'League' || pp.title.indexOf(pp.group) >= 0 || pp.div === 'Tee Ball' ? pp.title : pp.group + ' ' + pp.title; }
   function shown() { var sp = sports(S.who); return CFG.events.filter(function (ev) { return sp.indexOf(ev.sport) >= 0; }); }
   function ans(k) { var a = S.events[k]; if (!a || typeof a !== 'object') a = S.events[k] = {}; if (!Array.isArray(a.roles)) a.roles = []; a.count = a.count || ''; a.other = a.other || ''; a.note = a.note || ''; return a; }
 
@@ -254,7 +280,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     t.appendChild(el('span', 'mo', d.mo)); t.appendChild(el('span', 'dd', d.dd)); t.appendChild(el('span', 'dw', d.dw));
     return t;
   }
-  function dateLine(ev) { return ev.date.replace(/, 20\d\d$/, ''); }
+  function dateLine(ev) { return ev.date.replace(/, 20\d\d$/, '').replace(/(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr) (\d+)/, '$1,\u00a0$2\u00a0$3'); } // "Sun, Feb 7" never splits
 
   // ---- the event list at the top ----
   CFG.events.forEach(function (ev) {
@@ -279,7 +305,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     $('who-pick').appendChild(el('div', 'grp', g)); $('who-pick').appendChild(grid);
   });
   var otherName = $('other-name'); otherName.value = S.name || '';
-  otherName.addEventListener('input', function () { S.name = otherName.value; keep(); });
+  otherName.addEventListener('input', function () { S.name = otherName.value; $('name-err').textContent = ''; keep(); });
   $('who-change').addEventListener('click', function () { $('who-pick').hidden = false; $('who-chosen').hidden = true; var c = form.querySelector('input[name="who"]:checked'); if (c) c.focus(); });
 
   // ---- one card per event ----
@@ -295,13 +321,15 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     var tx = el('div'); tx.appendChild(el('h2', null, ev.title));
     tx.appendChild(el('div', 'p', (parts(ev).tent ? '' : dateLine(ev) + '. ') + ev.place));
     if (parts(ev).tent) tx.appendChild(el('div', 'tbd', dateLine(ev)));
-    tx.appendChild(el('span', 'sport', ev.sport === 'softball' ? 'Softball' : 'Baseball'));
     h.appendChild(tx); lg.appendChild(h); fs.appendChild(lg);
 
     var body = el('div');
-    var q1 = el('div', 'q', 'How many volunteers?'); q1.id = 'q1-' + ev.key; body.appendChild(q1);
+    var q1 = el('div', 'q qn', 'How many volunteers?'); q1.id = 'q1-' + ev.key; body.appendChild(q1);
     var counts = el('div', 'counts'); counts.setAttribute('role', 'radiogroup'); counts.setAttribute('aria-labelledby', q1.id);
-    CFG.counts.forEach(function (c) { var l = chip('radio', 'count-' + ev.key, c[0], c[1]); l.firstChild.checked = a.count === c[0]; counts.appendChild(l); });
+    CFG.counts.forEach(function (c) { // "10 or more" shows as 10+ so the numbers fit two rows on a phone
+      var l = chip('radio', 'count-' + ev.key, c[0], c[0] === '10+' ? '10+' : c[1]); l.firstChild.checked = a.count === c[0];
+      if (c[0] === '10+') l.firstChild.setAttribute('aria-label', c[1]); counts.appendChild(l);
+    });
     body.appendChild(counts);
 
     var q2 = el('div', 'q', 'Which roles? '); q2.appendChild(el('small', null, 'Tap all that fit')); q2.id = 'q2-' + ev.key; body.appendChild(q2);
@@ -313,10 +341,15 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     oth.addEventListener('input', function () { ans(ev.key).other = oth.value; keep(); });
     body.appendChild(oth);
 
-    var nl = el('label', 'f', 'Notes'); nl.setAttribute('for', 'note-' + ev.key); body.appendChild(nl);
+    var nb = el('div', 'notebox'); nb.hidden = !a.note; // notes stay folded until "Add a note" is tapped
+    var add = el('button', 'linkbtn addnote', 'Add a note'); add.type = 'button'; add.hidden = !!a.note;
+    add.setAttribute('aria-controls', 'note-' + ev.key); add.setAttribute('aria-expanded', a.note ? 'true' : 'false');
+    var nl = el('label', 'f', 'Notes'); nl.setAttribute('for', 'note-' + ev.key); nb.appendChild(nl);
     var ta = document.createElement('textarea'); ta.id = 'note-' + ev.key; ta.rows = 2; ta.maxLength = 1000; ta.value = a.note;
     ta.addEventListener('input', function () { ans(ev.key).note = ta.value; keep(); });
-    body.appendChild(ta);
+    nb.appendChild(ta);
+    add.addEventListener('click', function () { add.hidden = true; add.setAttribute('aria-expanded', 'true'); nb.hidden = false; ta.focus(); });
+    body.appendChild(add); body.appendChild(nb);
     fs.appendChild(body);
     $('events').appendChild(fs);
   });
@@ -327,8 +360,11 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   function layout(scroll) {
     var pp = person(S.who), picked = !!pp || S.who === OTHER;
     $('who-pick').hidden = picked; $('who-chosen').hidden = !picked; $('other-box').hidden = S.who !== OTHER; $('rest').hidden = !picked;
+    $('scope-box').hidden = !picked || !asksScope(S.who);
+    form.querySelectorAll('input[name="scope"]').forEach(function (i) { i.checked = i.value === S.scope; });
+    form.querySelectorAll('.qn').forEach(function (q) { q.textContent = howMany(); });
     $('who-name').textContent = pp ? pp.name : 'Someone else';
-    $('who-title').textContent = pp ? (pp.group === 'League' || pp.title.indexOf(pp.group) >= 0 ? pp.title : pp.group + ' ' + pp.title) : '';
+    $('who-title').textContent = pp ? titleOf(pp) : '';
     var sp = sports(S.who);
     CFG.events.forEach(function (ev) { $('ev-' + ev.key).hidden = sp.indexOf(ev.sport) < 0; });
     if (scroll && picked) { try { $('who').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { $('who').scrollIntoView(); } }
@@ -351,7 +387,8 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   });
   form.addEventListener('change', function (e) {
     var t = e.target; if (!t) return;
-    if (t.name === 'who') { S.who = t.value; keep(); layout(true); if (S.who === OTHER && !otherName.value) otherName.focus({ preventScroll: true }); return; }
+    if (t.name === 'who') { S.who = t.value; $('name-err').textContent = ''; keep(); layout(true); if (S.who === OTHER && !otherName.value) otherName.focus({ preventScroll: true }); return; }
+    if (t.name === 'scope') { S.scope = t.value; keep(); form.querySelectorAll('.qn').forEach(function (q) { q.textContent = howMany(); }); return; }
     if (t.name.indexOf('count-') === 0) { ans(t.name.slice(6)).count = t.checked ? t.value : ''; keep(); return; }
     if (t.name.indexOf('roles-') === 0) {
       var k = t.name.slice(6), a = ans(k);
@@ -370,7 +407,9 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     var pp = person(S.who);
     if (!pp && S.who !== OTHER) { say('Tap your name first.'); $('who').scrollIntoView(); return; }
     var name = pp ? pp.name : String(S.name || '').replace(/\s+/g, ' ').trim();
-    if (name.length < 2) { say('Add your name first.'); otherName.focus(); return; }
+    function nameErr(t) { say(''); $('name-err').textContent = t; otherName.focus(); } // shown under the name box, where the focus goes
+    if (name.length < 2) { nameErr('Add your name first.'); return; }
+    if (!pp && CFG.people.some(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })) { nameErr('That name is in the list. Tap Change, then tap the name.'); return; }
     var evs = {};
     shown().forEach(function (ev) {
       var a = S.events[ev.key]; if (!a) return;
@@ -381,7 +420,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     if (!Object.keys(evs).length && !String(S.general || '').trim()) { say('Tap a number for at least one event first.'); return; }
     sending = true; btn.disabled = true; btn.textContent = 'Sending'; say('');
     fetch(API + '?action=review_submit', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ review: REVIEW, name: name, website: $('hp').value, data: { who: S.who, events: evs, general: String(S.general || '').trim() } }) })
+      body: JSON.stringify({ review: REVIEW, name: name, website: $('hp').value, data: { who: S.who, scope: asksScope(S.who) ? S.scope || '' : '', events: evs, general: String(S.general || '').trim() } }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j && j.ok, j: j || {} }; }, function () { return { ok: false, j: {} }; }); })
       .catch(function () { return { ok: false, j: { error: 'Could not send. Check your connection and try again.' } }; })
       .then(function (r) {
@@ -389,6 +428,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
         if (r.ok) {
           S.sentAt = new Date().toISOString(); keep();
           $('done-h').textContent = 'Thank you, ' + name.split(' ')[0] + '.';
+          $('done-again').textContent = S.who === OTHER ? 'To change them later, come back to this page, tap Someone else, type the same name and send again.' : 'To change them later, come back to this page, tap your name and send again.';
           form.hidden = true; $('done').hidden = false; $('done').scrollIntoView({ block: 'start' }); try { $('done').focus({ preventScroll: true }); } catch (e) {}
         } else { progress(); say(r.j.error || 'Could not send. Your answers are still here. Try again.'); }
       });

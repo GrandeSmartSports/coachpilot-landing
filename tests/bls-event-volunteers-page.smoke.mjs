@@ -49,6 +49,8 @@ try {
       rest: vis(document.getElementById("rest")), other: vis(document.getElementById("other-box")), status: document.getElementById("status").textContent,
       done: vis(document.getElementById("done")) ? document.getElementById("done-h").textContent : "", send: document.getElementById("send").textContent,
       overflow: document.documentElement.scrollWidth > window.innerWidth,
+      scope: vis(document.getElementById("scope-box")), q: (document.querySelector("#events fieldset:not([hidden]) .qn") || {}).textContent || "",
+      nameErr: document.getElementById("name-err").textContent,
     };
   });
   const tap = (sel) => page.locator(sel).click();
@@ -67,7 +69,12 @@ try {
   const warmRoles = await page.locator("#ev-bb-warmup .roles .chip span").allTextContents();
   const evalRoles = await page.locator("#ev-bb-evals .roles .chip span").allTextContents();
   ok(warmRoles.join("|") === M.EV_ROLES.warmup.map((x) => x[1]).join("|") && evalRoles.join("|") === M.EV_ROLES.eval.map((x) => x[1]).join("|"), "warm up and evaluation cards show their own roles");
-  ok((await page.locator("#ev-bb-warmup .counts .chip span").allTextContents()).join() === "None,1,2,3,4,5,6,8,10 or more", "count chips");
+  ok((await page.locator("#ev-bb-warmup .counts .chip span").allTextContents()).join() === "None,1,2,3,4,5,6,8,10+", "count chips (10 or more shows as 10+)");
+  ok((await page.locator('#ev-bb-warmup input[value="10+"]').getAttribute("aria-label")) === "10 or more", "10+ reads as '10 or more' to a screen reader");
+  ok(s.scope && s.q === "How many volunteers?", "VP: asked whole event or one division; question waits for it", s);
+  await tap('#scope-box label:has(input[value="event"])');
+  ok((await st()).q === "How many volunteers for the whole event?", "VP taps The whole event: the question says so");
+  ok(!(await page.locator("#note-bb-warmup").isVisible()) && await page.locator("#ev-bb-warmup .addnote").isVisible(), "event notes folded behind Add a note");
 
   await page.locator("#send").click();
   s = await st();
@@ -87,6 +94,8 @@ try {
   ok(await page.locator("#other-bb-warmup").isVisible(), "picking Other shows 'Which other role?'");
   await page.locator("#other-bb-warmup").fill("Bucket carrier");
   await role("bb-evals", "evaluator"); await role("bb-evals", "timer");
+  await tap("#ev-bb-evals .addnote");
+  ok(await page.locator("#note-bb-evals").isVisible() && !(await page.locator("#ev-bb-evals .addnote").isVisible()), "Add a note opens the notes box");
   await page.locator("#note-bb-evals").fill("Need 2 per station");
   await page.locator("#general").fill("Thanks Tawnie");
   await page.locator("#send").click();
@@ -94,7 +103,8 @@ try {
   s = await st();
   ok(s.done === "Thank you, Jeremy." && posts.length === 1, "Send shows the thank-you", s);
   const p = posts[0];
-  ok(p.review === "event-volunteers-2027" && p.name === "Jeremy Olsen" && p.website === "" && p.data.who === "jeremy-olsen", "payload: review key, name, empty spam trap, who", p);
+  ok(p.review === "event-volunteers-2027" && p.name === "Jeremy Olsen" && p.website === "" && p.data.who === "jeremy-olsen" && p.data.scope === "event", "payload: review key, name, empty spam trap, who, whole event", p);
+  ok((await page.locator("#done-again").textContent()) === "To change them later, come back to this page, tap your name and send again.", "thank-you: tap your name to change answers");
   ok(JSON.stringify(Object.keys(p.data.events)) === JSON.stringify(["bb-warmup", "bb-evals", "bb-makeup"]), "payload: only the baseball events", p.data.events);
   ok(JSON.stringify(p.data.events["bb-warmup"]) === JSON.stringify({ count: "4", roles: ["station-coach", "setup", "other"], other: "Bucket carrier", note: "" }), "payload: warm up answer", p.data.events["bb-warmup"]);
   const c = M.evCheck(p);
@@ -104,21 +114,35 @@ try {
   s = await st();
   ok(s.chosen.startsWith("Jeremy Olsen") && s.count === "3 of 3 answered" && s.send === "Send again", "coming back: name, answers kept, button says Send again", s);
   ok(await page.locator('#ev-bb-warmup input[value="other"]').isChecked() && (await page.locator("#other-bb-warmup").inputValue()) === "Bucket carrier", "coming back: roles and Other text kept");
+  ok(await page.locator("#note-bb-evals").isVisible() && (await page.locator("#note-bb-evals").inputValue()) === "Need 2 per station" && !(await page.locator("#note-bb-warmup").isVisible()), "coming back: a saved note shows open, empty ones stay folded");
+  ok(s.q === "How many volunteers for the whole event?" && await page.locator('#scope-box input[value="event"]').isChecked(), "coming back: whole event kept");
 
   await tap("#who-change");
   ok((await st()).pick, "Change opens the name list again");
   await tap('label:has(input[name="who"][value="luke-kress"])');
   s = await st();
   ok(s.events.join() === "sb-warmup,sb-evals" && s.chosen === "Luke Kress | VP of Softball", "Luke sees only the two softball events", s);
-  ok(await page.locator("#ev-sb-evals").innerText().then((t) => /Date still being set, likely Sun, Feb 7/.test(t)), "softball evaluations card says the date is still being set");
+  ok(await page.locator("#ev-sb-evals").textContent().then((t) => t.includes("Date still being set, likely Sun,\u00a0Feb\u00a07")), "softball evaluations card says the date is still being set ('Sun, Feb 7' kept together)");
+  await tap("#who-change"); await tap('label:has(input[name="who"][value="greg-potts"])');
+  s = await st();
+  ok(!s.scope && s.q === "How many volunteers for AA?" && s.chosen === "Greg Potts | Baseball AA player agent", "a player agent is asked for their own division, no whole event choice", s);
+  await tap("#who-change"); await tap('label:has(input[name="who"][value="derrick-finnegan"])');
+  ok((await st()).chosen === "Derrick Finnegan | Tee Ball player agent" && (await st()).q === "How many volunteers for Tee Ball?", "Tee Ball: no Baseball in front");
   await tap("#who-change"); await tap('label:has(input[name="who"][value="jason-guertin"])');
   ok((await st()).events.length === 5, "League Player Agent sees all five events");
   await tap("#who-change"); await tap('label:has(input[name="who"][value="other"])');
   s = await st();
   ok(s.events.length === 5 && s.other && s.chosen.startsWith("Someone else"), "Someone else: name box and all five events", s);
+  ok(s.scope, "Someone else: whole event or one division too");
   await page.locator("#other-name").fill("");
   await page.locator("#send").click();
-  ok((await st()).status === "Add your name first." && posts.length === 1, "Someone else without a name is stopped before sending");
+  s = await st();
+  ok(s.nameErr === "Add your name first." && s.status === "" && posts.length === 1, "Someone else without a name is stopped before sending; the message is under the name box", s);
+  ok(await page.evaluate(() => { const r = document.getElementById("name-err").getBoundingClientRect(); return document.activeElement.id === "other-name" && r.top >= 0 && r.bottom <= innerHeight; }), "the name box has focus and its message is on screen");
+  await page.locator("#other-name").fill("  jeremy   OLSEN ");
+  ok((await st()).nameErr === "", "typing clears the name message");
+  await page.locator("#send").click();
+  ok((await st()).nameErr === "That name is in the list. Tap Change, then tap the name." && posts.length === 1, "Someone else typing a listed name is stopped (it would replace that person's answers)");
   await page.locator("#other-name").fill("Pat Smith");
   await count("sb-warmup", "2");
   reply = { status: 400, body: { error: "Please enter your name first." } };
@@ -130,8 +154,31 @@ try {
   await page.locator("#send").click();
   await page.waitForSelector("#done:not([hidden])");
   ok((await st()).done === "Thank you, Pat." && posts[posts.length - 1].name === "Pat Smith" && posts[posts.length - 1].data.who === "other", "Someone else sends with the typed name");
+  ok((await page.locator("#done-again").textContent()) === "To change them later, come back to this page, tap Someone else, type the same name and send again.", "thank-you for Someone else: type the same name");
   await tap("#again");
   ok((await st()).rest && !(await st()).done, "Change my answers opens the form again");
+
+  // Small phone (360 x 640): a first-screen action, names on one line, cards about a screen tall, numbers in two rows.
+  const small = await browser.newContext({ viewport: { width: 360, height: 640 } });
+  await small.route("**/*", (r) => r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort());
+  const sp = await small.newPage();
+  await sp.goto(URL_, { waitUntil: "load" });
+  const first = await sp.evaluate(() => { const b = document.querySelector(".start").getBoundingClientRect();
+    return { start: b.bottom <= innerHeight && b.top >= 0, href: document.querySelector(".start").getAttribute("href"),
+      tallNames: [...document.querySelectorAll("#who-pick .pchip b")].filter((e) => e.getBoundingClientRect().height > 24).map((e) => e.textContent),
+      tbd: [...document.querySelectorAll(".sched .tbd")].map((e) => Math.round(e.getBoundingClientRect().height)) }; });
+  ok(first.start && first.href === "#who", "360 x 640: Start button on the first screen, jumps to the names", first);
+  ok(first.tallNames.length === 0, "360: every name fits on one line", first.tallNames);
+  ok(first.tbd.length === 1 && first.tbd[0] <= 24, "360: 'Date still being set, likely Sun, Feb 7' on one line", first.tbd);
+  for (const who of ["greg-potts", "jason-guertin"]) {
+    await sp.evaluate(() => { if (!document.getElementById("who-chosen").hidden) document.getElementById("who-change").click(); });
+    await sp.locator(`label:has(input[name="who"][value="${who}"])`).click();
+    const m = await sp.evaluate(() => { const fs = [...document.querySelectorAll("#events fieldset")].filter((f) => !f.hidden);
+      return { h: fs.map((f) => Math.round(f.getBoundingClientRect().height)), rows: fs.map((f) => new Set([...f.querySelectorAll(".counts .chip")].map((c) => Math.round(c.getBoundingClientRect().top))).size),
+        minChip: Math.min(...fs.flatMap((f) => [...f.querySelectorAll(".chip")].map((c) => c.getBoundingClientRect().height))), overflow: document.documentElement.scrollWidth > innerWidth }; });
+    ok(Math.max(...m.h) <= 660 && m.rows.every((r) => r === 2) && m.minChip >= 44 && !m.overflow, `360: ${who} cards ${m.h.join(", ")} px, numbers in 2 rows, every chip 44 px or taller`, m);
+  }
+  await small.close();
 
   const dark = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "dark" });
   await dark.route("**/*", (r) => r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort());
