@@ -142,13 +142,13 @@ async function boot() {
 
 function signedIn() {
   me = null;
-  if (!location.hash) history.replaceState(null, '', '#/overview');
+  if (!location.hash) { history.replaceState(null, '', '#/overview'); nav.replaced(location.hash); }
   boot();
 }
 
 onSignedOut(() => { me = null; renderSignIn(app, signedIn); });
 export function signOut() { me = null; session.clear(); renderSignIn(app, signedIn); }
 
-window.addEventListener('hashchange', () => { nav.moved(); route(); });
-nav.moved();
+window.addEventListener('hashchange', () => { nav.moved(location.hash); route(); });
+nav.moved(location.hash);
 route();

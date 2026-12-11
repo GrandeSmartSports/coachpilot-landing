@@ -14,7 +14,7 @@ import { CALLS, ERRORS, type Arg, type Call } from "./calls.ts";
 import { codeMessage, sixDigits } from "./auth.ts";
 import type { LeagueMailer } from "./lib/league-mail.ts";
 
-export const PAGE_VERSION = 1;      // what the pages in fields/league/ send today
+export const PAGE_VERSION = 2;      // what the pages in fields/league/ send today (2: the board pass)
 export const MIN_PAGE = 1;          // the oldest page this server still answers
 
 export type RpcArg = { name: string; type: string; value: unknown };

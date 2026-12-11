@@ -1,7 +1,8 @@
 // Season setup: everything that left the front. The old status lines, the league's policies, requests by owner,
 // certificates, additional insureds and the stored needs. Plain lists, each with its date and where the truth
-// lives. One tap from Overview and from More; out of the way, so it may stay detailed.
-import { esc, icon, chips, dayWords, bookingLink } from '../ui.js';
+// lives. One tap from Overview and from More; out of the way, so it may stay detailed. The stored needs are read only,
+// so the summary leaves out their counts (nobody can close one here; the counts would never change).
+import { esc, icon, chips, bookingLink } from '../ui.js';
 import { openInsurance, openInsuredName, openPermit } from './edit.js';
 import { requestRow, certBlock, nameRow, policyRow, needRow, source, dataCenter } from './paperwork.js';
 
@@ -9,8 +10,10 @@ const PARTS = [['summary', 'Summary'], ['policies', 'League insurance'], ['reque
   ['names', 'Additional insureds'], ['needs', 'Stored needs']];
 
 export async function renderSetup(page, _p, ctx) {
-  const [st, ob, lp, nl, oc] = await Promise.all([ctx.read('board_status'), ctx.read('owners_board'), ctx.read('league_policies'),
-    ctx.read('needs_list', { chip: 'all' }), ctx.read('owner_contacts')]);
+  const [st, ob, lp, nl, oc, cd] = await Promise.all([ctx.read('board_status'), ctx.read('owners_board'), ctx.read('league_policies'),
+    ctx.read('needs_list', { chip: 'all' }), ctx.read('owner_contacts'), ctx.read('cert_dates')]);
+  const lines = st.lines.filter((l) => l.key !== 'needs' && l.key !== 'needs_overdue');
+  const entered = new Map((cd.certs || []).map((c) => [c.id, c.entered_on]));
   const canEdit = !!ob.can_edit;
   const contactsOf = new Map(oc.owners.map((o) => [o.id, o.contacts || []]));
   const owners = [...ob.owners].sort((a, b) => a.name.localeCompare(b.name));
@@ -28,9 +31,8 @@ export async function renderSetup(page, _p, ctx) {
     <div class="hello"><h1 class="big">Season setup</h1><div class="sub">Requests and insurance</div></div>
     ${chips(PARTS, '')}
     <h2 class="sec" id="summary">Summary</h2>
-    <div class="card">${st.lines.map((l) => `<div class="listrow"><span class="dot ${level[l.level] || 'grey'}"></span><span class="body"><span class="t">${esc(l.text)}</span></span></div>`).join('')
-      || '<p class="sub">Nothing to report.</p>'}
-      <p class="src">As of ${esc(dayWords(st.today))}, from the records below</p></div>
+    <div class="card">${lines.map((l) => `<div class="listrow"><span class="dot ${level[l.level] || 'grey'}"></span><span class="body"><span class="t">${esc(l.text)}</span></span></div>`).join('')
+      || '<p class="sub">Nothing to report.</p>'}</div>
 
     <h2 class="sec" id="policies">League insurance</h2>
     <div class="card">${lp.policies.map((p) => `${policyRow(p)}<p class="src">${esc(p.source || 'Date not on file')}</p>`).join('') || '<p class="sub">No policy on file.</p>'}
@@ -42,7 +44,7 @@ export async function renderSetup(page, _p, ctx) {
       || '<div class="card empty">No request this season.</div>'}
 
     <h2 class="sec" id="certs">Certificates</h2>
-    <div class="card paper">${owners.filter((o) => o.insurance.needed || (o.insurance.certs || []).length).map((o) => `<h3>${esc(o.name)}</h3>${certBlock(o)}`).join('')}
+    <div class="card paper">${owners.filter((o) => o.insurance.needed || (o.insurance.certs || []).length).map((o) => `<h3>${esc(o.name)}</h3>${certBlock(o, entered)}`).join('')}
       ${dataCenter()}</div>
 
     <h2 class="sec" id="names">Additional insureds</h2>

@@ -1,6 +1,6 @@
 // The Site page, board side: name and owner, getting in (address, gate and lot, parking, restrooms, storage, and
-// the owner's fix-it contact for the crew and Schedulers), its fields with their facts, the owner's contacts.
-// A blank fact says "Add" to people who may edit and "Not on file" to everyone else.
+// the owner's fix-it contact for the crew and Schedulers), open problems when there are any, the owner's contacts,
+// then its fields with their facts. A blank fact says "Add" to people who may edit and "Not on file" to everyone else.
 import { esc, icon, plural } from '../ui.js';
 import { openEdit } from './edit.js';
 import { fieldRow } from './fields.js';
@@ -8,7 +8,7 @@ import { gettingIn, readSite, problemList } from './field.js';
 import { contactRow } from './owners.js';
 
 export async function renderSite(page, { id }, ctx) {
-  const [list, oc] = await Promise.all([ctx.read('fields_page'), ctx.read('owner_contacts')]);
+  const [list, oc, sp] = await Promise.all([ctx.read('fields_page'), ctx.read('owner_contacts'), ctx.read('site_problems', { site: id })]);
   const s = list.sites.find((x) => x.id === id);
   if (!s) throw new Error('not_found');
   const si = await readSite(ctx, id, s.active);
@@ -23,18 +23,18 @@ export async function renderSite(page, { id }, ctx) {
         <h1 class="big">${esc(s.name)}</h1>
         <div class="sub links"><button class="inlink" data-go="#/owner/${esc(s.owner.id)}">${esc(s.owner.name)}</button>
           <span>${esc(plural(fields.length, 'field', 'fields'))}</span>${s.active ? '' : ' <span class="nof">Not in use</span>'}</div>
-        <h2 class="sec">Getting in</h2>
-        ${gettingIn(si.site, crew, { fixIt: crew })}
-        ${crew ? '<div class="btns"><button class="btn small" id="edit">Edit site</button></div>' : ''}
       </section>
-      ${si.problems.length ? `<h2 class="sec">Open problems<span class="n">${si.problems.length}</span></h2><div class="card">${problemList(si.problems)}</div>` : ''}
+      <h2 class="sec">Getting in</h2>
+      <div class="card">${gettingIn(si.site, crew, { fixIt: crew })}
+        ${crew ? '<div class="btns"><button class="btn small" id="edit">Edit site</button></div>' : ''}</div>
+      ${sp.problems.length ? `<h2 class="sec">Open problems<span class="n">${sp.problems.length}</span></h2><div class="card">${problemList(sp.problems, sp.today)}</div>` : ''}
+      <h2 class="sec">Contacts</h2>
+      <div class="card contacts">${contacts.map((c) => contactRow(c, false)).join('') || '<p class="sub">No contact on file yet.</p>'}
+        <button class="inlink more" data-go="#/owner/${esc(s.owner.id)}">All about ${esc(s.owner.name)}</button></div>
     </div><div>
       <h2 class="sec">Fields<span class="n">${fields.length}</span></h2>
       <section class="card site">${fields.map((f) => fieldRow(f)).join('') || '<p class="sub pad">No fields.</p>'}</section>
       ${off.length ? `<h2 class="sec">Not in use<span class="n">${off.length}</span></h2><section class="card site">${off.map((f) => fieldRow(f)).join('')}</section>` : ''}
-      <h2 class="sec">Contacts</h2>
-      <div class="card contacts">${contacts.map((c) => contactRow(c, false)).join('') || '<p class="sub">No contact on file yet.</p>'}
-        <button class="inlink more" data-go="#/owner/${esc(s.owner.id)}">All about ${esc(s.owner.name)}</button></div>
     </div></div>`;
   page.addEventListener('click', (e) => {
     const bk = e.target.closest('[data-back]');

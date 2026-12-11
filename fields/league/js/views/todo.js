@@ -1,9 +1,10 @@
 // To do: only field information still blank, by site. Worked out from the field and site records each time, so it
 // empties itself as information is filled in. Each item opens the right edit sheet (people who may edit) or the
 // site or field page (everyone else).
-import { esc, icon, plural } from '../ui.js';
+import { esc, icon } from '../ui.js';
 import { openEdit, openGear } from './edit.js';
 import { fieldLabel } from './fields.js';
+import { todoWords } from './overview.js';
 
 const SITE = { address: 'address', access: 'gate and lot', parking: 'parking', restrooms: 'restrooms', storage: 'storage' };
 const FIELD = { base_feet: 'base distance', rubber_feet: 'pitching rubber', bases: 'bases', lights: 'lights' };
@@ -12,15 +13,14 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const item = (open, id, title, what, label, edit) => `<button class="trow" data-open="${open}" data-id="${esc(id)}" data-title="${esc(title)}">
   <span class="body"><span class="t">${esc(label)}</span><span class="m">${esc(cap(what))}</span></span>
-  <span class="add">${edit ? 'Add' : icon('go')}</span></button>`;
+  ${edit ? `<span class="add">${icon('plus')}Add</span>` : `<span class="go">${icon('go')}</span>`}</button>`;
 
 export async function renderTodo(page, _p, ctx) {
   const d = await ctx.read('todo_list');
   const edit = !!d.can_edit;
-  const n = d.counts.fields;
   page.innerHTML = `
     <div class="hello"><h1 class="big">To do</h1>
-      <div class="sub">${n ? `${esc(plural(n, 'field needs', 'fields need'))} information` : 'Every field is filled in.'}</div></div>
+      <div class="sub">${esc(todoWords(d.counts))}</div></div>
     ${d.sites.length ? `<div class="grid2">${d.sites.map((s) => {
       const facts = s.fields.filter((f) => words(f.blanks, FIELD));
       const gear = s.fields.filter((f) => f.blanks.includes('gear'));

@@ -7,14 +7,20 @@ const D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const asDate = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 export const dayWords = (iso) => { if (!iso) return ''; const d = asDate(iso); return `${D[d.getDay()]} ${M[d.getMonth()]} ${d.getDate()}`; };
-export const dateWords = (iso) => { if (!iso) return ''; const d = asDate(iso); return `${M[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`; };
+export const dateWords = (iso) => { if (!iso) return ''; const d = asDate(iso); return `${M[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; };
 export const timeWords = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 export const whenWords = (ts) => {
   if (!ts) return '';
   const d = new Date(ts);
   return `${D[d.getDay()]} ${M[d.getMonth()]} ${d.getDate()}, ${timeWords(d.getTime())}`;
 };
-export const stampWords = (ts) => { if (!ts) return ''; const d = new Date(ts); return `${M[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`; };
+export const stampWords = (ts) => { if (!ts) return ''; const d = new Date(ts); return `${M[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; };
+// A day near today in words: 'today', 'yesterday', 'Mon Dec 7' within the week, 'Nov 2, 2026' before that.
+export const agoWords = (iso, today) => {
+  if (!iso) return '';
+  const days = Math.round((asDate(today) - asDate(iso)) / 864e5);
+  return days === 0 ? 'today' : days === 1 ? 'yesterday' : days > 1 && days < 7 ? dayWords(iso) : dateWords(iso);
+};
 export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -35,6 +41,8 @@ const P = {
   back: '<path d="m15 5-7 7 7 7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   plate: '<path d="M4 4h16v9l-8 7-8-7z" fill="currentColor"/>',
+  plus: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/>',
+  down: '<path d="m5 9 7 7 7-7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 export const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[name] || ''}</svg>`;
 
@@ -109,17 +117,35 @@ export function feetValue(s) {
 // A fact that may be blank: its value, or "Add" (a button that opens the right sheet) for people who may edit, or
 // "Not on file" for everyone else.
 export const blank = (canEdit, open) => (canEdit
-  ? `<button class="addlink" data-open="${esc(open)}">Add</button>`
+  ? `<button class="addlink" data-open="${esc(open)}">${icon('plus')}Add</button>`
   : '<span class="nof">Not on file</span>');
 export const factRow = (label, value, canEdit, open) => `<dt>${esc(label)}</dt><dd>${value ? esc(value) : blank(canEdit, open)}</dd>`;
 
 // Web addresses become links that open outside the page; everything else is plain text. A bare booking domain
-// ("sblsd.gofmx.com") counts as an address.
-const URL_RE = /(https?:\/\/[^\s;,)]+|(?<![@\w.\/-])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|gov|net)(?:\/[^\s;,)]*)?)/gi;
+// ("sblsd.gofmx.com") counts as an address; the domain of an email address does not. Group 1 is the character before
+// the address (kept as text), group 2 the address. No lookbehind: older iPhone Safari cannot read one.
+const URL_RE = /(^|[^@\w./-])(https?:\/\/[^\s;,)]+|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|gov|net)(?:\/[^\s;,)]*)?)/gi;
 export const href = (u) => (/^https?:\/\//i.test(u) ? u : 'https://' + u);
-export const outLink = (u, words) => `<a class="out" href="${esc(href(u))}" target="_blank" rel="noopener noreferrer">${esc(words || String(u).replace(/^https?:\/\//, ''))}</a>`;
-export const linkify = (text) => String(text ?? '').split(URL_RE).map((part, i) => (i % 2 ? outLink(part) : esc(part))).join('');
-export const firstUrl = (text) => { const m = String(text || '').match(URL_RE); return m ? href(m[0]) : null; };
+// A link says where it goes in a word or two, never the raw address.
+const PLACES = [[/rec1\.com/i, 'Rec1 catalog', 'Book in Rec1'], [/gofmx\.com/i, 'FMX', 'Book in FMX'],
+  [/apps\.littleleague\.org\/dc/i, 'Data Center', 'Data Center']];
+const hostOf = (u) => String(u).replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0];
+export const linkWords = (u) => (PLACES.find(([re]) => re.test(u)) || [])[1] || hostOf(u);
+export const bookWords = (u) => (PLACES.find(([re]) => re.test(u)) || [])[2] || 'Booking page';
+export const outLink = (u, words, cls = '') => `<a class="out${cls ? ` ${esc(cls)}` : ''}" href="${esc(href(u))}" target="_blank" rel="noopener noreferrer">${esc(words || linkWords(u))}</a>`;
+export function linkify(text) {
+  const s = String(text ?? '');
+  let out = '', at = 0;
+  for (const m of s.matchAll(URL_RE)) {
+    const from = m.index + m[1].length;
+    out += esc(s.slice(at, from)) + outLink(m[2]);
+    at = from + m[2].length;
+  }
+  return out + esc(s.slice(at));
+}
+export const firstUrl = (text) => { const m = new RegExp(URL_RE.source, 'i').exec(String(text || '')); return m ? href(m[2]) : null; };
+// The words without their web addresses: 'District system, sblsd.gofmx.com' reads 'District system'.
+export const withoutUrls = (text) => String(text ?? '').replace(URL_RE, '$1').replace(/[\s,;:]+$/, '').trim();
 export const telOf = (phone) => String(phone).replace(/[^0-9+]/g, '');
 
 // Where an owner is booked: a contact marked as its booking system with an address in its note, or an address in
@@ -129,7 +155,15 @@ export function bookingLink(owner, contacts = []) {
   return sys ? firstUrl(sys.note) : firstUrl(owner?.how_to_book);
 }
 
-// The page remembers how deep in it someone is, so Back returns to where they came from and a link opened fresh
-// still has somewhere to go.
-let depth = 0;
-export const nav = { moved() { depth++; }, back(fallback, go) { if (depth > 1) { depth -= 2; history.back(); } else go(fallback); } };
+// The page keeps the trail of pages opened in it, so Back returns to where someone came from, and a link opened fresh
+// (or a trail walked back with the phone's own back gesture) still has somewhere to go. A move to the page before the
+// last one is a step back; anything else is a step forward.
+const trail = [];
+export const nav = {
+  moved(hash) {
+    if (trail.length > 1 && trail[trail.length - 2] === hash) trail.pop();
+    else if (trail[trail.length - 1] !== hash) trail.push(hash);
+  },
+  replaced(hash) { trail[Math.max(trail.length - 1, 0)] = hash; },
+  back(fallback, go) { if (trail.length > 1) history.back(); else go(fallback); },
+};

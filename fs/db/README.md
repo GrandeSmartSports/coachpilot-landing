@@ -62,7 +62,7 @@ Numbered SQL files for the field scheduler's database: schema `fs` for tables, s
 | 202_insurance.sql | the league's policies and its additional insureds; Delivered writes the certificate | new |
 | 203_board_api.sql | the board reads and edits | new |
 | 204_owner_contacts.sql | owner contacts: several per owner, board side only; add and change by Scheduler and fields crew | new (owner's request, Dec 9) |
-| 205_board_pass.sql | the board pass reads: Overview, the Fields tab, To do (worked out from the field and site records), the league's policies; reads only | new (owner's request, Dec 11) |
+| 205_board_pass.sql | the board pass reads: Overview, the Fields tab, To do (worked out from the field and site records), the league's policies, a site's open problems (one definition for every screen), the day each certificate was entered; reads only, functions only | new (owner's request, Dec 11) |
 
 `fs.schema_log` (which files are applied, with checksums) is made by the runner before the first file.
 

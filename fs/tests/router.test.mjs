@@ -125,7 +125,7 @@ ok('Contacts: the crew adds one through the router', added.ok && added.data.cont
 ok('Contacts: a viewer is refused on an edit', (await callAs(T.viewer, 'edit_owner_contact', { contact: added.data.contact.id, changes: { phone: '555-0100' } }, { rq: U() })).error === 'not_allowed');
 ok('Contacts: a contact with no name: "say_what"', (await callAs(T.crew, 'add_owner_contact', { owner, contact: { email: 'x@example.org' } }, { rq: U() })).error === 'say_what');
 
-// ---------- the board pass (fs/db/205): Overview, Fields, To do, policies ----------
+// ---------- the board pass (fs/db/205): Overview, Fields, To do, policies, a site's problems, certificate dates ----------
 const ov = await callAs(T.viewer, 'league_overview');
 ok('Overview: a viewer reads it through the router (no time argument from the page)', ov.ok && ov.data.fields === 1 && ov.data.season?.name === 'Spring 2027');
 const fpg = await callAs(T.crew, 'fields_page');
@@ -133,9 +133,14 @@ ok('Fields page: the crew reads it, with Edit', fpg.ok && fpg.data.sites[0].fiel
 const tdl = await callAs(T.viewer, 'todo_list');
 ok('To do: worked out from the records, read through the router', tdl.ok && tdl.data.counts.fields === 1 && tdl.data.sites[0].blanks.includes('address'));
 ok('Policies: read through the router', (await callAs(T.viewer, 'league_policies')).ok);
-ok('the new reads refuse a coach', (await Promise.all(['league_overview', 'fields_page', 'todo_list', 'league_policies'].map((c) => callAs(T.coach, c))))
+const site1 = fpg.data.sites[0].id;
+const spr = await callAs(T.viewer, 'site_problems', { site: site1 });
+ok('Site problems: a viewer reads them by site (no time argument from the page)', spr.ok && Array.isArray(spr.data.problems) && !!spr.data.today);
+ok('Certificate dates: read through the router', (await callAs(T.viewer, 'cert_dates')).ok);
+const NEW_READS = ['league_overview', 'fields_page', 'todo_list', 'league_policies', 'site_problems', 'cert_dates'];
+ok('the new reads refuse a coach', (await Promise.all(NEW_READS.map((c) => callAs(T.coach, c, c === 'site_problems' ? { site: site1 } : {}))))
   .every((r) => r.error === 'not_allowed'));
-ok('the new reads take no write number and change nothing', ['league_overview', 'fields_page', 'todo_list', 'league_policies'].every((c) => CALLS[c] && !CALLS[c].write));
+ok('the new reads are not marked as writes (no request number)', NEW_READS.every((c) => CALLS[c] && !CALLS[c].write));
 
 // ---------- one retry on a lost race ----------
 logs.length = 0;

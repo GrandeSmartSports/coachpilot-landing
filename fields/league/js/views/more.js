@@ -6,7 +6,6 @@ import { PAGE_VERSION } from '../config.js';
 import { applyTheme, signOut } from '../app.js';
 
 const ROLE = { scheduler: 'Scheduler', fields_crew: 'Fields crew', viewer: 'Board viewer', umpire_lead: 'Umpire lead' };
-const EDITS = { all: 'You can change everything here.', fields: 'You can change fields, sites, gear and owner contacts.', none: 'You can read everything here.' };
 
 export async function renderMore(page, _p, ctx) {
   const me = ctx.me;
@@ -14,11 +13,10 @@ export async function renderMore(page, _p, ctx) {
   const look = localStorage.getItem('fs.theme') || 'auto';
   page.innerHTML = `
     <div class="hello"><h1 class="big">More</h1></div>
-    <section class="card lift">
+    <section class="card lift" id="me">
       <h3>${esc(me.name)}</h3>
       <div class="meta">${esc(me.email || '')}</div>
       <div class="meta">${esc((me.roles || []).map((r) => ROLE[r] || r).join(', '))}</div>
-      <p class="note" id="edits">${esc(EDITS[me.edits] || EDITS.none)}</p>
     </section>
     <h2 class="sec">Look</h2>
     <div class="card"><div class="seg" id="look">

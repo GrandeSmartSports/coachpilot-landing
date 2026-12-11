@@ -1,6 +1,6 @@
 // The Edit sheets. Each opens on the record's raw values (fs_api.edit_form), shows only what this person may
 // change (can_edit), and sends only what changed. The database logs every change with who, when, before and after.
-import { esc, sheet, errWords, feetText, feetValue, todayIso, dayWords, pill } from '../ui.js';
+import { esc, sheet, errWords, feetText, feetValue, todayIso, dateWords, pill } from '../ui.js';
 
 // key, input, label, hint
 const DEFS = {
@@ -22,7 +22,7 @@ const DEFS = {
     ['address', 'text', 'Address'], ['address_confirmed', 'bool', 'Address checked'],
     ['access_note', 'area', 'Getting in', 'Which gate, which lot, what is locked.'],
     ['parking_note', 'text', 'Parking'], ['restrooms', 'text', 'Restrooms'], ['storage_note', 'text', 'Storage'],
-    ['owner_contact', 'area', "Owner's contact for fixes", 'Fields crew and Schedulers only.'],
+    ['owner_contact', 'area', "Owner's contact for fixes"],
   ],
   owner: [
     ['name', 'text', 'Name'], ['kind', 'choice', 'Kind'], ['confirmed', 'bool', 'Owner confirmed'],
@@ -95,7 +95,7 @@ export async function openEdit(ctx, kind, id, title) {
   const defs = DEFS[kind].filter(([k]) => form.can_edit.includes(k));
   const rec = form.record;
   sheet((el, close) => {
-    el.innerHTML = `<h2>${esc(title || 'Edit')}</h2><p class="sub">${defs.length ? 'Every change is kept with your name and the time.' : 'You can read this, but not change it.'}</p>
+    el.innerHTML = `<h2>${esc(title || 'Edit')}</h2>${defs.length ? '' : '<p class="sub">You can read this, but not change it.</p>'}
       <form id="f" novalidate>${defs.map((d) => input(d, rec[d[0]], form.choices || {})).join('')}
       <div class="err hide" id="err"></div>
       ${defs.length ? '<button class="btn red wide" id="save">Save</button>' : ''}</form>
@@ -127,7 +127,7 @@ export async function openGear(ctx, fieldId, title) {
   const form = await ctx.read('edit_form', { kind: 'gear', id: fieldId });
   const states = (form.choices.state || []);
   sheet((el, close) => {
-    el.innerHTML = `<h2>${esc(title || 'Gear')}</h2><p class="sub">Where each thing is kept. "Not known" until someone checks.</p>
+    el.innerHTML = `<h2>${esc(title || 'Gear')}</h2><p class="sub">Where each thing is kept.</p>
       <form id="f" novalidate>${form.record.items.map((it) => `
         <div class="gearrow" data-item="${esc(it.item)}">
           <div class="t">${esc(it.text.split(':')[0])}</div>
@@ -208,7 +208,7 @@ const NAME_WORDS = { add: 'Add', not_needed: 'Not needed', requested: 'Requested
 export function openInsuredName(ctx, n, canEdit) {
   sheet((el, close) => {
     el.innerHTML = `<h2>${esc(n.legal_name)}</h2><p class="sub">${esc(n.year)} additional insured · ${pill('grey', n.word)}${n.owner ? ' · ' + esc(n.owner.name) : ' · not matched to an owner'}</p>
-      ${[n.requested_on && `Requested ${dayWords(n.requested_on)}`, n.approved_on && `Approved ${dayWords(n.approved_on)}`, n.delivered_on && `Delivered ${dayWords(n.delivered_on)}`].filter(Boolean).map((x) => `<div class="sub">${esc(x)}</div>`).join('')}
+      ${[n.requested_on && `Requested ${dateWords(n.requested_on)}`, n.approved_on && `Approved ${dateWords(n.approved_on)}`, n.delivered_on && `Delivered ${dateWords(n.delivered_on)}`].filter(Boolean).map((x) => `<div class="sub">${esc(x)}</div>`).join('')}
       ${canEdit ? `<div class="fld"><span>Change to</span><div class="seg" id="st">${n.choices.map((c) => `<button type="button" data-v="${esc(c)}">${esc(NAME_WORDS[c] || c)}</button>`).join('')}</div></div>
       <label class="fld hide" id="dlw"><span>Delivered on</span><input type="date" id="dl" value="${todayIso()}" /></label>
       <label class="fld"><span>Note</span><input id="note" value="${esc(n.note ?? '')}" /></label>
@@ -245,7 +245,7 @@ const CONTACT = [['name', 'text', 'Name', 'A person, or a shared mailbox or book
 export function openContact(ctx, { owner, contact = null }) {
   const rec = contact || {};
   sheet((el, close) => {
-    el.innerHTML = `<h2>${esc(contact ? contact.name : 'Add contact')}</h2><p class="sub">${esc(owner.name)} · board side only, never shown to coaches</p>
+    el.innerHTML = `<h2>${esc(contact ? contact.name : 'Add contact')}</h2><p class="sub">${esc(owner.name)}</p>
       <form id="f" novalidate>${CONTACT.map((d) => input(d, rec[d[0]], {})).join('')}
       ${contact ? '<label class="tick"><input type="checkbox" data-k="gone" />No longer the contact</label>' : ''}
       <div class="err hide" id="err"></div>

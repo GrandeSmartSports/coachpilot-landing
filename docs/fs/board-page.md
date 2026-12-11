@@ -30,16 +30,24 @@ Paperwork, every item with its date (or "Date not on file") and a link to where 
 |---|---|---|
 | Overview | `#/overview` | `league_overview` |
 | Fields | `#/fields?f=60` (filters: base distance, `lights`, `practice`, `off`) | `fields_page` |
-| Field page | `#/field/<id>` | `field_board`, then `site_page` (site in use) or `edit_form(kind site)` |
-| Site page | `#/site/<id>` | `fields_page`, `owner_contacts`, then `site_page` or `edit_form(kind site)` |
+| Field page | `#/field/<id>` | `field_board`, then `site_page` (site in use) or `edit_form(kind site)`, and `site_problems` |
+| Site page | `#/site/<id>` | `fields_page`, `owner_contacts`, `site_problems`, then `site_page` or `edit_form(kind site)` |
 | Owners | `#/owners` | `owners_board` |
-| Owner page | `#/owner/<id>` (`?paperwork=open` opens the fold) | `owners_board`, `owner_contacts`, `fields_page` |
+| Owner page | `#/owner/<id>` (`?paperwork=open` opens the fold) | `owners_board`, `owner_contacts`, `fields_page`, `cert_dates` |
 | To do | `#/todo` | `todo_list` |
-| Season setup | `#/setup` | `board_status`, `owners_board`, `league_policies`, `needs_list(chip all)`, `owner_contacts` |
+| Season setup | `#/setup` | `board_status`, `owners_board`, `league_policies`, `needs_list(chip all)`, `owner_contacts`, `cert_dates` |
 | More | `#/more` | `league_policies` |
 
 Links saved before the pass still land: `#/status` opens Overview and `#/needs` opens To do. The server's `me` still
-names the tabs `status` and `needs`; the page maps them. The stored needs are read only now (listed on Season setup).
+names the tabs `status` and `needs`; the page maps them. The stored needs are read only now (listed on Season setup,
+each with its note and due day; the summary leaves out their counts, which nobody could change from the page).
+
+Open problems have one definition on every screen (`fs.open_problems`: open or in progress field reports at a site in
+use); Overview, the Fields marks and the Field and Site pages (`site_problems`) all read it, word a problem the same
+way (the reporter's words first, then its kind and the day it came in, in league time) and never show a report number.
+A field's notes (copied from the sheet, often status) wait in a folded Notes section at the bottom of its page, with
+the day they last changed in the tool or "Date not on file". The season label (next, this or last season) comes from
+today and the season's first and last day.
 
 ## The router (`supabase/functions/fs-api/`)
 

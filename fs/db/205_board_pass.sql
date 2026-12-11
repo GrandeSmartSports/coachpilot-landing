@@ -1,5 +1,6 @@
 -- The board pass (owner's request, Dec 11): reads for the Overview, the Fields tab, To do and the league's
--- policies. NEW; nothing in the earlier files changes. Up front the board shows what rarely changes (field facts,
+-- policies, the open problems at one site and the day each certificate was entered. NEW; nothing in the earlier files
+-- changes. Up front the board shows what rarely changes (field facts,
 -- getting in, contacts) and what the board keeps current itself (closures, problems); paperwork status moves to
 -- Season setup, read there through the earlier calls. To do is worked out from the field and site records each
 -- time it is read, so it empties as facts are filled in and never goes stale; the stored needs are not part of it.
@@ -19,12 +20,12 @@ create function fs.site_blanks(p_site uuid) returns text[] language sql stable a
     from fs.sites s where s.id = p_site
 $$;
 
--- A field's facts still blank: base distance, pitching rubber, bases, lights (no lights and nobody checked), gear
--- (no item known).
+-- A field's facts still blank: base distance, pitching rubber (no distance and no nail down rubber, as the field page
+-- reads it), bases, lights (no lights and nobody checked), gear (no item known).
 create function fs.field_blanks(p_field uuid) returns text[] language sql stable as $$
   select array_remove(array[
            case when f.base_feet is null then 'base_feet' end,
-           case when f.rubber_feet is null then 'rubber_feet' end,
+           case when f.rubber_feet is null and not f.rubber_nail_down then 'rubber_feet' end,
            case when f.bases = 'unknown' then 'bases' end,
            case when not f.has_lights and not f.lights_confirmed then 'lights' end,
            case when not exists (select 1 from fs.field_gear g where g.field_id = f.id and g.state <> 'unknown')
@@ -38,12 +39,13 @@ create function fs.site_in_use(p_site uuid) returns boolean language sql stable 
                   where s.id = p_site and s.active and f.active)
 $$;
 
--- How much To do holds: fields in use with a blank of their own or on their site, and every blank counted once.
+-- How much To do holds, counted as the list shows it: sites in use with a blank getting-in fact, fields in use with a
+-- blank of their own, and every blank fact once.
 create function fs.todo_count() returns jsonb language sql stable as $$
   with s as (select si.id, fs.site_blanks(si.id) as b from fs.sites si where fs.site_in_use(si.id)),
        f as (select fl.id, fl.site_id, fs.field_blanks(fl.id) as b from fs.fields fl join s on s.id = fl.site_id where fl.active)
   select jsonb_build_object(
-           'fields', (select count(*) from f join s on s.id = f.site_id where cardinality(f.b) > 0 or cardinality(s.b) > 0),
+           'fields', (select count(*) from f where cardinality(f.b) > 0),
            'sites', (select count(*) from s where cardinality(s.b) > 0),
            'items', (select coalesce(sum(cardinality(s.b)), 0) from s) + (select coalesce(sum(cardinality(f.b)), 0) from f))
 $$;
@@ -75,12 +77,21 @@ create function fs.closed_now(p_field uuid, p_now timestamp) returns jsonb langu
    where k.id = fs.open_order(p_field, p_now)
 $$;
 
--- One open report as the board lists it.
+-- The open problems, one definition for every screen: open or in progress field reports (the crew's and coaches'
+-- reports about a field or a site) at a site in use. Gear, practice and volunteer requests are not field problems.
+create function fs.open_problems() returns setof fs.issues language sql stable as $$
+  select i.* from fs.issues i join fs.sites si on si.id = i.site_id
+   where si.active and i.category = 'field_issue' and i.status in ('open','in_progress')
+$$;
+
+-- One open report as the board lists it: where, what the reporter wrote, its kind and the day it was filed, in the
+-- league's own time (a report filed at 5:30 PM is filed that day, not the next).
 create function fs.problem_card(p_issue uuid) returns jsonb language sql stable as $$
-  select jsonb_build_object('ref', i.ref, 'subject', i.subject, 'kind', i.kind, 'status', i.status,
-                            'field', i.field_id, 'site', i.site_id,
+  select jsonb_build_object('ref', i.ref, 'subject', i.subject, 'kind', i.kind, 'details', nullif(trim(i.details), ''),
+                            'status', i.status, 'field', i.field_id, 'site', i.site_id,
                             'where', coalesce(f.park || ' ' || f.name, si.name),
-                            'since', i.made_at::date, 'with_owner', i.with_owner_on)
+                            'since', (i.made_at at time zone coalesce((select l.tz from fs.league l), 'America/Los_Angeles'))::date,
+                            'with_owner', i.with_owner_on)
     from fs.issues i join fs.sites si on si.id = i.site_id left join fs.fields f on f.id = i.field_id
    where i.id = p_issue
 $$;
@@ -89,7 +100,7 @@ $$;
 
 -- Overview: the season and its first and last day, how many fields and sites are in use, what is closed now and
 -- the open problems (each only when there are any), a league picture that does not go stale (base distances,
--- pitching rubbers, lights, games or practice), the sites, and how much To do holds.
+-- pitching rubbers, lights, games or practice), the sites by name, and how much To do holds.
 create function fs_api.league_overview(p_token text, p_now timestamp default null) returns jsonb
 language plpgsql security definer set search_path = fs, pg_temp as $$
 declare
@@ -113,12 +124,12 @@ begin
                                          || c.k order by (c.k ->> 'from_day'), c.park, c.sort, c.name), '[]'::jsonb)
                  from closed c where c.k is not null),
     'problems', (select coalesce(jsonb_agg(fs.problem_card(i.id) order by i.made_at desc), '[]'::jsonb)
-                   from fs.issues i join fs.sites si on si.id = i.site_id
-                  where si.active and i.category = 'field_issue' and i.status in ('open','in_progress')),
+                   from fs.open_problems() i),
     'picture', jsonb_build_object(
        'bases', (select coalesce(jsonb_agg(jsonb_build_object('feet', b.feet, 'fields', b.n) order by b.feet), '[]'::jsonb)
                    from (select unnest(l.base_feet) as feet, count(*) as n from live l group by 1) b),
        'no_pegs', (select count(*) from live l where cardinality(l.base_feet) = 0),
+       'multi_bases', (select count(*) from live l where cardinality(l.base_feet) > 1),
        'rubber', (select count(*) from live l where cardinality(l.rubber_feet) > 0),
        'rubber_feet', (select coalesce(jsonb_agg(r.feet order by r.feet), '[]'::jsonb)
                          from (select distinct unnest(l.rubber_feet) as feet from live l) r),
@@ -131,7 +142,7 @@ begin
                     'id', si.id, 'name', si.name, 'short_name', si.short_name,
                     'owner', jsonb_build_object('id', o.id, 'name', o.name),
                     'fields', (select count(*) from live l where l.site_id = si.id))
-                  order by si.sort, si.name), '[]'::jsonb)
+                  order by si.name), '[]'::jsonb)
                     from fs.sites si join fs.owners o on o.id = si.owner_id
                    where exists (select 1 from live l where l.site_id = si.id)),
     'todo', fs.todo_count(),
@@ -151,17 +162,14 @@ begin
     'sites', coalesce(jsonb_agg(jsonb_build_object(
        'id', si.id, 'key', si.key, 'name', si.name, 'short_name', si.short_name, 'active', si.active,
        'owner', jsonb_build_object('id', o.id, 'name', o.name),
-       'problems', (select count(*) from fs.issues i
-                     where i.site_id = si.id and i.field_id is null and i.category = 'field_issue'
-                       and i.status in ('open','in_progress')),
+       'problems', (select count(*) from fs.open_problems() i where i.site_id = si.id and i.field_id is null),
        'fields', (select coalesce(jsonb_agg(jsonb_build_object(
                     'id', f.id, 'key', f.key, 'name', f.name, 'park', f.park, 'active', f.active and si.active,
                     'use', f.use, 'surface', f.surface, 'base_feet', f.base_feet, 'rubber_feet', f.rubber_feet,
                     'nail_down', f.rubber_nail_down, 'bases', f.bases, 'lights', f.has_lights,
                     'lights_known', f.has_lights or f.lights_confirmed, 'facts', fs.facts_short(f.id),
                     'closed', fs.closed_now(f.id, v_now),
-                    'problems', (select count(*) from fs.issues i where i.field_id = f.id and i.category = 'field_issue'
-                                    and i.status in ('open','in_progress')))
+                    'problems', (select count(*) from fs.open_problems() i where i.field_id = f.id))
                   order by f.sort, f.name), '[]'::jsonb)
                     from fs.fields f where f.site_id = si.id))
      order by si.sort, si.name), '[]'::jsonb),
@@ -214,5 +222,35 @@ begin
                                    order by pol.year desc), '[]'::jsonb))
     into v
     from fs.insurance_policies pol;
+  return v;
+end $$;
+
+-- The open problems at one site (its fields' and its own), newest first, as the Overview lists them. The Field and
+-- Site pages read this, so every screen counts and words a problem the same way.
+create function fs_api.site_problems(p_token text, p_site uuid, p_now timestamp default null) returns jsonb
+language plpgsql security definer set search_path = fs, pg_temp as $$
+declare v_me uuid := fs.board_me(p_token); v_now timestamp := coalesce(p_now, fs.league_now()); v jsonb;
+begin
+  if not exists (select 1 from fs.sites s where s.id = p_site) then raise exception 'not_found'; end if;
+  select jsonb_build_object(
+    'today', v_now::date,
+    'problems', coalesce(jsonb_agg(fs.problem_card(i.id) order by i.made_at desc), '[]'::jsonb))
+    into v
+    from fs.open_problems() i where i.site_id = p_site;
+  return v;
+end $$;
+
+-- The day each certificate was entered (league time), so a certificate not delivered yet still shows a date.
+create function fs_api.cert_dates(p_token text) returns jsonb
+language plpgsql security definer set search_path = fs, pg_temp as $$
+declare v_me uuid := fs.board_me(p_token); v jsonb;
+begin
+  select jsonb_build_object(
+    'certs', coalesce(jsonb_agg(jsonb_build_object(
+               'id', c.id, 'owner', c.owner_id,
+               'entered_on', (c.entered_at at time zone coalesce((select l.tz from fs.league l), 'America/Los_Angeles'))::date)
+             order by c.entered_at), '[]'::jsonb))
+    into v
+    from fs.insurance_certs c;
   return v;
 end $$;

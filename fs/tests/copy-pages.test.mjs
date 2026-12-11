@@ -36,6 +36,8 @@ rep.ok('the page carries a script policy: scripts from this site only', /script-
 rep.ok('the page has no inline script', !/<script(?![^>]*\bsrc=)[^>]*>/.test(html));
 const js = page.filter((p) => p.endsWith('.js')).map((p) => readFileSync(p, 'utf8')).join('\n');
 rep.ok('no inline style attribute in any page script (the style policy would block it)', !/style="/.test(js) && !/style="/.test(html));
+rep.ok('no lookbehind in any page script (Safari before iOS 16.4 cannot read one, and the whole page would stop at Loading)',
+  !/\(\?<[=!]/.test(js));
 rep.ok('the page calls only this site or the project function', /connect-src 'self' https:\/\/[a-z0-9]+\.supabase\.co;/.test(csp));
 const manifest = JSON.parse(readFileSync(join(ROOT, 'fields/league/manifest.webmanifest'), 'utf8'));
 rep.ok('Add to Home Screen: "BLSLL Fields", start and scope /fields/league/', manifest.name === 'BLSLL Fields'

@@ -8,7 +8,7 @@
 // and the crew edits fields but not owners. At 360 and 390 wide (phones), light and dark, with no sideways scroll.
 // Pictures go to the ops folder (FS_SHOTS), never the repo. Runs only where the ops files and the browser are (this
 // Mac); elsewhere it is pending.
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -17,15 +17,21 @@ import { SOURCES, startPreview } from '../lib/preview.mjs';
 
 const rep = reporter('pages');
 const ok = rep.ok;
-const PW = process.env.FS_PLAYWRIGHT || join(homedir(), '.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core');
+// The browser: FS_PLAYWRIGHT when set, else the first playwright-core in the npx cache whose browser is installed (a
+// newer npx copy can want a browser that is not downloaded yet; the deploy script runs this walk with no setting).
+const req = createRequire(import.meta.url);
+const NPX = join(homedir(), '.npm/_npx');
+const hasBrowser = (dir) => { try { return existsSync(req(dir).chromium.executablePath()); } catch { return false; } };
+const PW = process.env.FS_PLAYWRIGHT || (existsSync(NPX) ? readdirSync(NPX).map((d) => join(NPX, d, 'node_modules/playwright-core'))
+  .filter((d) => existsSync(d)).find(hasBrowser) : null) || '';
 const SHOTS = process.env.FS_SHOTS || join(homedir(), 'Workspace/ops/bls-field-command/board-pass-2026-12-11/shots');
 const missing = Object.values(SOURCES).filter((p) => !existsSync(p));
-if (!existsSync(PW) || missing.length) {
-  rep.pending('the board page in a browser', !existsSync(PW) ? 'no headless browser here' : 'the ops files are not on this machine');
+if (!PW || !existsSync(PW) || missing.length) {
+  rep.pending('the board page in a browser', !PW || !existsSync(PW) ? 'no headless browser here' : 'the ops files are not on this machine');
   rep.done();
   process.exit(0);
 }
-const { chromium } = createRequire(import.meta.url)(PW);
+const { chromium } = req(PW);
 mkdirSync(SHOTS, { recursive: true });
 
 const pv = await startPreview({ port: 0, quiet: true });
@@ -85,12 +91,18 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   const ovText = await p.innerText('main');
   ok(`${tag}: Overview: the season with its first and last day, fields and sites in use`,
     /Spring 2027/.test(ovText) && /Mon Feb 15 to Sat Jun 26/.test(ovText) && /36 fields in use at 21 sites/.test(ovText), ovText.slice(0, 200));
-  ok(`${tag}: Overview: no diamond block, no act-now or watch lines, no big count tiles`,
-    (await p.locator('.diamonds, .legend, .tiles, .line.amber[data-key], .line.red[data-key]').count()) === 0 && !/Act now|Watch/.test(ovText));
+  ok(`${tag}: Overview: next season worked out from its dates (today is before its first day)`, /^Next season/i.test(await p.innerText('.hero .k')));
+  ok(`${tag}: Overview: no diamond block, no hero drawing, no act-now or watch lines, no big count tiles`,
+    (await p.locator('.diamonds, .legend, .tiles, .field-art, .hero svg, .line.amber[data-key], .line.red[data-key]').count()) === 0 && !/Act now|Watch/.test(ovText));
+  ok(`${tag}: Overview: the base path tiles sit on one row, look tappable, and say when a field fits more than one size`,
+    await p.$$eval('.stat', (ts) => ts.length === 4 && ts.every((t) => Math.abs(t.getBoundingClientRect().top - ts[0].getBoundingClientRect().top) < 1))
+    && /\d+ fields fit more than one size/.test(ovText));
+  ok(`${tag}: Overview: the sites by name`, await p.$$eval('.srow[data-go^="#/site/"] .t', (ts) => ts.map((t) => t.textContent)
+    .every((n, i, a) => !i || a[i - 1].localeCompare(n) <= 0)));
   ok(`${tag}: Overview: "Closed now" and "Open problems" only when there are any (none in the import)`, !/Closed now|Open problems/.test(ovText));
   ok(`${tag}: Overview: the league picture, the sites, To do and the quiet Season setup row`,
     /60 ft/.test(ovText) && /Pitching rubber/.test(ovText) && /Lights/.test(ovText) && /Practice only/.test(ovText)
-    && (await p.locator('.srow[data-go^="#/site/"]').count()) === 21 && /To do/.test(ovText) && /fields? needs? information/.test(ovText)
+    && (await p.locator('.srow[data-go^="#/site/"]').count()) === 21 && /To do/.test(ovText) && /\d+ facts? to fill in/.test(ovText)
     && (await p.locator('#setup').count()) === 1);
   ok(`${tag}: Overview: no paperwork status up front`, !STALE.test(ovText), (ovText.match(STALE) || [])[0]);
   ok(`${tag}: Overview words: no dashes, no "BLS" alone, no old tool name`, textOk(ovText));
@@ -101,6 +113,8 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   const flText = await p.innerText('main');
   ok(`${tag}: Fields: field rows with one facts line, no warning chip, no Missing chip, no needs pill`,
     (await p.locator('main .pill').count()) === 0 && !STALE.test(flText) && (await p.locator('.frow .facts').count()) === 36, String(await p.locator('.frow').count()));
+  ok(`${tag}: Fields: every filter chip shows on the phone (they wrap, nothing hidden sideways)`,
+    await p.$$eval('.chip', (cs) => cs.length >= 6 && cs.every((c) => c.getBoundingClientRect().right <= window.innerWidth)));
   await go(p, '#/fields?f=lights', '.site');
   ok(`${tag}: Fields: the Lights filter finds the fields with lights`, (await p.getAttribute('.chip.on', 'data-chip')) === 'lights' && (await p.locator('.frow').count()) === 3);
   await go(p, '#/fields?f=off', '.site');
@@ -109,28 +123,39 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
 
   await go(p, `#/field/${fid}`, '#facts');
   await shot(p, tag, '05-field');
+  if (wide) await shot(p, tag, '05-field-whole', true);
   const fText = await front(p);
   ok(`${tag}: Field page: facts, getting in and gear; Edit field and Edit gear for the Scheduler`,
     /Base paths/.test(fText) && /Pitching rubber/.test(fText) && /Getting in/.test(fText) && /Gate and lot/.test(fText) && /Gear/.test(fText)
     && await p.isVisible('#edit') && await p.isVisible('#gear'));
   ok(`${tag}: Field page: no requests, no open needs, no warning lines`, !/Requests|Open needs|Need \d/.test(fText) && !STALE.test(fText)
     && (await p.locator('main .warn, main .pill').count()) === 0, (fText.match(STALE) || [])[0]);
-  ok(`${tag}: Field page: a blank fact says Add (Scheduler)`, (await p.locator('main .addlink').count()) > 0);
+  ok(`${tag}: Field page: a blank fact says Add (Scheduler), quiet and about 44px tall to tap`, (await p.locator('main .addlink').count()) > 0
+    && await p.$$eval('main .addlink', (bs) => bs.every((b) => b.getBoundingClientRect().height >= 40)));
+  const notes = (await q(`select notes from fs.fields where id = $1`, [fid]))[0].notes;
+  ok(`${tag}: Field page: the notes wait folded shut at the bottom, with their date; nothing of them up front`,
+    !!notes && !(await p.$eval('#notes', (d) => d.open)) && !fText.includes(notes.split('\n')[0])
+    && /Date not on file|Changed [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(await p.innerText('#notes > summary')));
   ok(`${tag}: Field page fits the phone`, await noSideways(p));
 
   await go(p, `#/site/${sid}`, '.kv');
   await shot(p, tag, '06-site');
+  if (wide) await shot(p, tag, '06-site-whole', true);
   const sText = await p.innerText('main');
   ok(`${tag}: Site page: getting in, its fields, the owner's contacts; no address chip, no warning chip`,
     /Getting in/.test(sText) && /Storage/.test(sText) && (await p.locator('main .frow').count()) > 0 && /Contacts/.test(sText)
     && !/No address yet|Address not confirmed/.test(sText) && (await p.locator('main .pill, main .warn').count()) === 0 && !STALE.test(sText));
+  ok(`${tag}: Site page: getting in, then the contacts, then the fields`, await p.$$eval('main h2.sec', (hs) => {
+    const t = hs.map((h) => h.firstChild.textContent);
+    return t.indexOf('Getting in') < t.indexOf('Contacts') && t.indexOf('Contacts') < t.indexOf('Fields');
+  }));
   ok(`${tag}: Site page fits the phone`, await noSideways(p));
 
   await go(p, '#/owners', '.srow.owner');
   await shot(p, tag, '07-owners');
   const oText = await p.innerText('main');
   ok(`${tag}: Owners: one short row per owner (name, what it has, how it is booked), no policy cards, no chips`,
-    (await p.locator('.srow.owner').count()) === 10 && /Allan Yorke Park, 5 fields/.test(oText) && /sblsd\.gofmx\.com/.test(oText)
+    (await p.locator('.srow.owner').count()) === 10 && /Allan Yorke Park, 5 fields/.test(oText) && /District system/.test(oText) && !/gofmx\.com/.test(oText)
     && !/League policy/.test(oText) && (await p.locator('main .pill').count()) === 0 && !STALE.test(oText) && textOk(oText), (oText.match(STALE) || [])[0]);
   ok(`${tag}: Owners fits the phone`, await noSideways(p));
 
@@ -142,18 +167,26 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   ok(`${tag}: Owner page: contacts first, then how to book with its link, rules, sites and fields`,
     firstSec === 'Contacts' && (await p.locator('.contacts a[href^="mailto:"]').count()) > 0 && /How to book/.test(ownFront)
     && (await p.locator('.booklink a.out').count()) === 1 && /Rules/.test(ownFront) && /Sites and fields/.test(ownFront));
+  ok(`${tag}: Owner page: links say where they go in words (no raw web address), one booking button, no Edit per contact`,
+    await p.$$eval('main a.out', (as) => as.every((a) => !/\//.test(a.textContent) && a.textContent.length <= 32))
+    && /^Book in /.test(await p.innerText('.booklink a.out')) && (await p.locator('.contact .btn').count()) === 0
+    && (await p.locator('.contact[data-contact]').count()) > 0,
+    JSON.stringify([await p.$$eval('main a.out', (as) => as.map((a) => a.textContent)), await p.locator('.contact .btn').count()]));
   ok(`${tag}: Owner page: Paperwork is folded shut on arrival, and nothing of it shows up front`,
     !(await p.$eval('#paperwork', (d) => d.open)) && !(await p.isVisible('#paperwork .foldin')) && !STALE.test(ownFront)
     && (await p.locator('main .pill:visible').count()) === 0, (ownFront.match(STALE) || [])[0]);
   await p.click('#paperwork > summary');
   await p.waitForSelector('#paperwork .foldin', { state: 'visible' });
-  await p.locator('#paperwork').scrollIntoViewIfNeeded();
+  await p.evaluate(() => document.querySelector('#paperwork').scrollIntoView({ block: 'start' }));
+  await p.waitForTimeout(150);
+  ok(`${tag}: Owner Paperwork: opened, its own header shows below the top bar`, await p.evaluate(() =>
+    document.querySelector('#paperwork > summary').getBoundingClientRect().top >= document.querySelector('header.top').getBoundingClientRect().bottom - 1));
   await shot(p, tag, '09-owner-paperwork');
   if (wide) await shot(p, tag, '09-owner-paperwork-whole', true);
   const fold = await p.innerText('#paperwork');
   ok(`${tag}: Owner Paperwork opens: requests, insurance and additional insureds, each dated, with sources`,
     /Requests/.test(fold) && /Insurance/.test(fold) && /additional insureds/i.test(fold)
-    && /(since|approved|requested|delivered) [A-Z][a-z]{2} \d{1,2} \d{4}|Date not on file/.test(fold)
+    && /[A-Z][a-z]{2} \d{1,2}, \d{4}|Date not on file/.test(fold)
     && (await p.locator('#paperwork .src a.out[href*="littleleague.org"]').count()) > 0 && (await p.locator('#paperwork .src a.out[href*="rec1.com"], #paperwork .src a.out[href*="gofmx.com"]').count()) > 0);
   ok(`${tag}: Owner page fits the phone`, await noSideways(p));
 
@@ -162,7 +195,8 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   const tText = await p.innerText('main');
   ok(`${tag}: To do: only blank field information, by site; no stored need, no paperwork`,
     /Getting in/.test(tText) && /Address, gate and lot, parking, restrooms/.test(tText) && /Lights/.test(tText)
-    && !/Need \d|insurance|request|Overdue/i.test(tText) && (await p.locator('.trow .add').first().innerText()) === 'Add');
+    && !/Need \d|insurance|request|Overdue/i.test(tText) && (await p.locator('.trow .add').first().innerText()).trim() === 'Add'
+    && /\d+ facts? to fill in/.test(await p.innerText('.hello')));
   ok(`${tag}: To do fits the phone`, await noSideways(p));
 
   await go(p, '#/setup', '#summary');
@@ -172,17 +206,21 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   ok(`${tag}: Season setup: the old status lines, policies, requests by owner, certificates, additional insureds, stored needs`,
     /certificate runs out/.test(suText) && /District requests:/.test(suText) && /League policy 2027/.test(suText) && /Certificates/.test(suText)
     && /Additional insureds/.test(suText) && /Stored needs/.test(suText) && (await p.locator('.need-ro').count()) === 51);
-  ok(`${tag}: Season setup: dates and sources on paperwork`, /As of [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}/.test(suText) && /read Dec 9/.test(suText)
-    && /since Nov 2 2026/.test(suText) && /Date not on file/.test(suText)
+  const summary = await p.innerText('#summary + .card');
+  ok(`${tag}: Season setup: the summary leaves out the stored needs' counts and stamps no date of its own; no "Overdue" anywhere`,
+    !/Needs: \d+ open|Overdue|As of/.test(summary) && !/Overdue/.test(suText), summary.slice(0, 300));
+  ok(`${tag}: Season setup: a stored need shows its note`, (await p.locator('.need-ro .note-text').count()) > 0);
+  ok(`${tag}: Season setup: dates and sources on paperwork`, /read Dec 9/.test(suText)
+    && /since Nov 2, 2026/.test(suText) && /Date not on file/.test(suText)
     && (await p.locator('a.out[href="https://sblsd.gofmx.com"]').count()) > 0 && (await p.locator('a.out[href="https://apps.littleleague.org/dc/v2"]').count()) > 0
     && (await p.locator('a.out[href^="https://secure.rec1.com/WA/bonney-lake-wa/catalog"]').count()) > 0 && textOk(suText));
   ok(`${tag}: Season setup fits the phone`, await noSideways(p));
 
-  await go(p, '#/more', '#edits');
+  await go(p, '#/more', '#me');
   await shot(p, tag, '12-more');
   const mText = await p.innerText('main');
-  ok(`${tag}: More: who is signed in, the look, one line per policy year, Season setup, sign out`,
-    /2027 policy/.test(mText) && /Jan 1 2027 to Jan 1 2028/.test(mText) && /2026 policy/.test(mText) && (await p.locator('#setup').count()) === 1
+  ok(`${tag}: More: who is signed in, the look, one line per policy year, Season setup, sign out; no rule text`,
+    !/You can/.test(mText) && /2027 policy/.test(mText) && /Jan 1, 2027 to Jan 1, 2028/.test(mText) && /2026 policy/.test(mText) && (await p.locator('#setup').count()) === 1
     && (await p.locator('#out').count()) === 1 && !/additional insured/i.test(mText));
   await p.click('#setup');
   await p.waitForSelector('#summary');
@@ -233,7 +271,7 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
     where l.action = 'field_edited' and l.subject = $1 and lower(p.email::text) = 'scheduler@blslittleleague.org'`, [fid]);
   ok('Edit field: the change is saved', after === !before);
   ok('Edit field: logged with who, before and after', logged.length === 1 && logged[0].detail.before.lights_confirmed === before && logged[0].detail.after.lights_confirmed === !before);
-  ok('Edit field: the page says when it last changed and by whom', /Last changed [A-Z][a-z]{2} \d{1,2} \d{4} by Scheduler/.test(await p.innerText('#lastchg')), await p.innerText('#lastchg'));
+  ok('Edit field: the page says when it last changed and by whom', /Last changed [A-Z][a-z]{2} \d{1,2}, \d{4} by Scheduler/.test(await p.innerText('#lastchg')), await p.innerText('#lastchg'));
   await shot(p, '390-light', '14-field-after-edit');
 
   // gear: one item
@@ -329,14 +367,36 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   await shot(p, '390-light', '21-overview-closed-and-problem');
   const ov2 = await p.innerText('main');
   ok('Overview: "Closed now" and "Open problems" show when there are any, each opening its field',
-    /Closed now/.test(ov2) && /Standing water by second base/.test(ov2) && /Until the fields crew reopens it/.test(ov2)
-    && /Open problems/.test(ov2) && /Equipment: /.test(ov2) && (await p.getAttribute('.line.red', 'data-go')) === `#/field/${cf}`);
+    /Closed now/.test(ov2) && /Standing water by second base/.test(ov2) && /Until reopened/.test(ov2)
+    && /Open problems/.test(ov2) && (await p.getAttribute('.line.red', 'data-go')) === `#/field/${cf}`);
+  const prob = await p.innerText('.line.amber');
+  ok('Overview: an open problem leads with what is wrong, then its kind and "reported today"; no report number',
+    /^[^\n]+: Backstop net torn/.test(prob) && /Equipment · reported today/.test(prob) && !/Report \d/.test(ov2), prob);
   await go(p, '#/fields', '.site');
   ok('Fields: the closed field and the field with a problem carry their mark, and only those',
     (await p.locator('.frow .st.red').count()) === 1 && (await p.locator('.frow .st.amber').count()) === 1);
   await go(p, `#/field/${cf}`, '#facts');
   ok('Field page: closed now, with its reason', /Closed now: Standing water by second base/.test(await p.innerText('main')));
   await shot(p, '390-light', '22-field-closed');
+  await go(p, `#/field/${rf}`, '#facts');
+  const rfText = await p.innerText('main');
+  ok('Field page: its open problem in the same words as Overview', /Open problems/.test(rfText) && /: Backstop net torn/.test(rfText)
+    && /Equipment · reported today/.test(rfText) && !/Report \d/.test(rfText));
+  await shot(p, '390-light', '22b-field-problem');
+
+  // Back: a link opened fresh, a step, the phone's own back gesture, then the page's Back: it goes to the list,
+  // never off the page
+  const p2 = await ctx.newPage();
+  await p2.goto(`${pv.url}#/field/${fid}`);
+  await p2.waitForSelector('#facts');
+  await p2.click('.sub.links .inlink[data-go^="#/site/"]');
+  await p2.waitForSelector('#main .kv');
+  await p2.goBack();
+  await p2.waitForSelector('#facts');
+  await p2.click('[data-back]');
+  await p2.waitForSelector('.frow');
+  ok('Back after the phone\'s own back gesture lands on the Fields list, not off the page', (await p2.evaluate(() => location.hash)) === '#/fields');
+  await p2.close();
 
   // sign out everywhere ends the sessions on the server
   await go(p, '#/more', '#all');
@@ -361,10 +421,10 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   ok('a viewer sees no Edit on an owner and cannot add or change a contact', (await p.locator('[data-edit-owner]').count()) === 0
     && (await p.locator('[data-add-contact], [data-contact]').count()) === 0 && (await p.locator('.contacts .contact').count()) > 0);
   await go(p, '#/todo', '.trow');
-  ok('a viewer reads To do; its items open the page, not an edit sheet', (await p.locator('.trow .add:has(svg)').count()) > 0
+  ok('a viewer reads To do; its items open the page, not an edit sheet', (await p.locator('.trow .go').count()) > 0 && (await p.locator('.trow .add').count()) === 0
     && await (async () => { await p.click('.trow[data-open="site"]'); await p.waitForSelector('.kv'); return (await p.evaluate(() => location.hash)).startsWith('#/site/'); })());
-  await go(p, '#/more', '#edits');
-  ok('a viewer is told they can read everything', /read everything/.test(await p.innerText('#edits')));
+  await go(p, '#/more', '#me');
+  ok('a viewer\'s More says who they are, with no rule text', /Board viewer/.test(await p.innerText('#me')) && !/You can/.test(await p.innerText('main')));
   await ctx.close();
 }
 {

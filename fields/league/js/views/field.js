@@ -1,9 +1,12 @@
 // The Field page, board side: name, site and owner; the field's facts; getting in (from its site); gear; open
 // problems when there are any; Edit field and Edit gear for people who may edit. A blank fact says "Add" to them and
 // "Not on file" to everyone else. Requests, needs and insurance are not here: they live on Season setup and in the
-// owner's Paperwork. January's coach pages import this module's pieces instead of building them again.
-import { esc, icon, pill, stampWords, dayWords, factRow, blank } from '../ui.js';
+// owner's Paperwork. The field's notes (copied from the sheet, often status that goes stale) wait in a folded Notes
+// section at the bottom, with the day they last changed. January's coach pages import this module's pieces instead
+// of building them again.
+import { esc, icon, pill, stampWords, factRow, blank } from '../ui.js';
 import { openEdit, openGear } from './edit.js';
+import { problemTitle, problemMeta } from './overview.js';
 
 export const warnBlock = (ws) => (ws.length ? `<div class="warns">${ws.map((w) =>
   `<div class="warn ${esc(w.level)}">${icon(w.level === 'red' ? 'alert' : 'watch')}<span>${esc(w.text)}</span></div>`).join('')}</div>` : '');
@@ -53,16 +56,23 @@ export async function readSite(ctx, id, active) {
     restrooms: r.restrooms, storage: r.storage_note, owner_contact: r.owner_contact }, fields: [], problems: [], actions: [] };
 }
 
-export const problemList = (ps) => ps.map((p) => `<div class="listrow"><span class="body">
-  <span class="t">${esc(p.subject)}</span><span class="m">Report ${esc(p.ref)} · since ${esc(dayWords(p.since))}${p.with_owner ? ' · with the owner' : ''}</span></span></div>`).join('');
+// Open problems as the Overview words them (fs_api.site_problems: the same reports, the same words).
+export const problemList = (ps, today) => ps.map((p) => `<div class="listrow"><span class="body">
+  <span class="t">${esc(problemTitle(p))}</span><span class="m">${esc(problemMeta(p, today))}</span></span></div>`).join('');
+
+// The notes' date: the last change to them made in the tool, or "Date not on file" (the sheet's copy carries none).
+const notesDate = (changes) => {
+  const c = (changes || []).find((x) => x.action === 'field_edited' && x.after && 'notes' in x.after);
+  return c ? `Changed ${stampWords(c.at)}` : 'Date not on file';
+};
 
 export async function renderField(page, { id }, ctx) {
   const f = await ctx.read('field_board', { field: id });
-  const si = await readSite(ctx, f.site.id, f.site.active);
+  const [si, sp] = await Promise.all([readSite(ctx, f.site.id, f.site.active), ctx.read('site_problems', { site: f.site.id })]);
   const edit = (f.actions || []).includes('edit');
   const crew = ctx.me.edits !== 'none';
   const closed = (si.fields.find((x) => x.id === f.id) || {}).closed;
-  const problems = si.problems.filter((p) => !p.field || p.field === f.id);
+  const problems = sp.problems.filter((p) => !p.field || p.field === f.id);
   const last = (f.changes || [])[0];
   page.innerHTML = `
     <button class="back" data-back="#/fields">${icon('back')}Back</button>
@@ -73,10 +83,9 @@ export async function renderField(page, { id }, ctx) {
           <button class="inlink" data-go="#/owner/${esc(f.owner.id)}">${esc(f.owner.name)}</button>${f.active ? '' : ' <span class="nof">Not in use</span>'}</div>
         ${closed ? `<div class="warns"><div class="warn red">${icon('alert')}<span>Closed now: ${esc(closed)}</span></div></div>` : ''}
         <div id="facts">${factsList(f, edit)}</div>
-        ${f.notes ? `<p class="note" id="notes">${esc(f.notes)}</p>` : ''}
         ${edit ? '<div class="btns"><button class="btn small" id="edit">Edit field</button><button class="btn small ghost" id="gear">Edit gear</button></div>' : ''}
       </section>
-      ${problems.length ? `<h2 class="sec">Open problems<span class="n">${problems.length}</span></h2><div class="card">${problemList(problems)}</div>` : ''}
+      ${problems.length ? `<h2 class="sec">Open problems<span class="n">${problems.length}</span></h2><div class="card">${problemList(problems, sp.today)}</div>` : ''}
     </div><div>
       <h2 class="sec">Getting in</h2>
       <div class="card">${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}</div>
@@ -84,6 +93,9 @@ export async function renderField(page, { id }, ctx) {
       <div class="card" id="gearlist">${f.gear.filter((g) => g.state !== 'unknown').map((g) => `<div class="listrow"><span class="body"><span class="t">${esc(g.text)}</span></span></div>`).join('')
         || `<p class="sub">${blank(edit, 'gear')}</p>`}</div>
     </div></div>
+    ${f.notes ? `<details class="fold" id="notes">
+      <summary><span class="ic">${icon('paper')}</span><span class="body"><span class="t">Notes</span><span class="m">${esc(notesDate(f.changes))}</span></span><span class="go">${icon('down')}</span></summary>
+      <div class="foldin"><p class="notes-text">${esc(f.notes)}</p></div></details>` : ''}
     ${last ? `<p class="sub lastchg" id="lastchg">Last changed ${esc(stampWords(last.at))} by ${esc(last.by || 'the setup')}</p>` : ''}`;
   page.addEventListener('click', (e) => {
     const bk = e.target.closest('[data-back]');
