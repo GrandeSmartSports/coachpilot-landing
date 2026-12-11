@@ -62,6 +62,7 @@ Numbered SQL files for the field scheduler's database: schema `fs` for tables, s
 | 202_insurance.sql | the league's policies and its additional insureds; Delivered writes the certificate | new |
 | 203_board_api.sql | the board reads and edits | new |
 | 204_owner_contacts.sql | owner contacts: several per owner, board side only; add and change by Scheduler and fields crew | new (owner's request, Dec 9) |
+| 205_board_pass.sql | the board pass reads: Overview, the Fields tab, To do (worked out from the field and site records), the league's policies; reads only | new (owner's request, Dec 11) |
 
 `fs.schema_log` (which files are applied, with checksums) is made by the runner before the first file.
 
@@ -89,6 +90,10 @@ Signed in (first argument the session token; writes take a request number second
 | `edit_owner`, `set_permit`, `add_certificate`, `set_certificate`, `set_insured_name`, `add_insured_name` | Scheduler | |
 | `owner_contacts` | board side | every owner with its current contacts, `needed` when it has none, `can_edit` |
 | `add_owner_contact(owner, contact)`, `edit_owner_contact(contact, changes)` | Scheduler, fields crew | the contact; "No longer the contact" is `active: false`, never a delete |
+| `league_overview(now)` | board side | the season and its first and last day, fields and sites in use, closed now, open problems, the league picture (base distances, rubbers, lights, use), the sites, To do counts |
+| `fields_page(now)` | board side | every site with its fields (in use or not): short facts line, closed now, open problems; no paperwork status |
+| `todo_list` | board side | blank field information only, by site: getting-in facts, base distance, pitching rubber, bases, lights, gear; empties as facts are filled in |
+| `league_policies` | board side | the league's policies, newest first, with where each was read |
 | `site_page`, `show_codes`, `report_problem`, `work_issue`, `close_field`, ... | as the design says | unchanged design calls |
 
 Board side = Scheduler, fields crew, viewer, umpire lead. Coaches, umpires and strangers get `not_allowed` on every

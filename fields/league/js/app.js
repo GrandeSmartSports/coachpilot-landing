@@ -1,21 +1,27 @@
-// The board side of the field scheduler: sign in, then Status, Fields, Owners, Needs and More.
+// The board side of the field scheduler: sign in, then Overview, Fields, Owners, To do and More.
+// Up front: what rarely changes and what the board keeps current itself; paperwork waits behind Season setup.
 // Pages draw only the buttons each read allows; the database decides who may change what.
 import { call, session, onSignedOut } from './api.js';
 import { LOGO } from './config.js';
-import { esc, icon, toast, errWords, timeWords, closeSheet } from './ui.js';
+import { esc, icon, toast, errWords, timeWords, closeSheet, nav } from './ui.js';
 import { renderSignIn } from './views/signin.js';
-import { renderStatus } from './views/status.js';
+import { renderOverview } from './views/overview.js';
 import { renderFields } from './views/fields.js';
 import { renderField } from './views/field.js';
 import { renderSite } from './views/site.js';
-import { renderOwners } from './views/owners.js';
-import { renderNeeds } from './views/needs.js';
+import { renderOwners, renderOwner } from './views/owners.js';
+import { renderTodo } from './views/todo.js';
+import { renderSetup } from './views/setup.js';
 import { renderMore } from './views/more.js';
 
 const app = document.getElementById('app');
-const TABS = [['status', 'Status'], ['fields', 'Fields'], ['owners', 'Owners'], ['needs', 'Needs'], ['more', 'More']];
-const VIEWS = { status: renderStatus, fields: renderFields, field: renderField, site: renderSite, owners: renderOwners, needs: renderNeeds, more: renderMore };
-const TAB_OF = { field: 'fields', site: 'fields' };
+// tab, label, and the name the server's "me" gives the same tab (its list predates this pass)
+const TABS = [['overview', 'Overview', 'status'], ['fields', 'Fields', 'fields'], ['owners', 'Owners', 'owners'], ['todo', 'To do', 'needs'], ['more', 'More', 'more']];
+const VIEWS = { overview: renderOverview, fields: renderFields, field: renderField, site: renderSite, owners: renderOwners, owner: renderOwner,
+  todo: renderTodo, setup: renderSetup, more: renderMore };
+const TAB_OF = { field: 'fields', site: 'fields', owner: 'owners', setup: 'overview' };
+const OLD = { status: 'overview', needs: 'todo' };                    // links saved before this pass still land
+const mayOpen = (tab) => { const t = TABS.find(([k]) => k === tab); return !!t && (me.tabs || []).some((x) => x === t[0] || x === t[2]); };
 
 // Light, dark, or as the phone is set
 export function applyTheme() {
@@ -32,8 +38,9 @@ let me = null;
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
   const [path, query = ''] = h.split('?');
-  const [view, id] = path.split('/');
-  return { view: VIEWS[view] ? view : 'status', id: id || null, q: Object.fromEntries(new URLSearchParams(query)) };
+  let [view, id] = path.split('/');
+  view = OLD[view] || view;
+  return { view: VIEWS[view] ? view : 'overview', id: id || null, q: Object.fromEntries(new URLSearchParams(query)) };
 }
 
 export function go(hash) {
@@ -49,7 +56,7 @@ function shell() {
       <div class="asof hide" id="asof"></div>
     </div><div class="chalk"></div></header>
     <main id="main"></main>
-    <nav class="tabs" aria-label="Fields">${TABS.filter(([k]) => (me.tabs || []).includes(k)).map(([k, label]) =>
+    <nav class="tabs" aria-label="Fields">${TABS.filter(([k]) => mayOpen(k)).map(([k, label]) =>
       `<button data-tab="${k}" aria-label="${label}">${icon(k)}<span>${label}</span></button>`).join('')}</nav>`;
   app.querySelector('nav.tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
@@ -63,6 +70,7 @@ function ctx(main) {
     me,
     main,
     go,
+    back: (fallback) => nav.back(fallback, go),
     refresh: () => route(true),
     async read(name, args) {
       const r = await call(name, args);
@@ -89,7 +97,7 @@ async function route(keepScroll = false) {
   closeSheet();
   const { view, id, q } = parseHash();
   const tab = TAB_OF[view] || view;
-  if (!(me.tabs || []).includes(tab)) return go('#/' + (me.tabs[0] || 'more'));
+  if (!mayOpen(tab)) return go('#/' + (TABS.find(([k]) => mayOpen(k))?.[0] || 'more'));
   app.querySelectorAll('nav.tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   const main = document.getElementById('main');
   const y = window.scrollY;
@@ -98,7 +106,7 @@ async function route(keepScroll = false) {
   try {
     const page = document.createElement('div');
     page.className = 'page';
-    await VIEWS[view](page, { id, q }, ctx(main));
+    await VIEWS[view](page, { id, q, again: keepScroll }, ctx(main));
     if (n !== routing) return;
     main.replaceChildren(page);
     window.scrollTo(0, keepScroll ? y : 0);
@@ -134,12 +142,13 @@ async function boot() {
 
 function signedIn() {
   me = null;
-  if (!location.hash) history.replaceState(null, '', '#/status');
+  if (!location.hash) history.replaceState(null, '', '#/overview');
   boot();
 }
 
 onSignedOut(() => { me = null; renderSignIn(app, signedIn); });
 export function signOut() { me = null; session.clear(); renderSignIn(app, signedIn); }
 
-window.addEventListener('hashchange', () => route());
+window.addEventListener('hashchange', () => { nav.moved(); route(); });
+nav.moved();
 route();

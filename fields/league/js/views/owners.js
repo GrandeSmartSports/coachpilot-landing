@@ -1,17 +1,11 @@
-// Owners and permits: "Needs you", the league's policies, then one card per owner: how to book, the insurance
-// chip, its contacts ("Contact needed" when none), each request with its status and what it covers, its additional
-// insureds by year, the owner's rules in its own words, the request window. Tap a request, the insurance chip or a
-// name to change it (Scheduler). Contacts: added and changed by the Scheduler and the fields crew. Board side only.
-import { esc, icon, pill, plural } from '../ui.js';
+// Owners: one short row per owner (name, what it has, how it is booked). Tap one for its page: contacts first, then
+// how to book with its link, the owner's yearly rules, its sites and fields, and a folded Paperwork section (closed
+// by default) with its requests, insurance and additional insureds, each dated, each with where the truth lives.
+// Contacts: added and changed by the Scheduler and the fields crew. Paperwork edits: the Scheduler. Board side only.
+import { esc, icon, plural, linkify, outLink, telOf, bookingLink, blank } from '../ui.js';
 import { openContact, openEdit, openInsurance, openInsuredName, openPermit } from './edit.js';
-import { permitRow } from './field.js';
-
-// Web addresses in a contact's note become links; everything else is plain text.
-const URL_RE = /(https?:\/\/[^\s;,)]+)/g;
-const linkify = (text) => String(text).split(URL_RE).map((part, i) => (i % 2
-  ? `<a href="${esc(part)}" target="_blank" rel="noopener noreferrer">${esc(part.replace(/^https?:\/\//, ''))}</a>`
-  : esc(part))).join('');
-const telOf = (phone) => String(phone).replace(/[^0-9+]/g, '');
+import { fieldRow, siteHead } from './fields.js';
+import { requestRow, certBlock, nameRow, source, dataCenter } from './paperwork.js';
 
 export const contactRow = (c, canEdit) => `<div class="listrow contact">
   <span class="body"><span class="t">${esc(c.name)}</span>${c.role ? `<span class="m">${esc(c.role)}</span>` : ''}
@@ -19,75 +13,102 @@ export const contactRow = (c, canEdit) => `<div class="listrow contact">
   ${c.note ? `<span class="m">${linkify(c.note)}</span>` : ''}</span>
   ${canEdit ? `<button class="btn small ghost" data-contact="${esc(c.id)}" aria-label="Edit ${esc(c.name)}">Edit</button>` : ''}</div>`;
 
-export const contactsBlock = (o, contacts, canEdit) => `<div class="inset contacts"><h4>Contacts</h4>
-  ${contacts.length ? contacts.map((c) => contactRow(c, canEdit)).join('')
-    : `<div class="listrow"><span class="body">${pill('amber', 'Contact needed')}<span class="m">Nobody on file yet</span></span></div>`}
+export const contactsBlock = (o, contacts, canEdit) => `<div class="contacts">
+  ${contacts.map((c) => contactRow(c, canEdit)).join('') || '<p class="sub">No contact on file yet.</p>'}
   ${canEdit ? `<button class="btn small ghost addc" data-add-contact="${esc(o.id)}">Add contact</button>` : ''}</div>`;
 
-const REASON = { insurance: 'Insurance', request: 'Request', window: 'Request window', insured_names: 'Additional insureds', overdue: 'Overdue need' };
-const NAME_LEVEL = { to_decide: 'amber', add: 'amber', requested: 'navy', approved: 'navy', delivered: 'green', rejected: 'red', not_needed: 'grey' };
+const KIND = { school_district: 'School district', city: 'City', hoa: 'HOA', school: 'School', club: 'Club', other: 'Owner' };
 
-function ownerCard(o, canEdit, contacts, canContact) {
-  const ins = o.insurance;
-  const names = (o.insured || []).map((y) => `<div class="inset"><h4>${esc(y.year)} additional insureds</h4>${(y.names || []).map((n) =>
-    `<button class="listrow" ${canEdit ? '' : 'disabled'} data-name="${esc(n.id)}"><span class="body"><span class="t">${esc(n.legal_name)}</span></span>${pill(NAME_LEVEL[n.status], n.word)}</button>`).join('')}</div>`).join('');
-  const sites = (o.sites || []).filter((s) => s.active);
-  const fieldsN = sites.reduce((a, s) => a + Number(s.fields), 0);
-  const notAgreed = sites.reduce((a, s) => a + Number(s.not_agreed), 0);
-  return `<section class="card owner${o.needs_you ? ' needs' : ''}" id="o-${esc(o.id)}">
-    <div class="top2"><div class="nm"><h3>${esc(o.name)}</h3>
-      <div class="meta">${esc(o.how_to_book || 'How to book: not known yet')}</div></div>
-      ${canEdit ? `<button class="btn small ghost" data-edit-owner="${esc(o.id)}">Edit</button>` : ''}</div>
-    <div class="ins">
-      <button class="pill ${esc(ins.level)}" data-ins="${esc(o.id)}">${esc(ins.text)}</button>
-      ${o.confirmed ? '' : pill('amber', 'Owner to confirm')}
-      ${(o.reasons || []).map((r) => pill('red', 'Needs you: ' + (REASON[r] || r))).join('')}
-    </div>
-    <div class="meta">${esc(plural(sites.length, 'site', 'sites'))}, ${esc(plural(fieldsN, 'field', 'fields'))}${notAgreed ? `, ${notAgreed} not agreed yet` : ''}${o.needs_open ? ` · ${esc(plural(Number(o.needs_open), 'open need', 'open needs'))}` : ''}</div>
-    ${o.window ? `<div class="warns"><div class="warn ${esc(o.window.level === 'info' ? 'amber' : o.window.level)}">${icon('watch')}<span>${esc(o.window.text)}</span></div></div>` : ''}
-    ${contactsBlock(o, contacts, canContact)}
-    ${o.permits.length ? `<div class="inset"><h4>Requests</h4>${o.permits.map((p) => permitRow(p, canEdit)).join('')}</div>` : ''}
-    ${names}
-    ${o.rules.length ? `<div class="inset"><h4>The owner's rules</h4>${o.rules.map((r) => `<div class="listrow"><span class="body"><span class="t">${esc(r.said)}</span></span></div>`).join('')}</div>` : ''}
-    ${o.notes ? `<p class="sub">${esc(o.notes)}</p>` : ''}
-  </section>`;
+// What an owner has, in a few words: 'Allan Yorke Park, 5 fields' or '13 sites, 16 fields'.
+export function holds(o) {
+  const sites = (o.sites || []).filter((s) => s.active && Number(s.fields) > 0);
+  const n = sites.reduce((a, s) => a + Number(s.fields), 0);
+  if (!sites.length) return 'No field in use';
+  return sites.length === 1 ? `${sites[0].name}, ${plural(n, 'field', 'fields')}` : `${plural(sites.length, 'site', 'sites')}, ${plural(n, 'field', 'fields')}`;
 }
+const openFolds = new Set();                                       // Paperwork stays open across a save, closed on a fresh visit
+const liveFields = (o) => (o.sites || []).filter((s) => s.active).reduce((a, s) => a + Number(s.fields), 0);
 
 export async function renderOwners(page, _p, ctx) {
-  const [d, oc] = await Promise.all([ctx.read('owners_board'), ctx.read('owner_contacts')]);
+  const d = await ctx.read('owners_board');
+  const owners = [...d.owners].sort((a, b) => liveFields(b) - liveFields(a) || a.name.localeCompare(b.name));
+  page.innerHTML = `
+    <div class="hello"><h1 class="big">Owners</h1><div class="sub">${esc(plural(owners.length, 'owner', 'owners'))}</div></div>
+    <div class="group owners">${owners.map((o) => `<button class="srow owner" data-go="#/owner/${esc(o.id)}" id="o-${esc(o.id)}">
+      <span class="body"><span class="t">${esc(o.name)}</span><span class="m">${esc(holds(o))}</span>
+      ${o.how_to_book ? `<span class="m book">${esc(o.how_to_book)}</span>` : ''}</span>
+      <span class="go">${icon('go')}</span></button>`).join('')}</div>`;
+  page.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]');
+    if (b) ctx.go(b.dataset.go);
+  });
+}
+
+export async function renderOwner(page, { id, q, again }, ctx) {
+  if (!again) openFolds.delete(id);
+  const [d, oc, fp] = await Promise.all([ctx.read('owners_board'), ctx.read('owner_contacts'), ctx.read('fields_page')]);
+  const o = d.owners.find((x) => x.id === id);
+  if (!o) throw new Error('not_found');
   const canEdit = !!d.can_edit;
   const canContact = !!oc.can_edit;
-  const contactsOf = new Map(oc.owners.map((o) => [o.id, o.contacts || []]));
-  const contactById = new Map(oc.owners.flatMap((o) => (o.contacts || []).map((c) => [c.id, c])));
-  const card = (o) => ownerCard(o, canEdit, contactsOf.get(o.id) || [], canContact);
-  const byId = new Map(d.owners.map((o) => [o.id, o]));
-  const names = new Map();
-  for (const o of d.owners) for (const y of o.insured || []) for (const n of y.names || []) names.set(n.id, n);
-  for (const n of d.unmatched || []) names.set(n.id, n);
-  const permits = new Map(d.owners.flatMap((o) => o.permits.map((p) => [p.id, p])));
-  const half = Math.ceil(d.owners.length / 2);
+  const contacts = (oc.owners.find((x) => x.id === id) || {}).contacts || [];
+  const link = bookingLink(o, contacts);
+  const sites = fp.sites.filter((s) => s.owner.id === id && s.active && s.fields.some((f) => f.active));
+  const names = new Map((o.insured || []).flatMap((y) => (y.names || []).map((n) => [n.id, n])));
+  const permits = new Map(o.permits.map((p) => [p.id, p]));
+  const open = q.paperwork === 'open' || openFolds.has(id);
   page.innerHTML = `
-    <div class="hello"><h1 class="big">Owners and permits</h1>
-      <div class="sub">${d.needs_you ? `<b>Needs you: ${esc(d.needs_you)}</b> of ${esc(d.owners.length)} owners` : `${esc(d.owners.length)} owners, nothing needs you`}${oc.needed ? ` · Contact needed: ${esc(oc.needed)}` : ''}</div></div>
-    ${d.policies.map((p) => `<div class="card"><div class="listrow"><span class="body"><span class="t">${esc(p.text)}</span>
-      <span class="m">${esc(plural(Number(p.names), 'additional insured', 'additional insureds'))} listed, ${esc(p.added)} added, ${esc(p.to_do)} to decide · $${esc((p.fee_cents / 100).toFixed(0))} each</span></span></div></div>`).join('')}
-    <div class="grid2"><div>${d.owners.slice(0, half).map(card).join('')}</div>
-      <div>${d.owners.slice(half).map(card).join('')}
-      ${d.unmatched.length ? `<section class="card"><h3>Not matched to an owner</h3><div class="meta">Additional insureds with no owner on file</div>
-        <div class="inset">${d.unmatched.map((n) => `<button class="listrow" data-name="${esc(n.id)}" ${canEdit ? '' : 'disabled'}><span class="body"><span class="t">${esc(n.legal_name)}</span>
-        <span class="m">${esc(n.year)}</span></span>${pill(NAME_LEVEL[n.status], n.word)}</button>`).join('')}</div></section>` : ''}</div></div>`;
+    <button class="back" data-back="#/owners">${icon('back')}Back</button>
+    <div class="cols"><div>
+      <section class="card lift owner-page">
+        <div class="top2"><div class="nm"><h1 class="big">${esc(o.name)}</h1><div class="sub">${esc(KIND[o.kind] || 'Owner')} · ${esc(holds(o))}</div></div>
+          ${canEdit ? `<button class="btn small ghost" data-edit-owner="${esc(o.id)}">Edit</button>` : ''}</div>
+        <h2 class="sec">Contacts</h2>
+        ${contactsBlock(o, contacts, canContact)}
+      </section>
+      <h2 class="sec">How to book</h2>
+      <div class="card"><p class="bookhow">${o.how_to_book ? esc(o.how_to_book) : blank(canEdit, 'owner')}</p>
+        ${link ? `<p class="booklink">${outLink(link)}</p>` : ''}</div>
+      ${o.rules.length ? `<h2 class="sec">Rules</h2>
+        <div class="card">${o.rules.map((r) => `<div class="listrow"><span class="body"><span class="t">${esc(r.said)}</span></span></div>`).join('')}</div>` : ''}
+    </div><div>
+      <h2 class="sec">Sites and fields<span class="n">${sites.length}</span></h2>
+      ${sites.map((s) => `<section class="card site">${siteHead(s, { owner: false })}${s.fields.filter((f) => f.active).map((f) => fieldRow(f)).join('')}</section>`).join('')
+        || '<div class="card empty">No field in use.</div>'}
+    </div></div>
+    <details class="fold" id="paperwork"${open ? ' open' : ''}>
+      <summary><span class="ic">${icon('paper')}</span><span class="body"><span class="t">Paperwork</span><span class="m">Requests and insurance</span></span><span class="go">${icon('go')}</span></summary>
+      <div class="foldin">
+        <h3>Requests<span class="n">${o.permits.length}</span></h3>
+        <div class="card">${o.permits.map((p) => requestRow(p, canEdit)).join('') || '<p class="sub">No request this season.</p>'}
+          ${source(link)}</div>
+        <h3>Insurance</h3>
+        <div class="card">${certBlock(o)}${dataCenter()}</div>
+        ${(o.insured || []).map((y) => `<h3>${esc(y.year)} additional insureds</h3>
+          <div class="card">${(y.names || []).map((n) => nameRow(n, canEdit)).join('')}${dataCenter()}</div>`).join('')}
+        ${o.notes || !o.confirmed ? `<h3>Notes</h3><div class="card">
+          ${o.confirmed ? '' : '<p class="m">Owner not confirmed yet.</p>'}${o.notes ? `<p class="m">${esc(o.notes)}</p>` : ''}
+          <p class="src">Date not on file</p></div>` : ''}
+      </div>
+    </details>`;
+  page.querySelector('#paperwork').addEventListener('toggle', (e) => {
+    if (e.target.open) openFolds.add(id); else openFolds.delete(id);
+  });
   page.addEventListener('click', (e) => {
+    const bk = e.target.closest('[data-back]');
+    if (bk) return ctx.back(bk.dataset.back);
     const ac = e.target.closest('[data-add-contact]');
-    if (ac) return openContact(ctx, { owner: byId.get(ac.dataset.addContact) });
+    if (ac) return openContact(ctx, { owner: o });
     const ec = e.target.closest('[data-contact]');
-    if (ec) return openContact(ctx, { owner: byId.get(contactById.get(ec.dataset.contact).owner), contact: contactById.get(ec.dataset.contact) });
+    if (ec) return openContact(ctx, { owner: o, contact: contacts.find((c) => c.id === ec.dataset.contact) });
     const p = e.target.closest('[data-permit]');
     if (p) return openPermit(ctx, permits.get(p.dataset.permit));
     const i = e.target.closest('[data-ins]');
-    if (i) return openInsurance(ctx, byId.get(i.dataset.ins), canEdit);
+    if (i) return openInsurance(ctx, o, canEdit);
     const n = e.target.closest('[data-name]');
     if (n) return openInsuredName(ctx, names.get(n.dataset.name), canEdit);
-    const o = e.target.closest('[data-edit-owner]');
-    if (o) return openEdit(ctx, 'owner', o.dataset.editOwner, byId.get(o.dataset.editOwner).name);
+    if (e.target.closest('[data-edit-owner]') || e.target.closest('[data-open="owner"]')) return openEdit(ctx, 'owner', o.id, o.name);
+    const b = e.target.closest('[data-go]');
+    if (b) ctx.go(b.dataset.go);
   });
 }

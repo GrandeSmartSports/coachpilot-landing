@@ -33,7 +33,7 @@ try {
   console.log(`# real Postgres ${version} (throwaway, unix socket only, in ${dir})`);
   const env = { ...process.env, FS_PG17_HOST: dir, FS_PG17_PORT: port, FS_PG17_USER: 'fsadmin' };
   const files = [['design-checks.test.mjs'], ['sign-in.test.mjs', 'hosted'], ['sign-in.test.mjs', 'plain'], ['board.test.mjs', 'hosted'],
-    ['board.test.mjs', 'plain'], ['import.test.mjs', 'hosted'], ['router.test.mjs', 'hosted']];
+    ['board.test.mjs', 'plain'], ['board-pass.test.mjs', 'hosted'], ['import.test.mjs', 'hosted'], ['router.test.mjs', 'hosted']];
   for (const [file, layout] of files) {
     const t0 = Date.now();
     const r = spawnSync(process.execPath, [join(here, file)], { encoding: 'utf8', env: { ...env, ...(layout ? { FS_LAYOUT: layout } : {}) }, maxBuffer: 1 << 24 });

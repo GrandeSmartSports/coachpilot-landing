@@ -16,8 +16,30 @@ node scripts/fs-preview.mjs      # then open http://127.0.0.1:8787/fields/league
 - Sign in as `scheduler@blslittleleague.org` (the Scheduler, as at go live), `crew.test@example.org` (fields crew) or
   `viewer.test@example.org` (board viewer). The code prints in the terminal; a fake mailbox keeps it. No email is sent.
 - `node fs/tests/pages.smoke.mjs` walks the page in headless Chromium at 360 and 390 wide, light and dark, and saves
-  pictures to `~/Workspace/ops/bls-field-command/plan-2026-12-05/preseason-shots/` (never the repo; `FS_SHOTS` sets
-  another folder outside it).
+  pictures to `~/Workspace/ops/bls-field-command/board-pass-2026-12-11/shots/` (never the repo; `FS_SHOTS` sets
+  another folder outside it; `FS_PLAYWRIGHT` points at a playwright-core whose browser is installed).
+
+## The screens (board pass, Dec 11)
+
+Up front: what rarely changes (owner contacts, how to book, sites and fields, field facts, getting in, gear) and what
+the board keeps current itself (closures, open problems). Paperwork status (requests, insurance, additional insureds,
+the stored needs) goes stale when nobody updates it, so it waits on one Season setup page and in each owner's folded
+Paperwork, every item with its date (or "Date not on file") and a link to where the truth lives.
+
+| Tab or page | Route | Reads |
+|---|---|---|
+| Overview | `#/overview` | `league_overview` |
+| Fields | `#/fields?f=60` (filters: base distance, `lights`, `practice`, `off`) | `fields_page` |
+| Field page | `#/field/<id>` | `field_board`, then `site_page` (site in use) or `edit_form(kind site)` |
+| Site page | `#/site/<id>` | `fields_page`, `owner_contacts`, then `site_page` or `edit_form(kind site)` |
+| Owners | `#/owners` | `owners_board` |
+| Owner page | `#/owner/<id>` (`?paperwork=open` opens the fold) | `owners_board`, `owner_contacts`, `fields_page` |
+| To do | `#/todo` | `todo_list` |
+| Season setup | `#/setup` | `board_status`, `owners_board`, `league_policies`, `needs_list(chip all)`, `owner_contacts` |
+| More | `#/more` | `league_policies` |
+
+Links saved before the pass still land: `#/status` opens Overview and `#/needs` opens To do. The server's `me` still
+names the tabs `status` and `needs`; the page maps them. The stored needs are read only now (listed on Season setup).
 
 ## The router (`supabase/functions/fs-api/`)
 

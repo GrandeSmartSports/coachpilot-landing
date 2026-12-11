@@ -29,6 +29,11 @@ export const CALLS: Record<string, Call> = {
   needs_list: { fn: "needs_list", args: [token, a("chip")] },
   owner_contacts: { fn: "owner_contacts", args: [token] },
   edit_form: { fn: "edit_form", args: [token, a("kind"), a("id", "uuid")] },
+  // the board pass (fs/db/205): Overview, the Fields tab, To do, the league's policies
+  league_overview: { fn: "league_overview", args: [token] },
+  fields_page: { fn: "fields_page", args: [token] },
+  todo_list: { fn: "todo_list", args: [token] },
+  league_policies: { fn: "league_policies", args: [token] },
 
   // the board side: edits (each with a request number, so a repeated tap changes nothing twice)
   edit_field: { fn: "edit_field", args: [token, rq, a("field", "uuid"), a("changes", "jsonb")], write: true },

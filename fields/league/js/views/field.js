@@ -1,8 +1,9 @@
-// The Field page, board side: name and site, owner, the warning lines, one facts line, gear lines, its requests,
-// its open needs and the last edits. Edit and Edit gear only when this person may change them.
-// January's coach pages import this module's pieces instead of building them again.
-import { esc, icon, pill, whenWords, dayWords } from '../ui.js';
-import { openEdit, openGear, openPermit } from './edit.js';
+// The Field page, board side: name, site and owner; the field's facts; getting in (from its site); gear; open
+// problems when there are any; Edit field and Edit gear for people who may edit. A blank fact says "Add" to them and
+// "Not on file" to everyone else. Requests, needs and insurance are not here: they live on Season setup and in the
+// owner's Paperwork. January's coach pages import this module's pieces instead of building them again.
+import { esc, icon, pill, stampWords, dayWords, factRow, blank } from '../ui.js';
+import { openEdit, openGear } from './edit.js';
 
 export const warnBlock = (ws) => (ws.length ? `<div class="warns">${ws.map((w) =>
   `<div class="warn ${esc(w.level)}">${icon(w.level === 'red' ? 'alert' : 'watch')}<span>${esc(w.text)}</span></div>`).join('')}</div>` : '');
@@ -13,43 +14,85 @@ export const permitRow = (p, canEdit) => `<button class="listrow" ${canEdit ? `d
   ${p.covers ? `<span class="m">${esc(p.covers)}</span>` : ''}${p.next_step ? `<span class="m">Next: ${esc(p.next_step)}</span>` : ''}</span>
   ${canEdit ? `<span class="go">${icon('go')}</span>` : ''}</button>`;
 
-const KEYS = { use: 'use', surface: 'surface', base_feet: 'bases at', rubber_feet: 'rubber', bases: 'bases', has_lights: 'lights',
-  lights_confirmed: 'lights checked', size_confirmed: 'sizes checked', notes: 'notes', state: 'gear', qty: 'count', kept_in: 'kept in', active: 'in use', name: 'name' };
-const changeWords = (c) => Object.keys(c.after || {}).map((k) => KEYS[k] || k.replace(/_/g, ' ')).join(', ');
+// Each fact in words, or empty when nobody has filled it in.
+const BASES = { new_double_first: 'New, double first base', old_double_first: 'Old, double first base', old: 'Old', none: 'None' };
+export const factWords = {
+  base: (f) => (f.base_feet == null ? '' : f.base_feet.length ? `${f.base_feet.join(', ')} ft` : 'No base pegs'),
+  rubber: (f) => (f.rubber_feet == null ? (f.nail_down ? 'Nail down' : '')
+    : f.rubber_feet.length ? `${f.rubber_feet.join(', ')} ft${f.nail_down ? ', or nail down' : ''}` : f.nail_down ? 'Nail down' : 'None'),
+  bases: (f) => BASES[f.bases] || '',
+  lights: (f) => (f.lights ? 'Yes' : f.lights_confirmed || f.lights_known ? 'No' : ''),
+  surface: (f) => ({ grass_dirt: 'Grass and dirt', turf: 'Turf', grass: 'Grass' }[f.surface] || ''),
+  use: (f) => ({ game_practice: 'Games and practice', practice: 'Practice only' }[f.use] || ''),
+};
+
+export const factsList = (f, canEdit) => `<dl class="kv">
+  ${factRow('Base paths', factWords.base(f), canEdit, 'field')}
+  ${factRow('Pitching rubber', factWords.rubber(f), canEdit, 'field')}
+  ${factRow('Bases', factWords.bases(f), canEdit, 'field')}
+  ${factRow('Lights', factWords.lights(f), canEdit, 'field')}
+  ${factRow('Surface', factWords.surface(f), canEdit, 'field')}
+  ${factRow('Use', factWords.use(f), canEdit, 'field')}</dl>`;
+
+export const gettingIn = (s, canEdit, { fixIt = false } = {}) => `<dl class="kv">
+  ${factRow('Address', s.address, canEdit, 'site')}
+  ${factRow('Gate and lot', s.access, canEdit, 'site')}
+  ${factRow('Parking', s.parking, canEdit, 'site')}
+  ${factRow('Restrooms', s.restrooms, canEdit, 'site')}
+  ${factRow('Storage', s.storage, canEdit, 'site')}
+  ${fixIt ? factRow('Fix-it contact', s.owner_contact, canEdit, 'site') : ''}</dl>`;
+
+// The site's getting-in facts: the design's site page for a site in use; the edit form for one that is not.
+export async function readSite(ctx, id, active) {
+  if (active) {
+    const sp = await ctx.read('site_page', { site: id });
+    return { site: sp.site, fields: sp.fields, problems: sp.problems, actions: sp.actions || [] };
+  }
+  const r = (await ctx.read('edit_form', { kind: 'site', id })).record;
+  return { site: { id: r.id, name: r.name, address: r.address, access: r.access_note, parking: r.parking_note,
+    restrooms: r.restrooms, storage: r.storage_note, owner_contact: r.owner_contact }, fields: [], problems: [], actions: [] };
+}
+
+export const problemList = (ps) => ps.map((p) => `<div class="listrow"><span class="body">
+  <span class="t">${esc(p.subject)}</span><span class="m">Report ${esc(p.ref)} · since ${esc(dayWords(p.since))}${p.with_owner ? ' · with the owner' : ''}</span></span></div>`).join('');
 
 export async function renderField(page, { id }, ctx) {
   const f = await ctx.read('field_board', { field: id });
+  const si = await readSite(ctx, f.site.id, f.site.active);
   const edit = (f.actions || []).includes('edit');
-  const allPermits = ctx.me.edits === 'all';
+  const crew = ctx.me.edits !== 'none';
+  const closed = (si.fields.find((x) => x.id === f.id) || {}).closed;
+  const problems = si.problems.filter((p) => !p.field || p.field === f.id);
+  const last = (f.changes || [])[0];
   page.innerHTML = `
-    <button class="back" data-go="#/fields">${icon('back')}Fields</button>
+    <button class="back" data-back="#/fields">${icon('back')}Back</button>
     <div class="cols"><div>
       <section class="card lift">
         <h1 class="big">${esc(f.park)} ${esc(f.name)}</h1>
-        <div class="sub">${esc(f.site.name)} · ${esc(f.owner.name)}${f.active ? '' : ' · not in use'}</div>
-        ${warnBlock(f.warnings)}
-        <p class="note" id="facts">${esc(f.facts)}</p>
-        ${f.notes ? `<p class="sub" id="notes">${esc(f.notes)}</p>` : ''}
-        <div class="btns">${edit ? '<button class="btn small" id="edit">Edit field</button><button class="btn small ghost" id="gear">Edit gear</button>' : ''}
-          <button class="btn small ghost" data-go="#/site/${esc(f.site.id)}">Site: ${esc(f.site.short_name)}</button></div>
+        <div class="sub links"><button class="inlink" data-go="#/site/${esc(f.site.id)}">${esc(f.site.name)}</button>
+          <button class="inlink" data-go="#/owner/${esc(f.owner.id)}">${esc(f.owner.name)}</button>${f.active ? '' : ' <span class="nof">Not in use</span>'}</div>
+        ${closed ? `<div class="warns"><div class="warn red">${icon('alert')}<span>Closed now: ${esc(closed)}</span></div></div>` : ''}
+        <div id="facts">${factsList(f, edit)}</div>
+        ${f.notes ? `<p class="note" id="notes">${esc(f.notes)}</p>` : ''}
+        ${edit ? '<div class="btns"><button class="btn small" id="edit">Edit field</button><button class="btn small ghost" id="gear">Edit gear</button></div>' : ''}
       </section>
-      <h2 class="sec">Gear</h2>
-      <div class="card">${f.gear.length ? f.gear.map((g) => `<div class="listrow"><span class="body"><span class="t">${esc(g.text)}</span></span></div>`).join('') : '<p class="sub">Not on file yet.</p>'}</div>
+      ${problems.length ? `<h2 class="sec">Open problems<span class="n">${problems.length}</span></h2><div class="card">${problemList(problems)}</div>` : ''}
     </div><div>
-      <h2 class="sec">Requests<span class="n">${f.requests.length}</span></h2>
-      <div class="card">${f.requests.map((p) => permitRow(p, allPermits)).join('') || '<p class="sub">No request names this field.</p>'}</div>
-      <h2 class="sec">Open needs<span class="n">${f.open_needs.length}</span></h2>
-      <div class="card">${f.open_needs.map((n) => `<button class="listrow" data-go="#/needs?need=${esc(n.id)}"><span class="body"><span class="t">${esc(n.title)}</span>
-        <span class="m">Need ${esc(n.ref)}${n.due_on ? ' · due ' + esc(dayWords(n.due_on)) : ''}</span></span><span class="go">${icon('go')}</span></button>`).join('') || '<p class="sub">None open.</p>'}</div>
-      ${f.changes.length ? `<h2 class="sec">Last changes</h2><div class="card">${f.changes.map((c) => `<div class="listrow"><span class="body">
-        <span class="t">${esc(c.by || 'Setup')}: ${esc(changeWords(c))}</span><span class="m">${esc(whenWords(c.at))}</span></span></div>`).join('')}</div>` : ''}
-    </div></div>`;
+      <h2 class="sec">Getting in</h2>
+      <div class="card">${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}</div>
+      <h2 class="sec">Gear</h2>
+      <div class="card" id="gearlist">${f.gear.filter((g) => g.state !== 'unknown').map((g) => `<div class="listrow"><span class="body"><span class="t">${esc(g.text)}</span></span></div>`).join('')
+        || `<p class="sub">${blank(edit, 'gear')}</p>`}</div>
+    </div></div>
+    ${last ? `<p class="sub lastchg" id="lastchg">Last changed ${esc(stampWords(last.at))} by ${esc(last.by || 'the setup')}</p>` : ''}`;
   page.addEventListener('click', (e) => {
-    const p = e.target.closest('[data-permit]');
-    if (p) return openPermit(ctx, f.requests.find((x) => x.id === p.dataset.permit));
+    const bk = e.target.closest('[data-back]');
+    if (bk) return ctx.back(bk.dataset.back);
     const b = e.target.closest('[data-go]');
     if (b) return ctx.go(b.dataset.go);
-    if (e.target.closest('#edit')) return openEdit(ctx, 'field', f.id, `${f.park} ${f.name}`);
-    if (e.target.closest('#gear')) return openGear(ctx, f.id, `Gear: ${f.park} ${f.name}`);
+    const o = e.target.closest('[data-open]');
+    if (o?.dataset.open === 'site') return openEdit(ctx, 'site', f.site.id, f.site.name);
+    if (o?.dataset.open === 'gear' || e.target.closest('#gear')) return openGear(ctx, f.id, `Gear: ${f.park} ${f.name}`);
+    if (o?.dataset.open === 'field' || e.target.closest('#edit')) return openEdit(ctx, 'field', f.id, `${f.park} ${f.name}`);
   });
 }

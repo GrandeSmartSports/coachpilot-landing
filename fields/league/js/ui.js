@@ -1,4 +1,4 @@
-// Small shared pieces: escaping, dates in words, icons, chips, the bottom sheet, the toast, error words.
+// Small shared pieces: escaping, dates in words, icons, chips, the bottom sheet, the toast, error words, links.
 // Every value from the server is escaped before it reaches the page. No inline styles (the page's style policy).
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,15 +14,19 @@ export const whenWords = (ts) => {
   const d = new Date(ts);
   return `${D[d.getDay()]} ${M[d.getMonth()]} ${d.getDate()}, ${timeWords(d.getTime())}`;
 };
+export const stampWords = (ts) => { if (!ts) return ''; const d = new Date(ts); return `${M[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`; };
 export const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // Filled shapes, one color, no thin outlines.
 const P = {
-  status: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" fill="currentColor"/>',
+  overview: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" fill="currentColor"/>',
   fields: '<path d="M12 2 22 12 12 22 2 12z" fill="currentColor" opacity=".35"/><path d="M12 7l5 5-5 5-5-5z" fill="currentColor"/>',
   owners: '<path d="M3 10 12 4l9 6v2H3z" fill="currentColor"/><path d="M5 13h3v6H5zM10.5 13h3v6h-3zM16 13h3v6h-3zM3 20h18v2H3z" fill="currentColor" opacity=".75"/>',
-  needs: '<path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="currentColor" opacity=".3"/><path d="m7.5 12.5 3 3 6-7" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  todo: '<path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="currentColor" opacity=".3"/><path d="m7.5 12.5 3 3 6-7" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  site: '<path d="M4 4h16v9l-8 7-8-7z" fill="currentColor"/>',
+  paper: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="currentColor" opacity=".35"/><path d="M8 11h8v2H8zM8 15h8v2H8zM8 7h5v2H8z" fill="currentColor"/>',
+  out: '<path d="M14 4h6v6h-2V7.4l-7.3 7.3-1.4-1.4L16.6 6H14z" fill="currentColor"/><path d="M5 6h6v2H6v10h10v-5h2v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z" fill="currentColor" opacity=".6"/>',
   more: '<circle cx="5" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="19" cy="12" r="2.4" fill="currentColor"/>',
   alert: '<path d="M12 2 23 21H1z" fill="currentColor"/><path d="M11 9h2v6h-2zM11 17h2v2h-2z" fill="#fff"/>',
   watch: '<circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M11 6h2v7h-2zM11 15h2v2h-2z" fill="#fff"/>',
@@ -101,3 +105,31 @@ export function feetValue(s) {
   const n = t.split(/[^0-9]+/).filter(Boolean).map(Number);
   return n.length ? n : null;
 }
+
+// A fact that may be blank: its value, or "Add" (a button that opens the right sheet) for people who may edit, or
+// "Not on file" for everyone else.
+export const blank = (canEdit, open) => (canEdit
+  ? `<button class="addlink" data-open="${esc(open)}">Add</button>`
+  : '<span class="nof">Not on file</span>');
+export const factRow = (label, value, canEdit, open) => `<dt>${esc(label)}</dt><dd>${value ? esc(value) : blank(canEdit, open)}</dd>`;
+
+// Web addresses become links that open outside the page; everything else is plain text. A bare booking domain
+// ("sblsd.gofmx.com") counts as an address.
+const URL_RE = /(https?:\/\/[^\s;,)]+|(?<![@\w.\/-])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|gov|net)(?:\/[^\s;,)]*)?)/gi;
+export const href = (u) => (/^https?:\/\//i.test(u) ? u : 'https://' + u);
+export const outLink = (u, words) => `<a class="out" href="${esc(href(u))}" target="_blank" rel="noopener noreferrer">${esc(words || String(u).replace(/^https?:\/\//, ''))}</a>`;
+export const linkify = (text) => String(text ?? '').split(URL_RE).map((part, i) => (i % 2 ? outLink(part) : esc(part))).join('');
+export const firstUrl = (text) => { const m = String(text || '').match(URL_RE); return m ? href(m[0]) : null; };
+export const telOf = (phone) => String(phone).replace(/[^0-9+]/g, '');
+
+// Where an owner is booked: a contact marked as its booking system with an address in its note, or an address in
+// "How to book" itself. Empty when neither is on file.
+export function bookingLink(owner, contacts = []) {
+  const sys = contacts.find((c) => /booking/i.test(c.role || '') && firstUrl(c.note));
+  return sys ? firstUrl(sys.note) : firstUrl(owner?.how_to_book);
+}
+
+// The page remembers how deep in it someone is, so Back returns to where they came from and a link opened fresh
+// still has somewhere to go.
+let depth = 0;
+export const nav = { moved() { depth++; }, back(fallback, go) { if (depth > 1) { depth -= 2; history.back(); } else go(fallback); } };

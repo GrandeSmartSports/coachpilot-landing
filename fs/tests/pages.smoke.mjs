@@ -1,9 +1,13 @@
 // The board page end to end, in headless Chromium: the local preview (in-memory database loaded by the fields
-// import from the ops files, the fs-api router, the fake mailbox) and fields/league/. Signs in by emailed code,
-// walks Status, Fields, a Field, a Site, Owners (with each owner's Contacts), Needs and More, edits a field, works a
-// need, adds an owner contact, checks a viewer sees no Edit, signs out. At 360 and 390 wide (phones), light and dark,
-// with no sideways scroll. Pictures go to the ops folder (FS_SHOTS), never the repo.
-// Runs only where the ops files and the browser are (this Mac); elsewhere it is pending.
+// import from the ops files, the fs-api router, the fake mailbox) and fields/league/. Signs in by emailed code and
+// walks Overview, Fields, a Field, a Site, Owners and an owner's page (Paperwork closed, then open), To do, Season
+// setup and More. Up front there is no paperwork status (no insurance chip, no "Needs you", no "not agreed", no
+// warning chip, no diamond block); it waits on Season setup and in each owner's folded Paperwork, dated and with its
+// source. Then it edits a field and its gear, fills a site from To do, adds an owner contact, opens a request from the
+// Paperwork fold, shows a closure and an open problem on Overview, checks a viewer sees "Not on file" and no Edit,
+// and the crew edits fields but not owners. At 360 and 390 wide (phones), light and dark, with no sideways scroll.
+// Pictures go to the ops folder (FS_SHOTS), never the repo. Runs only where the ops files and the browser are (this
+// Mac); elsewhere it is pending.
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -14,7 +18,7 @@ import { SOURCES, startPreview } from '../lib/preview.mjs';
 const rep = reporter('pages');
 const ok = rep.ok;
 const PW = process.env.FS_PLAYWRIGHT || join(homedir(), '.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core');
-const SHOTS = process.env.FS_SHOTS || join(homedir(), 'Workspace/ops/bls-field-command/plan-2026-12-05/preseason-shots');
+const SHOTS = process.env.FS_SHOTS || join(homedir(), 'Workspace/ops/bls-field-command/board-pass-2026-12-11/shots');
 const missing = Object.values(SOURCES).filter((p) => !existsSync(p));
 if (!existsSync(PW) || missing.length) {
   rep.pending('the board page in a browser', !existsSync(PW) ? 'no headless browser here' : 'the ops files are not on this machine');
@@ -28,9 +32,11 @@ const pv = await startPreview({ port: 0, quiet: true });
 const q = async (s, p = []) => (await pv.pg.query(s, p)).rows;
 const browser = await chromium.launch({ headless: true });
 const consoleErrors = [];
-const DASH = /[\u2013\u2014]/;
+const DASH = /[–—]/;
 const BLS_ALONE = /\bBLS\b(?! Little League)/;
-const OLD = /Field Command|CoachPilot|Field Master/i;
+const OLD = /Field Command|CoachPilot|Field Master|CueOps/i;
+// paperwork status that goes stale when nobody updates it: never on the front
+const STALE = /Covered to|Not covered|Covered from|Needs you|Insurance not confirmed|not agreed|Missing:|Act now|Contact needed|open needs?\b|Owner to confirm|additional insured/i;
 
 async function page(width, scheme) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 }, colorScheme: scheme, reducedMotion: 'reduce', deviceScaleFactor: 2 });
@@ -55,59 +61,132 @@ async function signIn(p, email, tag) {
   await p.waitForSelector('nav.tabs', { timeout: 15000 });
 }
 const textOk = (t) => !DASH.test(t) && !BLS_ALONE.test(t) && !OLD.test(t);
+const front = (p) => p.evaluate(() => { const m = document.querySelector('main').cloneNode(true); m.querySelectorAll('details.fold').forEach((d) => d.remove()); return m.innerText; });
+const noSideways = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-// the field and site the walk opens: the first active field on the list with both warnings, and its site
+// the field, site and owner the walk opens: the first active field on the list, its site, and the city (it has
+// contacts, a booking system, rules, requests and additional insureds)
 const [{ fid, sid }] = await q(`select f.id as fid, f.site_id as sid from fs.fields f join fs.sites s on s.id = f.site_id
   where f.active and s.active order by s.sort, s.name, f.sort, f.name limit 1`);
+const [{ oid, oname }] = await q(`select o.id as oid, o.name as oname from fs.owners o
+  where exists (select 1 from fs.owner_contacts c where c.owner_id = o.id) and exists (select 1 from fs.permits p where p.owner_id = o.id)
+    and exists (select 1 from fs.owner_rules r where r.owner_id = o.id)
+  order by (select count(*) from fs.permits p where p.owner_id = o.id) limit 1`);
 
-const noSideways = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [390, 'dark']]) {
   const tag = `${width}-${scheme}`;
+  const wide = width === 390;
   const { ctx, p } = await page(width, scheme);
   await signIn(p, 'scheduler@blslittleleague.org', tag);
   await p.waitForSelector('.hero');
   await p.waitForTimeout(300);
-  await shot(p, tag, '03-status');
-  if (scheme === 'light') await shot(p, tag, '03-status-whole', true);
-  ok(`${tag}: Status fits the phone (no sideways scroll)`, await noSideways(p));
-  const statusText = await p.innerText('main');
-  ok(`${tag}: Status shows the insurance, the 2027 names, the city, Lions and the district`,
-    /certificate runs out/.test(statusText) && /2027 additional insureds/.test(statusText) && /Requests Jan 1 to 31/.test(statusText)
-    && /Contract not settled/.test(statusText) && /District requests:/.test(statusText) && /Not agreed yet/.test(statusText));
-  ok(`${tag}: Status words: no dashes, no "BLS" alone, no old tool name`, textOk(statusText));
+  await shot(p, tag, '03-overview');
+  if (wide) await shot(p, tag, '03-overview-whole', true);
+  const ovText = await p.innerText('main');
+  ok(`${tag}: Overview: the season with its first and last day, fields and sites in use`,
+    /Spring 2027/.test(ovText) && /Mon Feb 15 to Sat Jun 26/.test(ovText) && /36 fields in use at 21 sites/.test(ovText), ovText.slice(0, 200));
+  ok(`${tag}: Overview: no diamond block, no act-now or watch lines, no big count tiles`,
+    (await p.locator('.diamonds, .legend, .tiles, .line.amber[data-key], .line.red[data-key]').count()) === 0 && !/Act now|Watch/.test(ovText));
+  ok(`${tag}: Overview: "Closed now" and "Open problems" only when there are any (none in the import)`, !/Closed now|Open problems/.test(ovText));
+  ok(`${tag}: Overview: the league picture, the sites, To do and the quiet Season setup row`,
+    /60 ft/.test(ovText) && /Pitching rubber/.test(ovText) && /Lights/.test(ovText) && /Practice only/.test(ovText)
+    && (await p.locator('.srow[data-go^="#/site/"]').count()) === 21 && /To do/.test(ovText) && /fields? needs? information/.test(ovText)
+    && (await p.locator('#setup').count()) === 1);
+  ok(`${tag}: Overview: no paperwork status up front`, !STALE.test(ovText), (ovText.match(STALE) || [])[0]);
+  ok(`${tag}: Overview words: no dashes, no "BLS" alone, no old tool name`, textOk(ovText));
+  ok(`${tag}: Overview fits the phone (no sideways scroll)`, await noSideways(p));
 
   await go(p, '#/fields', '.site');
   await shot(p, tag, '04-fields');
-  await go(p, '#/fields?chip=warnings', '.site');
-  ok(`${tag}: Fields chips switch`, (await p.getAttribute('.chip.on', 'data-chip')) === 'warnings');
+  const flText = await p.innerText('main');
+  ok(`${tag}: Fields: field rows with one facts line, no warning chip, no Missing chip, no needs pill`,
+    (await p.locator('main .pill').count()) === 0 && !STALE.test(flText) && (await p.locator('.frow .facts').count()) === 36, String(await p.locator('.frow').count()));
+  await go(p, '#/fields?f=lights', '.site');
+  ok(`${tag}: Fields: the Lights filter finds the fields with lights`, (await p.getAttribute('.chip.on', 'data-chip')) === 'lights' && (await p.locator('.frow').count()) === 3);
+  await go(p, '#/fields?f=off', '.site');
+  ok(`${tag}: Fields: Not in use lists the fields out of use`, (await p.locator('.frow').count()) === 2);
+  ok(`${tag}: Fields fits the phone`, await noSideways(p));
+
   await go(p, `#/field/${fid}`, '#facts');
   await shot(p, tag, '05-field');
-  ok(`${tag}: a field page with its facts, gear, requests and Edit`, await p.isVisible('#edit') && (await p.innerText('main')).includes('Requests'));
+  const fText = await front(p);
+  ok(`${tag}: Field page: facts, getting in and gear; Edit field and Edit gear for the Scheduler`,
+    /Base paths/.test(fText) && /Pitching rubber/.test(fText) && /Getting in/.test(fText) && /Gate and lot/.test(fText) && /Gear/.test(fText)
+    && await p.isVisible('#edit') && await p.isVisible('#gear'));
+  ok(`${tag}: Field page: no requests, no open needs, no warning lines`, !/Requests|Open needs|Need \d/.test(fText) && !STALE.test(fText)
+    && (await p.locator('main .warn, main .pill').count()) === 0, (fText.match(STALE) || [])[0]);
+  ok(`${tag}: Field page: a blank fact says Add (Scheduler)`, (await p.locator('main .addlink').count()) > 0);
+  ok(`${tag}: Field page fits the phone`, await noSideways(p));
+
   await go(p, `#/site/${sid}`, '.kv');
   await shot(p, tag, '06-site');
-  await go(p, '#/owners', '.owner');
+  const sText = await p.innerText('main');
+  ok(`${tag}: Site page: getting in, its fields, the owner's contacts; no address chip, no warning chip`,
+    /Getting in/.test(sText) && /Storage/.test(sText) && (await p.locator('main .frow').count()) > 0 && /Contacts/.test(sText)
+    && !/No address yet|Address not confirmed/.test(sText) && (await p.locator('main .pill, main .warn').count()) === 0 && !STALE.test(sText));
+  ok(`${tag}: Site page fits the phone`, await noSideways(p));
+
+  await go(p, '#/owners', '.srow.owner');
   await shot(p, tag, '07-owners');
-  const ownersText = await p.innerText('main');
-  ok(`${tag}: Owners: needs you, policies, owner cards`, /Needs you/.test(ownersText) && /League policy 2027/.test(ownersText) && textOk(ownersText));
-  ok(`${tag}: Owners: a Contacts section on every owner card, "Contact needed" where there is none`,
-    (await p.locator('.owner .contacts').count()) === (await p.locator('.owner').count()) && /Contact needed/.test(ownersText)
-    && (await p.locator('.owner .contacts a[href^="mailto:"]').count()) > 0);
-  ok(`${tag}: Owners fits the phone (no sideways scroll)`, await noSideways(p));
-  await p.locator('.owner .contacts').first().scrollIntoViewIfNeeded();
-  await p.evaluate(() => window.scrollBy(0, -90));
-  await shot(p, tag, '07b-owner-contacts');
-  await p.click('.owner [data-ins]');
-  await p.waitForSelector('.sheet');
-  await shot(p, tag, '08-owner-insurance');
-  await p.click('#cancel');
-  await go(p, '#/needs', '.need');
-  await shot(p, tag, '09-needs');
-  await p.click('.need');
-  await p.waitForSelector('.sheet');
-  await shot(p, tag, '10-need');
-  await p.click('#cancel');
+  const oText = await p.innerText('main');
+  ok(`${tag}: Owners: one short row per owner (name, what it has, how it is booked), no policy cards, no chips`,
+    (await p.locator('.srow.owner').count()) === 10 && /Allan Yorke Park, 5 fields/.test(oText) && /sblsd\.gofmx\.com/.test(oText)
+    && !/League policy/.test(oText) && (await p.locator('main .pill').count()) === 0 && !STALE.test(oText) && textOk(oText), (oText.match(STALE) || [])[0]);
+  ok(`${tag}: Owners fits the phone`, await noSideways(p));
+
+  await go(p, `#/owner/${oid}`, '#paperwork');
+  await shot(p, tag, '08-owner');
+  if (wide) await shot(p, tag, '08-owner-whole', true);
+  const ownFront = await front(p);
+  const firstSec = await p.evaluate(() => document.querySelector('main h2.sec')?.textContent);
+  ok(`${tag}: Owner page: contacts first, then how to book with its link, rules, sites and fields`,
+    firstSec === 'Contacts' && (await p.locator('.contacts a[href^="mailto:"]').count()) > 0 && /How to book/.test(ownFront)
+    && (await p.locator('.booklink a.out').count()) === 1 && /Rules/.test(ownFront) && /Sites and fields/.test(ownFront));
+  ok(`${tag}: Owner page: Paperwork is folded shut on arrival, and nothing of it shows up front`,
+    !(await p.$eval('#paperwork', (d) => d.open)) && !(await p.isVisible('#paperwork .foldin')) && !STALE.test(ownFront)
+    && (await p.locator('main .pill:visible').count()) === 0, (ownFront.match(STALE) || [])[0]);
+  await p.click('#paperwork > summary');
+  await p.waitForSelector('#paperwork .foldin', { state: 'visible' });
+  await p.locator('#paperwork').scrollIntoViewIfNeeded();
+  await shot(p, tag, '09-owner-paperwork');
+  if (wide) await shot(p, tag, '09-owner-paperwork-whole', true);
+  const fold = await p.innerText('#paperwork');
+  ok(`${tag}: Owner Paperwork opens: requests, insurance and additional insureds, each dated, with sources`,
+    /Requests/.test(fold) && /Insurance/.test(fold) && /additional insureds/i.test(fold)
+    && /(since|approved|requested|delivered) [A-Z][a-z]{2} \d{1,2} \d{4}|Date not on file/.test(fold)
+    && (await p.locator('#paperwork .src a.out[href*="littleleague.org"]').count()) > 0 && (await p.locator('#paperwork .src a.out[href*="rec1.com"], #paperwork .src a.out[href*="gofmx.com"]').count()) > 0);
+  ok(`${tag}: Owner page fits the phone`, await noSideways(p));
+
+  await go(p, '#/todo', '.trow');
+  await shot(p, tag, '10-todo');
+  const tText = await p.innerText('main');
+  ok(`${tag}: To do: only blank field information, by site; no stored need, no paperwork`,
+    /Getting in/.test(tText) && /Address, gate and lot, parking, restrooms/.test(tText) && /Lights/.test(tText)
+    && !/Need \d|insurance|request|Overdue/i.test(tText) && (await p.locator('.trow .add').first().innerText()) === 'Add');
+  ok(`${tag}: To do fits the phone`, await noSideways(p));
+
+  await go(p, '#/setup', '#summary');
+  await shot(p, tag, '11-setup');
+  if (wide) await shot(p, tag, '11-setup-whole', true);
+  const suText = await p.innerText('main');
+  ok(`${tag}: Season setup: the old status lines, policies, requests by owner, certificates, additional insureds, stored needs`,
+    /certificate runs out/.test(suText) && /District requests:/.test(suText) && /League policy 2027/.test(suText) && /Certificates/.test(suText)
+    && /Additional insureds/.test(suText) && /Stored needs/.test(suText) && (await p.locator('.need-ro').count()) === 51);
+  ok(`${tag}: Season setup: dates and sources on paperwork`, /As of [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}/.test(suText) && /read Dec 9/.test(suText)
+    && /since Nov 2 2026/.test(suText) && /Date not on file/.test(suText)
+    && (await p.locator('a.out[href="https://sblsd.gofmx.com"]').count()) > 0 && (await p.locator('a.out[href="https://apps.littleleague.org/dc/v2"]').count()) > 0
+    && (await p.locator('a.out[href^="https://secure.rec1.com/WA/bonney-lake-wa/catalog"]').count()) > 0 && textOk(suText));
+  ok(`${tag}: Season setup fits the phone`, await noSideways(p));
+
   await go(p, '#/more', '#edits');
-  await shot(p, tag, '11-more');
+  await shot(p, tag, '12-more');
+  const mText = await p.innerText('main');
+  ok(`${tag}: More: who is signed in, the look, one line per policy year, Season setup, sign out`,
+    /2027 policy/.test(mText) && /Jan 1 2027 to Jan 1 2028/.test(mText) && /2026 policy/.test(mText) && (await p.locator('#setup').count()) === 1
+    && (await p.locator('#out').count()) === 1 && !/additional insured/i.test(mText));
+  await p.click('#setup');
+  await p.waitForSelector('#summary');
+  ok(`${tag}: More: Season setup opens in one tap`, (await p.evaluate(() => location.hash)) === '#/setup');
   await ctx.close();
 }
 
@@ -130,81 +209,134 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   await p.fill('#code', await codeFor('scheduler@blslittleleague.org'));
   await p.click('#go');
   await p.waitForSelector('.hero');
+  ok('a link saved before this pass (#/status) lands on Overview', await (async () => { await go(p, '#/status', '.hero'); return (await p.locator('nav.tabs .on').getAttribute('data-tab')) === 'overview'; })());
+
+  // Overview: Season setup in one tap; Back returns to Overview
+  await p.click('#setup');
+  await p.waitForSelector('#summary');
+  await p.click('[data-back]');
+  await p.waitForSelector('.hero');
+  ok('Overview: Season setup is one tap, and Back returns', (await p.evaluate(() => location.hash)).startsWith('#/overview') || (await p.evaluate(() => location.hash)) === '#/status');
 
   // edit a field: tick "Lights checked"
   await go(p, `#/field/${fid}`, '#edit');
   const before = (await q(`select lights_confirmed from fs.fields where id = $1`, [fid]))[0].lights_confirmed;
   await p.click('#edit');
   await p.waitForSelector('.sheet [data-k="lights_confirmed"]');
-  await shot(p, '390-light', '12-edit-field');
+  await shot(p, '390-light', '13-edit-field');
   await p.setChecked('.sheet [data-k="lights_confirmed"]', !before);
   await p.click('#save');
   await p.waitForSelector('.toast');
-  await p.waitForSelector('#facts');
+  await p.waitForSelector('#lastchg');
   const after = (await q(`select lights_confirmed from fs.fields where id = $1`, [fid]))[0].lights_confirmed;
   const logged = await q(`select l.detail from fs.log l join fs.people p on p.id = l.person_id
     where l.action = 'field_edited' and l.subject = $1 and lower(p.email::text) = 'scheduler@blslittleleague.org'`, [fid]);
   ok('Edit field: the change is saved', after === !before);
   ok('Edit field: logged with who, before and after', logged.length === 1 && logged[0].detail.before.lights_confirmed === before && logged[0].detail.after.lights_confirmed === !before);
-  ok('Edit field: the page shows the change under "Last changes"', /Last changes/.test(await p.innerText('main')));
-  await shot(p, '390-light', '13-field-after-edit');
+  ok('Edit field: the page says when it last changed and by whom', /Last changed [A-Z][a-z]{2} \d{1,2} \d{4} by Scheduler/.test(await p.innerText('#lastchg')), await p.innerText('#lastchg'));
+  await shot(p, '390-light', '14-field-after-edit');
 
   // gear: one item
   await p.click('#gear');
   await p.waitForSelector('.sheet .gearrow');
-  await shot(p, '390-light', '14-edit-gear');
+  await shot(p, '390-light', '15-edit-gear');
   await p.fill('.sheet .gearrow:nth-child(1) [data-k="kept_in"]', 'Job box 1');
   await p.click('#save');
   await p.waitForSelector('.toast');
   ok('Edit gear: one item saved and logged', (await q(`select count(*)::int n from fs.log where action = 'gear_edited' and subject = $1`, [fid]))[0].n === 1);
 
-  // work a need: Doing
-  await go(p, '#/needs', '.need');
-  const needId = await p.getAttribute('.need', 'data-need');
-  await p.click('.need');
-  await p.waitForSelector('.sheet [data-a="doing"]');
-  await p.click('.sheet [data-a="doing"]');
+  // To do: fill a site's address from its item; the item drops that word at once
+  await go(p, '#/todo', '.trow[data-open="site"]');
+  const todoSite = await p.getAttribute('.trow[data-open="site"]', 'data-id');
+  const todoBefore = await p.innerText(`.trow[data-open="site"][data-id="${todoSite}"]`);
+  await p.click(`.trow[data-open="site"][data-id="${todoSite}"]`);
+  await p.waitForSelector('.sheet [data-k="address"]');
+  await shot(p, '390-light', '16-todo-edit-site');
+  await p.fill('.sheet [data-k="address"]', '100 Test Street');
+  await p.click('#save');
   await p.waitForSelector('.toast');
-  ok('a need marked Doing', (await q(`select status from fs.needs where id = $1`, [needId]))[0].status === 'doing');
-
-  // add a need
-  await p.click('#add');
-  await p.waitForSelector('.sheet #t');
-  await p.fill('.sheet #t', 'Count the chalk bags in the job boxes');
-  await p.click('.sheet #k [data-v="gear"]');
-  await shot(p, '390-light', '15-add-need');
-  await p.click('.sheet #save');
-  await p.waitForSelector('.toast');
-  ok('Add a need', (await q(`select count(*)::int n from fs.needs where title = 'Count the chalk bags in the job boxes'`))[0].n === 1);
+  await p.waitForTimeout(400);
+  const todoAfter = await p.innerText(`.trow[data-open="site"][data-id="${todoSite}"]`);
+  ok('To do: an item opens the right edit sheet, and filling it in takes that fact off the list',
+    /Address/.test(todoBefore) && !/Address/.test(todoAfter) && /Gate and lot/.test(todoAfter)
+    && (await q(`select address from fs.sites where id = $1`, [todoSite]))[0].address === '100 Test Street', `${todoBefore} | ${todoAfter}`);
+  await p.click('.trow[data-open="field"]');
+  await p.waitForSelector('.sheet [data-k="has_lights"]');
+  ok('To do: a field item opens Edit field', await p.isVisible('.sheet [data-k="lights_confirmed"]'));
+  await p.click('#cancel');
 
   // an owner contact: add one where none is on file, as the Scheduler
-  await go(p, '#/owners', '[data-add-contact]');
-  const ownerWithNone = await p.evaluate(() => [...document.querySelectorAll('.owner')].find((o) => /Contact needed/.test(o.textContent))?.id.slice(2));
+  const [{ none }] = await q(`select o.id as none from fs.owners o where not exists (select 1 from fs.owner_contacts c where c.owner_id = o.id)
+    order by o.name limit 1`);
+  await go(p, `#/owner/${none}`, '[data-add-contact]');
+  ok('an owner with no contact says so calmly', /No contact on file yet/.test(await p.innerText('main')) && !/Contact needed/.test(await p.innerText('main')));
   await p.evaluate(() => import('/fields/league/js/ui.js').then((m) => m.toast('Saved')));
   const toastUp = (await p.locator('.toast').count()) === 1;
-  await p.click(`#o-${ownerWithNone} [data-add-contact]`);
+  await p.click('[data-add-contact]');
   await p.waitForSelector('.sheet [data-k="name"]');
   ok('a toast still showing is gone when a sheet opens (never over Save)', toastUp && (await p.locator('.toast').count()) === 0);
   await p.fill('.sheet [data-k="name"]', 'Field Desk Test');
   await p.fill('.sheet [data-k="role"]', 'Bookings');
   await p.fill('.sheet [data-k="email"]', 'field.desk@example.org');
-  await shot(p, '390-light', '18-add-contact');
+  await shot(p, '390-light', '17-add-contact');
   await p.click('.sheet #save');
   await p.waitForSelector('.toast');
-  await p.waitForSelector(`#o-${ownerWithNone} .contact`);
-  const ct = await q(`select c.name, c.made_by, p.email from fs.owner_contacts c join fs.people p on p.id = c.made_by where c.owner_id = $1`, [ownerWithNone]);
-  ok('Add contact: saved on that owner, made by the Scheduler, shown on the card', ct.length === 1 && ct[0].name === 'Field Desk Test'
-    && ct[0].email === 'scheduler@blslittleleague.org' && !(await p.innerText(`#o-${ownerWithNone}`)).includes('Contact needed'));
+  await p.waitForSelector('.contacts .contact');
+  const ct = await q(`select c.name, p.email from fs.owner_contacts c join fs.people p on p.id = c.made_by where c.owner_id = $1`, [none]);
+  ok('Add contact: saved on that owner, made by the Scheduler, shown first on the page', ct.length === 1 && ct[0].name === 'Field Desk Test'
+    && ct[0].email === 'scheduler@blslittleleague.org' && (await p.innerText('.contacts')).includes('Field Desk Test'));
   ok('Add contact: logged', (await q(`select count(*)::int n from fs.log where action = 'contact_added'`))[0].n === 1);
-  await p.locator(`#o-${ownerWithNone} .contacts`).scrollIntoViewIfNeeded();
-  await shot(p, '390-light', '19-contact-added');
+  await shot(p, '390-light', '18-contact-added');
 
-  // a request's status, from Owners
-  await go(p, '#/owners', '[data-permit]');
-  await p.click('[data-permit]');
+  // a request's status, from the owner's Paperwork fold; the fold stays open after a save
+  await go(p, `#/owner/${oid}`, '#paperwork');
+  await p.click('#paperwork > summary');
+  await p.waitForSelector('#paperwork [data-permit]', { state: 'visible' });
+  await p.click('#paperwork [data-permit]');
   await p.waitForSelector('.sheet .seg[data-k="status"]');
-  await shot(p, '390-light', '16-request');
+  await shot(p, '390-light', '19-request');
+  await p.fill('.sheet [data-k="next_step"]', 'Call the parks desk Monday');
+  await p.click('#save');
+  await p.waitForSelector('.toast');
+  await p.waitForTimeout(400);
+  ok('Paperwork: a request changed from the fold is saved, and the fold stays open', (await p.$eval('#paperwork', (d) => d.open))
+    && (await q(`select count(*)::int n from fs.permits where next_step = 'Call the parks desk Monday'`))[0].n === 1
+    && /Call the parks desk Monday/.test(await p.innerText('#paperwork')));
+  await go(p, `#/fields`, '.site');
+  await go(p, `#/owner/${oid}`, '#paperwork');
+  ok('Paperwork: folded shut again on a fresh visit', !(await p.$eval('#paperwork', (d) => d.open)));
+
+  // Season setup: certificates and additional insureds open their sheets
+  await go(p, '#/setup', '[data-ins]');
+  await p.click('[data-ins]');
+  await p.waitForSelector('.sheet #from');
+  await shot(p, '390-light', '20-setup-certificate');
   await p.click('#cancel');
+  await p.click('[data-name]');
+  await p.waitForSelector('.sheet #st');
+  ok('Season setup: certificates and additional insureds open their edit sheets (Scheduler)', await p.isVisible('.sheet #save'));
+  await p.click('#cancel');
+
+  // a closure and an open problem, made the way the crew makes them, show on Overview and on the field's row
+  const [{ tok }] = await q(`select fs.new_session($1) as tok`, [pv.people.crew.id]);
+  const [{ cf, rf }] = await q(`select (array_agg(f.id order by s.sort, s.name, f.sort, f.name))[2] as cf, (array_agg(f.id order by s.sort, s.name, f.sort, f.name))[3] as rf
+    from fs.fields f join fs.sites s on s.id = f.site_id where f.active and s.active`);
+  await q(`select fs_api.close_field($1, gen_random_uuid(), $2, 'Standing water by second base')`, [tok, cf]);
+  await q(`select fs_api.report_problem($1, gen_random_uuid(), 'equipment', $2, null, 'Backstop net torn')`, [tok, rf]);
+  await go(p, '#/fields', '.site');
+  await go(p, '#/overview', '.hero');
+  await p.waitForSelector('.line.red');
+  await shot(p, '390-light', '21-overview-closed-and-problem');
+  const ov2 = await p.innerText('main');
+  ok('Overview: "Closed now" and "Open problems" show when there are any, each opening its field',
+    /Closed now/.test(ov2) && /Standing water by second base/.test(ov2) && /Until the fields crew reopens it/.test(ov2)
+    && /Open problems/.test(ov2) && /Equipment: /.test(ov2) && (await p.getAttribute('.line.red', 'data-go')) === `#/field/${cf}`);
+  await go(p, '#/fields', '.site');
+  ok('Fields: the closed field and the field with a problem carry their mark, and only those',
+    (await p.locator('.frow .st.red').count()) === 1 && (await p.locator('.frow .st.amber').count()) === 1);
+  await go(p, `#/field/${cf}`, '#facts');
+  ok('Field page: closed now, with its reason', /Closed now: Standing water by second base/.test(await p.innerText('main')));
+  await shot(p, '390-light', '22-field-closed');
 
   // sign out everywhere ends the sessions on the server
   await go(p, '#/more', '#all');
@@ -221,14 +353,16 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   await signIn(p, 'viewer.test@example.org');
   await p.waitForSelector('.hero');
   await go(p, `#/field/${fid}`, '#facts');
-  await shot(p, '390-light', '17-viewer-field');
-  ok('a viewer sees no Edit on a field', !(await p.isVisible('#edit')) && !(await p.isVisible('#gear')));
-  await go(p, '#/owners', '.owner');
-  ok('a viewer sees no Edit on owners', (await p.locator('[data-edit-owner]').count()) === 0);
-  ok('a viewer reads the contacts but cannot add or change one', (await p.locator('.owner .contacts').count()) > 0
-    && (await p.locator('[data-add-contact], [data-contact]').count()) === 0);
-  await go(p, '#/needs', '.need');
-  ok('a viewer cannot add a need', !(await p.isVisible('#add')));
+  await shot(p, '390-light', '23-viewer-field');
+  ok('a viewer sees no Edit on a field, and "Not on file" where a fact is blank',
+    !(await p.isVisible('#edit')) && !(await p.isVisible('#gear')) && (await p.locator('main .addlink').count()) === 0
+    && (await p.locator('main .nof').count()) > 0);
+  await go(p, `#/owner/${oid}`, '#paperwork');
+  ok('a viewer sees no Edit on an owner and cannot add or change a contact', (await p.locator('[data-edit-owner]').count()) === 0
+    && (await p.locator('[data-add-contact], [data-contact]').count()) === 0 && (await p.locator('.contacts .contact').count()) > 0);
+  await go(p, '#/todo', '.trow');
+  ok('a viewer reads To do; its items open the page, not an edit sheet', (await p.locator('.trow .add:has(svg)').count()) > 0
+    && await (async () => { await p.click('.trow[data-open="site"]'); await p.waitForSelector('.kv'); return (await p.evaluate(() => location.hash)).startsWith('#/site/'); })());
   await go(p, '#/more', '#edits');
   ok('a viewer is told they can read everything', /read everything/.test(await p.innerText('#edits')));
   await ctx.close();
@@ -239,15 +373,17 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   await p.waitForSelector('.hero');
   await go(p, `#/field/${fid}`, '#edit');
   ok('the crew sees Edit on a field', await p.isVisible('#edit'));
-  await go(p, '#/owners', '.owner');
-  ok('the crew sees no Edit on owners', (await p.locator('[data-edit-owner]').count()) === 0);
-  ok('the crew may add and change contacts', (await p.locator('[data-add-contact]').count()) > 0 && (await p.locator('[data-contact]').count()) > 0);
-  await p.locator('.owner .contacts').first().scrollIntoViewIfNeeded();
-  await p.evaluate(() => window.scrollBy(0, -90));
-  await shot(p, '390-dark', '20-crew-contacts');
+  await go(p, `#/owner/${oid}`, '#paperwork');
+  ok('the crew sees no Edit on an owner, and may add and change contacts', (await p.locator('[data-edit-owner]').count()) === 0
+    && (await p.locator('[data-add-contact]').count()) > 0 && (await p.locator('[data-contact]').count()) > 0);
+  await shot(p, '390-dark', '24-crew-owner');
+  await p.click('#paperwork > summary');
+  ok('the crew reads Paperwork but cannot change a request', (await p.locator('#paperwork [data-permit]').count()) === 0
+    && (await p.locator('#paperwork .listrow[disabled]').count()) > 0);
   await ctx.close();
 }
 
+ok(`the walk found an owner with contacts, requests and rules (${oname})`, !!oname);
 ok('no page error and nothing blocked by the script policy', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
 await browser.close();
 await pv.close();
