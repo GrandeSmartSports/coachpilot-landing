@@ -1,5 +1,5 @@
-// The Field page, board side: name, site and owner; the field's facts; getting in (from its site, with its aerial
-// picture, the address and Directions); gear; open
+// The Field page, board side: name, site and owner; the field's facts; getting in (from its site: the address and
+// Directions first, so they show on the first screen on the way to a field, then its aerial picture); gear; open
 // problems when there are any; Edit field and Edit gear for people who may edit. A blank fact says "Add" to them and
 // "Not on file" to everyone else. Requests, needs and insurance are not here: they live on Season setup and in the
 // owner's Paperwork. The field's notes (copied from the sheet, often status that goes stale) wait in a folded Notes
@@ -39,10 +39,15 @@ export const factsList = (f, canEdit) => `<dl class="kv">
   ${factRow('Surface', factWords.surface(f), canEdit, 'field')}
   ${factRow('Use', factWords.use(f), canEdit, 'field')}</dl>`;
 
-// The address as plain text with Directions under it; parking; the gate and the restrooms only when known (or Add
-// for people who may edit: they may never be known); storage; the owner's fix-it contact for the crew.
+// The address as plain text with Directions under it, and for people who may edit "Not checked" beside Directions
+// while nobody has checked the address at the site (a tap opens Edit site; To do lists it too); parking; the gate and
+// the restrooms only when known (or Add for people who may edit: they may never be known); storage; the owner's fix-it
+// contact for the crew.
+// January's coach pages reuse this: before an address goes on a family page, it must be checked (address_confirmed),
+// and Lake Jane Park's waits for the HOA's OK (a private park); leave the address and Directions off until then.
 const addressRow = (s, canEdit) => (s.address
-  ? `<dt>Address</dt><dd><span class="addr">${esc(s.address)}</span>${directionsLink(s.address)}</dd>`
+  ? `<dt>Address</dt><dd><span class="addr">${esc(s.address)}</span><span class="addr-acts">${directionsLink(s.address)}${
+    canEdit && s.address_confirmed === false ? '<button class="addlink tocheck" data-open="site">Not checked</button>' : ''}</span></dd>`
   : factRow('Address', '', canEdit, 'site'));
 export const gettingIn = (s, canEdit, { fixIt = false } = {}) => `<dl class="kv">
   ${addressRow(s, canEdit)}
@@ -59,7 +64,7 @@ export async function readSite(ctx, id, active) {
     return { site: sp.site, fields: sp.fields, problems: sp.problems, actions: sp.actions || [] };
   }
   const r = (await ctx.read('edit_form', { kind: 'site', id })).record;
-  return { site: { id: r.id, name: r.name, address: r.address, access: r.access_note, parking: r.parking_note,
+  return { site: { id: r.id, name: r.name, address: r.address, address_confirmed: r.address_confirmed, access: r.access_note, parking: r.parking_note,
     restrooms: r.restrooms, storage: r.storage_note, owner_contact: r.owner_contact }, fields: [], problems: [], actions: [] };
 }
 
@@ -95,7 +100,7 @@ export async function renderField(page, { id }, ctx) {
       ${problems.length ? `<h2 class="sec">Open problems<span class="n">${problems.length}</span></h2><div class="card">${problemList(problems, sp.today)}</div>` : ''}
     </div><div>
       <h2 class="sec">Getting in</h2>
-      <div class="card getin">${aerialFigure(f.site.key, f.site.name)}${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}</div>
+      <div class="card getin">${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}${aerialFigure(f.site.key, f.site.name)}</div>
       <h2 class="sec">Gear</h2>
       <div class="card" id="gearlist">${f.gear.filter((g) => g.state !== 'unknown').map((g) => `<div class="listrow"><span class="body"><span class="t">${esc(g.text)}</span></span></div>`).join('')
         || `<p class="sub">${blank(edit, 'gear')}</p>`}</div>

@@ -105,7 +105,12 @@ export function sheet(build) {
   build(scrim.querySelector('.in'), close);
   return close;
 }
-export const closeSheet = () => document.querySelector('.scrim')?.remove();
+// Closes whatever is over the page (a sheet, a full size picture). It hears "dismiss" first, so it can let go of its
+// listeners.
+export const closeSheet = () => {
+  const s = document.querySelector('.scrim');
+  if (s) { s.dispatchEvent(new Event('dismiss')); s.remove(); }
+};
 
 // "60, 70" <-> [60, 70]; empty = not known (null); "none" = []
 export const feetText = (a) => (a == null ? '' : a.length ? a.join(', ') : 'none');

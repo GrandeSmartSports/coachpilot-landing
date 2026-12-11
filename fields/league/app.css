@@ -393,8 +393,16 @@ a.out { color: var(--red-ink); font-weight: 600; text-decoration: underline; tex
 .thumb { display: block; object-fit: cover; background: var(--inset); }
 .site > .head .thumb { width: 52px; height: 39px; flex: 0 0 52px; border-radius: 9px; }
 .srow .thumb { width: 56px; height: 42px; flex: 0 0 56px; border-radius: 10px; }
+.thumb.plate { display: grid; place-items: center; background: var(--navy); color: #f6efe0; }
+:root.dark .thumb.plate, :root[data-theme="dark"] .thumb.plate { background: #26307a; }
+.thumb.plate svg { width: 18px; height: 18px; }
+.getin > .aerial { margin-top: 14px; }
+.getin > .aerial .aerial-pic { border-radius: 12px; }
+.getin > .aerial .credit { padding: 7px 0 0; }
 .addr { display: block; overflow-wrap: anywhere; }
-.btn.dirs { margin-top: 8px; text-decoration: none; }
+.addr-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-top: 8px; }
+.btn.dirs { text-decoration: none; }
+.addlink.tocheck { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; }
 .btn.dirs svg { width: 14px; height: 14px; }
 .scrim.viewer { flex-direction: column; align-items: stretch; justify-content: flex-start; background: rgba(0, 0, 12, 0.94); }
 .viewer .vbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px 16px; color: #f6efe0; }

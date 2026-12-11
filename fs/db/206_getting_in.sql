@@ -1,14 +1,16 @@
 -- Getting in (owner's word, Dec 11: "Gates and restrooms may not be known"). To do stops asking for the gate and lot
 -- and for the restrooms: they stay on the site page as optional lines, but a site is not "to do" without them. To do
--- keeps the address, parking and storage. The Overview's site rows carry the site key, so the page can show each
--- site's aerial picture (fields/league/sites/<key>-small.jpg). Replaces two functions from 205; no table changes and
--- no row is written.
+-- keeps the address, parking and storage, and lists an address on file that nobody has checked at the site as one to
+-- check (Season setup's "Missing facts" counts addresses the same way). The Overview's site rows carry the site key,
+-- so the page can show each site's aerial picture (fields/league/sites/<key>-thumb.jpg). Replaces two functions from
+-- 205; no table changes and no row is written.
 
 -- A site's getting-in facts still blank, in the order To do shows them. The gate and lot (access_note) and the
--- restrooms are optional: never blank here.
+-- restrooms are optional: never blank here. 'address_check': an address is on file but nobody has checked it.
 create or replace function fs.site_blanks(p_site uuid) returns text[] language sql stable as $$
   select array_remove(array[
-           case when nullif(trim(s.address), '') is null then 'address' end,
+           case when nullif(trim(s.address), '') is null then 'address'
+                when not s.address_confirmed then 'address_check' end,
            case when nullif(trim(s.parking_note), '') is null then 'parking' end,
            case when nullif(trim(s.storage_note), '') is null then 'storage' end], null)
     from fs.sites s where s.id = p_site

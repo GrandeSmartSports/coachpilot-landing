@@ -63,7 +63,7 @@ Numbered SQL files for the field scheduler's database: schema `fs` for tables, s
 | 203_board_api.sql | the board reads and edits | new |
 | 204_owner_contacts.sql | owner contacts: several per owner, board side only; add and change by Scheduler and fields crew | new (owner's request, Dec 9) |
 | 205_board_pass.sql | the board pass reads: Overview, the Fields tab, To do (worked out from the field and site records), the league's policies, a site's open problems (one definition for every screen), the day each certificate was entered; reads only, functions only | new (owner's request, Dec 11) |
-| 206_getting_in.sql | To do stops asking for a site's gate and lot and its restrooms (they may never be known; optional on the site page); the Overview's site rows carry the site key (for its aerial picture). Replaces `fs.site_blanks` and `fs_api.league_overview` from 205; no table, no row | new (owner's word, Dec 11) |
+| 206_getting_in.sql | To do stops asking for a site's gate and lot and its restrooms (they may never be known; optional on the site page) and lists an address on file that nobody has checked as one to check (`address_check`, as Season setup's "Missing facts" counts it); the Overview's site rows carry the site key (for its aerial picture). Replaces `fs.site_blanks` and `fs_api.league_overview` from 205; no table, no row | new (owner's word, Dec 11) |
 
 `fs.schema_log` (which files are applied, with checksums) is made by the runner before the first file.
 

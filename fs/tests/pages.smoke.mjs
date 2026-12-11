@@ -5,13 +5,16 @@
 // warning chip, no diamond block); it waits on Season setup and in each owner's folded Paperwork, dated and with its
 // source. Then it edits a field and its gear, fills a site from To do, adds an owner contact, opens a request from the
 // Paperwork fold, shows a closure and an open problem on Overview, checks a viewer sees "Not on file" and no Edit,
-// and the crew edits fields but not owners. Each site shows its aerial picture (small on Overview, Fields and the
-// field page; on top of the site page, full size on a tap, its credit line under it), its address as text with
-// Directions, and the gate and restrooms only when known (or Add). To do never asks for the gate or the restrooms.
+// and the crew edits fields but not owners. Each site shows its aerial picture (a tiny thumb on Overview and Fields,
+// the plate for a site with no checked picture; under the address and Directions on the field page, which stay on the
+// first screen; on top of the site page, full size on a tap, its credit line under it; the phone's Back closes it),
+// its address as text with Directions ("Not checked" beside it for people who may edit while nobody has checked it),
+// and the gate and restrooms only when known (or Add). To do never asks for the gate or the restrooms; it lists each
+// address to check, as many as Season setup's "Missing facts" counts.
 // At 360 and 390 wide (phones), light and dark, with no sideways scroll.
 // Pictures go to the ops folder (FS_SHOTS), never the repo. Runs only where the ops files and the browser are (this
 // Mac); elsewhere it is pending.
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -75,11 +78,34 @@ const dirUrl = (a) => `https://www.google.com/maps/dir/?api=1&destination=${enco
 const loaded = (p, sel) => p.waitForFunction((s) => { const i = document.querySelector(s); return !!i && i.complete && i.naturalWidth > 0; }, sel, { timeout: 15000 });
 const front = (p) => p.evaluate(() => { const m = document.querySelector('main').cloneNode(true); m.querySelectorAll('details.fold').forEach((d) => d.remove()); return m.innerText; });
 const noSideways = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+// the sites with a picture, as the page lists them (fields/league/js/aerial.js)
+const AERIAL = readFileSync(new URL('../../fields/league/js/aerial.js', import.meta.url), 'utf8');
+const PICTURED = new Set([...AERIAL.slice(AERIAL.indexOf('const TAKEN'), AERIAL.indexOf('};', AERIAL.indexOf('const TAKEN')))
+  .matchAll(/'([a-z0-9-]+)': '/g)].map((m) => m[1]));
+// the listeners the full size picture adds: Escape on the document, Back on the window
+async function viewerListeners(p) {
+  const c = await p.context().newCDPSession(p);
+  const count = async (expr, type) => {
+    const { result } = await c.send('Runtime.evaluate', { expression: expr });
+    return (await c.send('DOMDebugger.getEventListeners', { objectId: result.objectId })).listeners.filter((l) => l.type === type).length;
+  };
+  const n = `${await count('document', 'keydown')}/${await count('window', 'popstate')}`;
+  await c.detach();
+  return n;
+}
+const focusOnPicture = (p) => p.evaluate(() => document.activeElement?.matches('.sitecard .aerial-pic') === true);
 
 // the field, site and owner the walk opens: the first active field on the list, its site, and the city (it has
 // contacts, a booking system, rules, requests and additional insureds)
 const [{ fid, sid, skey, saddr }] = await q(`select f.id as fid, f.site_id as sid, s.key as skey, s.address as saddr from fs.fields f join fs.sites s on s.id = f.site_id
   where f.active and s.active order by s.sort, s.name, f.sort, f.name limit 1`);
+const KEY_OF = Object.fromEntries((await q(`select id, key from fs.sites`)).map((r) => [r.id, r.key]));
+// a site in use with an address nobody has checked (the walk shows "Not checked" and To do's "Address to check")
+const [{ uid }] = await q(`select s.id as uid from fs.sites s where s.active and s.address is not null and not s.address_confirmed
+  and exists (select 1 from fs.fields f where f.site_id = s.id and f.active) order by s.sort, s.name limit 1`);
+// a site in use with no checked picture: the plate in lists, no picture on its page
+const [{ nopic }] = (await q(`select s.id as nopic, s.key from fs.sites s where s.active and exists (select 1 from fs.fields f where f.site_id = s.id and f.active)
+  order by s.sort, s.name`)).filter((r) => !PICTURED.has(r.key));
 // a field with a fact nobody has filled in (lights not known), for the viewer's "Not on file"
 const [{ vfid }] = await q(`select f.id as vfid from fs.fields f join fs.sites s on s.id = f.site_id
   where f.active and s.active and not f.has_lights and not f.lights_confirmed order by s.sort, s.name, f.sort, f.name limit 1`);
@@ -113,8 +139,11 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
     /60 ft/.test(ovText) && /Pitching rubber/.test(ovText) && /Lights/.test(ovText) && /Practice only/.test(ovText)
     && (await p.locator('.srow[data-go^="#/site/"]').count()) === 21 && /To do/.test(ovText) && /\d+ facts? to fill in/.test(ovText)
     && (await p.locator('#setup').count()) === 1);
-  ok(`${tag}: Overview: each site row shows its aerial picture small`, await p.$$eval('.srow[data-go^="#/site/"]', (rs) => rs.length === 21
-    && rs.every((r) => /\/fields\/league\/sites\/[a-z0-9-]+-small\.jpg$/.test(r.querySelector('img.thumb')?.getAttribute('src') || ''))));
+  const ovRows = await p.$$eval('.srow[data-go^="#/site/"]', (rs) => rs.map((r) => ({ id: r.dataset.go.split('/').pop(),
+    src: r.querySelector('img.thumb')?.getAttribute('src') || '', plate: !!r.querySelector('.thumb.plate') })));
+  ok(`${tag}: Overview: each site row shows its aerial thumb (160 wide file), or the plate for the one site with no checked picture`,
+    ovRows.length === 21 && ovRows.filter((r) => r.plate).length === 1 && ovRows.every((r) => (PICTURED.has(KEY_OF[r.id])
+      ? r.src === `/fields/league/sites/${KEY_OF[r.id]}-thumb.jpg` && !r.plate : !r.src && r.plate)), JSON.stringify(ovRows.filter((r) => r.plate)));
   ok(`${tag}: Overview: no paperwork status up front`, !STALE.test(ovText), (ovText.match(STALE) || [])[0]);
   ok(`${tag}: Overview words: no dashes, no "BLS" alone, no old tool name`, textOk(ovText));
   ok(`${tag}: Overview fits the phone (no sideways scroll)`, await noSideways(p));
@@ -125,8 +154,11 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   ok(`${tag}: Fields: field rows with one facts line, no warning chip, no Missing chip, no needs pill`,
     (await p.locator('main .pill').count()) === 0 && !STALE.test(flText) && (await p.locator('.frow .facts').count()) === 36, String(await p.locator('.frow').count()));
   await loaded(p, '.site > .head img.thumb');
-  ok(`${tag}: Fields: each site head shows its aerial picture small, loaded`, await p.$$eval('.site > .head', (hs) => hs.length === 21
-    && hs.every((h) => !!h.querySelector('img.thumb') && !h.querySelector('.plate'))) && await p.$eval('.site > .head img.thumb', (i) => i.naturalWidth === 480));
+  ok(`${tag}: Fields: each site head shows its aerial thumb, loaded (160 wide), or the plate, the same size, where there is no picture`,
+    await p.$$eval('.site > .head', (hs) => hs.length === 21 && hs.filter((h) => !!h.querySelector('img.thumb')).length === 20
+      && hs.every((h) => !!h.querySelector('img.thumb') !== !!h.querySelector('.thumb.plate')))
+    && await p.$eval('.site > .head img.thumb', (i) => i.naturalWidth === 160)
+    && await p.$eval('.site > .head .thumb.plate', (t) => Math.round(t.getBoundingClientRect().width) === 52));
   ok(`${tag}: Fields: every filter chip shows on the phone (they wrap, nothing hidden sideways)`,
     await p.$$eval('.chip', (cs) => cs.length >= 6 && cs.every((c) => c.getBoundingClientRect().right <= window.innerWidth)));
   await go(p, '#/fields?f=lights', '.site');
@@ -142,10 +174,13 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   ok(`${tag}: Field page: facts, getting in and gear; Edit field and Edit gear for the Scheduler`,
     /Base paths/.test(fText) && /Pitching rubber/.test(fText) && /Getting in/.test(fText) && /Gate and lot/.test(fText) && /Gear/.test(fText)
     && await p.isVisible('#edit') && await p.isVisible('#gear'));
+  ok(`${tag}: Field page: Getting in opens with the address and Directions, on the first screen above the tab bar`,
+    await p.$eval('.getin > :first-child', (e) => e.matches('dl.kv')) && await p.evaluate(() => window.scrollY === 0
+      && document.querySelector('.getin a.dirs').getBoundingClientRect().bottom <= document.querySelector('nav.tabs').getBoundingClientRect().top));
   await loaded(p, '.getin .aerial img');
-  ok(`${tag}: Field page: its site's small aerial picture heads Getting in, with the credit line under it`,
+  ok(`${tag}: Field page: its site's small aerial picture under the address list, with the credit line under it`,
     (await p.getAttribute('.getin .aerial img', 'src')) === `/fields/league/sites/${skey}-small.jpg`
-    && await p.$eval('.getin > :first-child', (e) => e.matches('figure.aerial')) && CREDIT.test(await p.innerText('.getin .aerial figcaption')));
+    && await p.$eval('.getin > :last-child', (e) => e.matches('figure.aerial')) && CREDIT.test(await p.innerText('.getin .aerial figcaption')));
   ok(`${tag}: Field page: the address as plain text, Directions under it built from the address`, !!saddr
     && (await p.innerText('.getin .addr')) === saddr && (await p.getAttribute('.getin a.dirs', 'href')) === dirUrl(saddr)
     && (await p.getAttribute('.getin a.dirs', 'target')) === '_blank' && (await p.innerText('.getin a.dirs')).trim() === 'Directions');
@@ -173,6 +208,7 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
     && await p.$eval('.sitecard figcaption', (c) => parseFloat(getComputedStyle(c).fontSize) <= 12));
   ok(`${tag}: Site page: the address as plain text with Directions; parking; no gate or restrooms asked for in words`,
     (await p.innerText('main .addr')) === saddr && (await p.getAttribute('main a.dirs', 'href')) === dirUrl(saddr) && /Parking/.test(sText));
+  const baseListeners = await viewerListeners(p);
   await p.click('.sitecard .aerial-pic');
   await loaded(p, '.viewer .vpan img');
   if (wide) await shot(p, tag, '06b-site-picture-full');
@@ -184,18 +220,34 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
     await p.$eval('.viewer .vpan', (v) => v.classList.contains('zoom') && v.scrollWidth > v.clientWidth && v.scrollLeft > 0)
     && await (async () => { await p.click('.viewer .vpan img'); return !(await p.$eval('.viewer .vpan', (v) => v.classList.contains('zoom'))); })());
   await p.click('#vclose');
-  ok(`${tag}: Full size: Close returns to the site page`, (await p.locator('.viewer').count()) === 0 && await p.isVisible('.sitecard'));
+  await p.waitForSelector('.viewer', { state: 'detached' });
+  ok(`${tag}: Full size: Close returns to the site page, focus back on the picture, its listeners and history step gone`,
+    await p.isVisible('.sitecard') && await focusOnPicture(p) && (await viewerListeners(p)) === baseListeners
+    && (await p.evaluate(() => history.state?.aerial)) == null, `${baseListeners} ${await viewerListeners(p)}`);
   await p.click('.sitecard .aerial-pic');
   await p.waitForSelector('.viewer');
   await p.keyboard.press('Escape');
-  ok(`${tag}: Full size: Escape closes it too`, (await p.locator('.viewer').count()) === 0);
+  await p.waitForSelector('.viewer', { state: 'detached' });
+  ok(`${tag}: Full size: Escape closes it too`, await focusOnPicture(p) && (await viewerListeners(p)) === baseListeners);
+  const hashBefore = await p.evaluate(() => location.hash);
+  await p.click('.sitecard .aerial-pic');
+  await p.waitForSelector('.viewer');
+  await p.evaluate(() => history.back());
+  await p.waitForSelector('.viewer', { state: 'detached' });
+  await p.waitForTimeout(250);
+  ok(`${tag}: Full size: the phone's Back closes the picture and stays on the site page`, (await p.evaluate(() => location.hash)) === hashBefore
+    && await p.isVisible('.sitecard') && await focusOnPicture(p) && (await viewerListeners(p)) === baseListeners);
   ok(`${tag}: Site page: getting in, then the contacts, then the fields`, await p.$$eval('main h2.sec', (hs) => {
     const t = hs.map((h) => h.firstChild.textContent);
     return t.indexOf('Getting in') < t.indexOf('Contacts') && t.indexOf('Contacts') < t.indexOf('Fields');
   }));
   ok(`${tag}: Site page fits the phone`, await noSideways(p));
 
+  await p.click('.sitecard .aerial-pic');
+  await p.waitForSelector('.viewer');
   await go(p, '#/owners', '.srow.owner');
+  ok(`${tag}: Full size: a new page closes the picture and lets go of its listeners`, (await p.locator('.viewer').count()) === 0
+    && (await viewerListeners(p)) === baseListeners);
   await shot(p, tag, '07-owners');
   const oText = await p.innerText('main');
   ok(`${tag}: Owners: one short row per owner (name, what it has, how it is booked), no policy cards, no chips`,
@@ -237,9 +289,10 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   await go(p, '#/todo', '.trow');
   await shot(p, tag, '10-todo');
   const tText = await p.innerText('main');
+  const siteItems = await p.$$eval('.trow[data-open="site"]', (ts) => ts.map((t) => t.innerText));
   ok(`${tag}: To do: only blank field information, by site; never the gate or the restrooms; no stored need, no paperwork`,
-    !/gate|restroom/i.test(tText) && (await p.locator('.trow[data-open="site"]').count()) === 0 && /Lights/.test(tText)
-    && !/Need \d|insurance|request|Overdue/i.test(tText) && (await p.locator('.trow .add').first().innerText()).trim() === 'Add'
+    !/gate|restroom/i.test(tText) && siteItems.length > 0 && siteItems.every((t) => /Address to check/.test(t) && /Check$/.test(t.trim())) && /Lights/.test(tText)
+    && !/Need \d|insurance|request|Overdue/i.test(tText) && (await p.locator('.trow[data-open="field"] .add').first().innerText()).trim() === 'Add'
     && /\d+ facts? to fill in/.test(await p.innerText('.hello')));
   ok(`${tag}: To do fits the phone`, await noSideways(p));
 
@@ -247,6 +300,8 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   await shot(p, tag, '11-setup');
   if (wide) await shot(p, tag, '11-setup-whole', true);
   const suText = await p.innerText('main');
+  ok(`${tag}: To do lists as many addresses as Season setup's "Missing facts" counts`,
+    Number((/Missing facts: (\d+) address/.exec(suText) || [])[1]) === siteItems.length, `${(/Missing facts:[^\n]*/.exec(suText) || [])[0]} / ${siteItems.length}`);
   ok(`${tag}: Season setup: the old status lines, policies, requests by owner, certificates, additional insureds, stored needs`,
     /certificate runs out/.test(suText) && /District requests:/.test(suText) && /League policy 2027/.test(suText) && /Certificates/.test(suText)
     && /Additional insureds/.test(suText) && /Stored needs/.test(suText) && (await p.locator('.need-ro').count()) === 51);
@@ -329,9 +384,24 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
 
   // To do: a site with no address or parking on file shows them (never its gate or restrooms); filling the address
   // from its item drops that word at once
-  await q(`update fs.sites set address = null, parking_note = null where id = (select id from fs.sites where active order by sort, name offset 1 limit 1)`);
-  await go(p, '#/todo', '.trow[data-open="site"]');
-  const todoSite = await p.getAttribute('.trow[data-open="site"]', 'data-id');
+  // an address nobody has checked: "Not checked" beside Directions for the Scheduler; a tap opens Edit site
+  await go(p, `#/site/${uid}`, '.sitecard');
+  await p.evaluate(() => document.querySelector('.toast')?.remove());
+  ok('Site page: an address nobody has checked says "Not checked" beside Directions (Scheduler), about 44px tall to tap',
+    (await p.innerText('main .tocheck')).trim() === 'Not checked' && (await p.locator('main a.dirs').count()) === 1
+    && await p.$eval('main .tocheck', (b) => b.getBoundingClientRect().height >= 40));
+  await shot(p, '390-light', '15b-site-address-not-checked');
+  await p.click('main .tocheck');
+  await p.waitForSelector('.sheet [data-k="address_confirmed"]');
+  ok('"Not checked" opens Edit site, with "Address checked" in it', await p.isVisible('.sheet [data-k="address_confirmed"]'));
+  await p.click('#cancel');
+  await go(p, `#/site/${nopic}`, '.sitecard');
+  ok('Site page: a site with no checked picture shows none (its name leads the card)', (await p.locator('.sitecard .aerial').count()) === 0
+    && await p.$eval('.sitecard > :first-child', (e) => e.matches('h1')));
+
+  const [{ id: todoSite }] = await q(`update fs.sites set address = null, parking_note = null
+    where id = (select id from fs.sites where active and address_confirmed order by sort, name offset 1 limit 1) returning id`);
+  await go(p, '#/todo', `.trow[data-open="site"][data-id="${todoSite}"]`);
   const todoBefore = await p.innerText(`.trow[data-open="site"][data-id="${todoSite}"]`);
   await p.click(`.trow[data-open="site"][data-id="${todoSite}"]`);
   await p.waitForSelector('.sheet [data-k="address"]');
@@ -469,6 +539,8 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
     !/Gate and lot|Restrooms/.test(vsText) && (await p.locator('main .addlink').count()) === 0 && (await p.locator('main a.dirs').count()) === 1
     && (await p.locator('.sitecard .aerial img').count()) === 1);
   await shot(p, '390-light', '23b-viewer-site');
+  await go(p, `#/site/${uid}`, '.sitecard');
+  ok('a viewer sees no "Not checked" (it is for people who may edit)', (await p.locator('main .tocheck').count()) === 0 && (await p.locator('main a.dirs').count()) === 1);
   await go(p, `#/owner/${oid}`, '#paperwork');
   ok('a viewer sees no Edit on an owner and cannot add or change a contact', (await p.locator('[data-edit-owner]').count()) === 0
     && (await p.locator('[data-add-contact], [data-contact]').count()) === 0 && (await p.locator('.contacts .contact').count()) > 0);

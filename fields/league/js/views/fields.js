@@ -21,7 +21,7 @@ export function fieldRow(f, { showSite = false } = {}) {
 
 // A site's head: its aerial picture small (the plate when there is none), name and owner.
 export const siteHead = (s, { owner = true } = {}) => `<button class="head" data-go="#/site/${esc(s.id)}">
-  ${aerialThumb(s.key) || `<span class="plate">${icon('site')}</span>`}
+  ${aerialThumb(s.key)}
   <span class="nm"><span class="h3">${esc(s.name)}</span>${owner ? `<span class="meta">${esc(s.owner.name)}</span>` : ''}</span>
   ${Number(s.problems) ? '<span class="st amber"><i></i>Problem</span>' : ''}
   <span class="go">${icon('go')}</span></button>`;

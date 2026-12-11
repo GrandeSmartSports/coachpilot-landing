@@ -29,12 +29,13 @@ await q(`insert into fs.umpires (person_id, cleared_on) values ($1,'2027-01-01')
 const owner = (name, kind) => val(`insert into fs.owners (name, kind) values ($1,$2) returning id`, [name, kind]);
 const O = { district: await owner('Test School District', 'school_district'), city: await owner('Test City', 'city') };
 const site = (key, name, short, o, extra = {}) => val(
-  `insert into fs.sites (key, name, short_name, owner_id, active, address, access_note, parking_note, restrooms, storage_note)
-   values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
-  [key, name, short, o, extra.active ?? true, extra.address ?? null, extra.access ?? null, extra.parking ?? null, extra.restrooms ?? null, extra.storage ?? null]);
+  `insert into fs.sites (key, name, short_name, owner_id, active, address, access_note, parking_note, restrooms, storage_note, address_confirmed)
+   values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+  [key, name, short, o, extra.active ?? true, extra.address ?? null, extra.access ?? null, extra.parking ?? null, extra.restrooms ?? null, extra.storage ?? null,
+   extra.checked ?? false]);
 const SI = {
   north: await site('north-el', 'North Elementary', 'North', O.district,
-    { address: '1 Test Way', access: 'Gate by the north lot', parking: 'North lot', restrooms: 'In the gym', storage: 'Job box' }),
+    { address: '1 Test Way', checked: true, access: 'Gate by the north lot', parking: 'North lot', restrooms: 'In the gym', storage: 'Job box' }),
   river: await site('river-park', 'River Park', 'River', O.city, { storage: 'City shed' }),
   old: await site('old-el', 'Old Elementary', 'Old', O.district, { active: false }),
   empty: await site('empty-park', 'Empty Park', 'Empty', O.city),            // active, but no field in use
@@ -162,9 +163,17 @@ ok('To do: each field with its blanks; a field not in use is left out',
 ok('To do: counts', td.counts.fields === 2 && td.counts.sites === 1 && td.counts.items === 2 + 3 + 5, JSON.stringify(td.counts));
 ok('To do: the stored needs are not part of it', !JSON.stringify(td).includes('need'));
 
-// filling facts in empties it: no stored status, nothing to clear by hand. Address and parking are enough: the gate
-// and the restrooms stay blank and the site still leaves To do.
+// filling facts in empties it: no stored status, nothing to clear by hand. An address nobody has checked stays on as
+// one to check, counted once, as Season setup's "Missing facts" counts it. A checked address and parking are enough:
+// the gate and the restrooms stay blank and the site still leaves To do.
 await call('edit_site', T.crew, U(), SI.river, JSON.stringify({ address: '2 Test Way', parking_note: 'Street' }));
+const tdC = await call('todo_list', T.crew);
+const missingLine = (await call('board_status', T.crew, NOW)).lines.find((l) => l.key === 'missing')?.text || '';
+ok('To do: an address on file that nobody has checked is listed to check, once',
+  JSON.stringify(tdC.sites.find((x) => x.id === SI.river).blanks) === '["address_check"]' && tdC.counts.items === 1 + 3 + 5, JSON.stringify(tdC.counts));
+ok('To do counts addresses as Season setup does, for the sites in use (Season setup also counts Empty Park, active with no field in use)',
+  /Missing facts: 2 addresses/.test(missingLine) && tdC.sites.filter((x) => x.blanks.some((b) => b === 'address' || b === 'address_check')).length === 1, missingLine);
+await call('edit_site', T.crew, U(), SI.river, JSON.stringify({ address_confirmed: true }));
 ok('To do: a site with only its gate and restrooms blank is not on it', (await call('todo_list', T.crew)).sites.find((x) => x.id === SI.river).blanks.length === 0
   && (await one(`select access_note, restrooms from fs.sites where id = $1`, [SI.river])).access_note === null);
 await call('edit_site', T.crew, U(), SI.river, JSON.stringify({ access_note: 'Main gate', restrooms: 'None' }));

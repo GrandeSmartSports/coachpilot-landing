@@ -34,7 +34,7 @@ Paperwork, every item with its date (or "Date not on file") and a link to where 
 | Site page | `#/site/<id>` | `fields_page`, `owner_contacts`, `site_problems`, then `site_page` or `edit_form(kind site)` |
 | Owners | `#/owners` | `owners_board` |
 | Owner page | `#/owner/<id>` (`?paperwork=open` opens the fold) | `owners_board`, `owner_contacts`, `fields_page`, `cert_dates` |
-| To do | `#/todo` | `todo_list` (206: a site's blanks are address, parking and storage) |
+| To do | `#/todo` | `todo_list` (206: a site's blanks are address, an address to check, parking and storage) |
 | Season setup | `#/setup` | `board_status`, `owners_board`, `league_policies`, `needs_list(chip all)`, `owner_contacts`, `cert_dates` |
 | More | `#/more` | `league_policies` |
 
@@ -46,14 +46,21 @@ Paperwork, every item with its date (or "Date not on file") and a link to where 
   high confidence), `lat` and `lng` (`pin_confirmed` only when the picture was checked), `parking_note` (high or medium
   confidence only). A value on file, or a pin set at the field, is never overwritten. The dry run lists each site's
   address, pin and parking line, and they are in the list's signature, so a live write refuses a list made without them.
-- **Pictures:** `fields/league/sites/<key>.jpg` (1200 by 900) and `<key>-small.jpg` (480 by 360), listed with the
-  month each was flown in `fields/league/js/aerial.js`. USDA NAIP 2023 aerial imagery, public domain; the credit line
-  ("Aerial image: USDA National Agriculture Imagery Program (NAIP), August 2023. Public domain.") sits under every
-  picture shown large. The site page has its picture on top (a tap opens it full size, a tap there zooms in); the
-  field page shows its site's small picture over Getting in; Overview site rows and the Fields and owner site heads show
-  it small. A site with no picture keeps the plate.
+- **Pictures:** `fields/league/sites/<key>.jpg` (1200 by 900), `<key>-small.jpg` (480 by 360) and `<key>-thumb.jpg`
+  (160 by 120, about 6 KB, for list rows), listed with the month each was flown in `fields/league/js/aerial.js`. USDA
+  NAIP 2023 aerial imagery, public domain; the credit line ("Aerial image: USDA National Agriculture Imagery Program
+  (NAIP), August 2023. Public domain.") sits under every picture shown large. The site page has its picture on top (a
+  tap opens it full size, a tap there zooms in; Close, Escape or the phone's Back closes it and focus returns to the
+  picture). The field page shows the address and Directions first, so they are on the first screen on the way to a
+  field, and its site's picture under them. Overview site rows and the Fields and owner site heads show the thumb.
+  Only pictures checked against the site are shown: Donald Eismann Elementary has none for now (the newest public
+  picture, Aug 2023, is from before the turf went in), so it keeps the plate.
 - **Directions:** under every known address, `https://www.google.com/maps/dir/?api=1&destination=<the address>`
-  (the phone's maps app on iPhone and Android). The address shows as plain text too.
+  (the phone's maps app on iPhone and Android). The address shows as plain text too. A site with no street number is
+  written as a corner with "&" ("Village Pkwy E & 190th Ave E, ..."). People who may edit see "Not checked" beside
+  Directions while nobody has checked the address at the site (a tap opens Edit site), and To do lists it as an
+  address to check. January's coach pages leave an address off until it is checked (and Lake Jane Park's until the
+  HOA agrees).
 - **Gates and restrooms may not be known** (owner, Dec 11): they are not on To do (`fs/db/206_getting_in.sql`). On the
   site and field pages they show when known, "+ Add" for people who may edit, and nothing for everyone else.
 

@@ -6,15 +6,18 @@ import { openEdit, openGear } from './edit.js';
 import { fieldLabel } from './fields.js';
 import { todoWords } from './overview.js';
 
-// A site's blanks (fs/db/206): the gate and the restrooms may never be known, so they are not asked for here.
-const SITE = { address: 'address', parking: 'parking', storage: 'storage' };
+// A site's blanks (fs/db/206): the gate and the restrooms may never be known, so they are not asked for here. An
+// address on file that nobody has checked at the site is listed to check (the Season setup's "Missing facts" counts it
+// the same way).
+const SITE = { address: 'address', address_check: 'address to check', parking: 'parking', storage: 'storage' };
 const FIELD = { base_feet: 'base distance', rubber_feet: 'pitching rubber', bases: 'bases', lights: 'lights' };
 const words = (list, map) => list.map((k) => map[k]).filter(Boolean).join(', ');
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-const item = (open, id, title, what, label, edit) => `<button class="trow" data-open="${open}" data-id="${esc(id)}" data-title="${esc(title)}">
+// "Add" for a blank; "Check" when all that is left is an address to check.
+const item = (open, id, title, what, label, edit, check = false) => `<button class="trow" data-open="${open}" data-id="${esc(id)}" data-title="${esc(title)}">
   <span class="body"><span class="t">${esc(label)}</span><span class="m">${esc(cap(what))}</span></span>
-  ${edit ? `<span class="add">${icon('plus')}Add</span>` : `<span class="go">${icon('go')}</span>`}</button>`;
+  ${edit ? `<span class="add">${check ? `${icon('check')}Check` : `${icon('plus')}Add`}</span>` : `<span class="go">${icon('go')}</span>`}</button>`;
 
 export async function renderTodo(page, _p, ctx) {
   const d = await ctx.read('todo_list');
@@ -30,7 +33,7 @@ export async function renderTodo(page, _p, ctx) {
           <span class="plate">${icon('site')}</span>
           <span class="nm"><span class="h3">${esc(s.name)}</span><span class="meta">${esc(s.owner.name)}</span></span>
           <span class="go">${icon('go')}</span></button>
-        ${s.blanks.length ? item('site', s.id, s.name, words(s.blanks, SITE), 'Getting in', edit) : ''}
+        ${s.blanks.length ? item('site', s.id, s.name, words(s.blanks, SITE), 'Getting in', edit, s.blanks.every((b) => b === 'address_check')) : ''}
         ${facts.map((f) => item('field', f.id, `${f.park} ${f.name}`, words(f.blanks, FIELD), fieldLabel(f.name), edit)).join('')}
         ${gear.map((f) => item('gear', f.id, `Gear: ${f.park} ${f.name}`, 'gear', fieldLabel(f.name), edit)).join('')}
       </section>`; }).join('')}</div>` : '<div class="card empty">Every field is filled in.</div>'}`;
