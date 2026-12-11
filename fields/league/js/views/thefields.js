@@ -7,6 +7,7 @@
 // database says so in field_views' can_change); everyone else reads.
 import { esc, icon, toast, sheet, closeSheet, errWords, share } from '../ui.js';
 import * as FV from '../fieldviews.js';
+import { openFieldDivisions } from './division.js';
 
 const { plural } = FV;
 
@@ -161,14 +162,19 @@ export async function renderList(page, { id: k, sub: v }, ctx) {
   const add = can && g.unk ? (sizes ? 'base' : src.edit) : null;
   // A list of one value can take more fields, and lose ones that are wrong.
   const op = can && !g.unk && !sizes ? FV.opFor(m, k, v) : null;
+  // No base pegs: nothing is recommended there, so each row opens that field's divisions to set by hand.
+  const set = can && sizes && v === 'pegs';
   const rows = list.map((f) => `<div class="lrow${fresh === f.id ? ' fresh' : ''}">
       <button class="frow" data-go="#/field/${esc(f.id)}"><span class="mk${add ? ' amber' : ''}"></span><span class="body"><span class="nm">${esc(FV.fieldName(f))}</span>
-        <span class="facts">${FV.factsLine(f, null, sizes) || 'Sizes not on file'}</span></span>${add || op ? '' : `<span class="go">${icon('go')}</span>`}</button>
+        <span class="facts">${FV.factsLine(f, null, sizes) || 'Sizes not on file'}</span></span>${add || op || set ? '' : `<span class="go">${icon('go')}</span>`}</button>
       ${add ? `<button class="addlink" data-fact="${add}" data-f="${esc(f.id)}">${icon('plus')}Add</button>` : ''}
+      ${set ? `<button class="addlink" data-act="set-divs" data-f="${esc(f.id)}">Set divisions</button>` : ''}
       ${op ? `<button class="notthis" data-act="not-this" data-f="${esc(f.id)}">${icon('x')}Not this</button>` : ''}</div>`).join('');
   const none = g.unk ? `<div class="allset">${icon('check')}${sizes ? 'Sizes known on every field' : 'All known'}</div>`
     : `<p class="empty">${op ? 'No fields on this list yet.' : 'No fields here yet.'}</p>`;
-  const chips = groups.length > 1 ? `<div class="chips scroll" role="tablist">${groups.map((x) => `<button class="chip${x.unk ? ' unk' : ''}${x.val === v ? ' on' : ''}${x.n ? '' : ' zero'}"
+  // A fact's lists switch by chips. Sizes needed and No base pegs are two different things (a size to fill in; a
+  // field set by hand), so each stands alone with its own title.
+  const chips = groups.length > 1 && !sizes ? `<div class="chips scroll" role="tablist">${groups.map((x) => `<button class="chip${x.unk ? ' unk' : ''}${x.val === v ? ' on' : ''}${x.n ? '' : ' zero'}"
       role="tab" aria-selected="${x.val === v}" data-swap="#/list/${k}/${x.val}">${esc(x.label)}<span class="n">${x.n}</span></button>`).join('')}</div>` : '';
   page.innerHTML = `<button class="back" data-back="#/overview?open=${k}">${icon('back')}Back</button>
     <div class="lhead"><div class="hello"><h1 class="big">${esc(g.title)}</h1><p class="sub">${esc(plural(list.length, 'field'))}${list.length ? ` at ${esc(plural(FV.siteCount(list), 'site'))}` : ''}</p></div>
@@ -188,6 +194,10 @@ export async function renderList(page, { id: k, sub: v }, ctx) {
     }
     const a = t.dataset.act;
     if (a === 'share') return share();
+    if (a === 'set-divs') {
+      const f = m.FBY[t.dataset.f];
+      return ctx.read('field_divisions', { field: f.id }).then((fd) => openFieldDivisions(ctx, f, fd)).catch((x) => toast(errWords(x)));
+    }
     if (a === 'add-to') return addSheet(ctx, m, op);
     if (a === 'not-this') return notThis(ctx, m, op, m.FBY[t.dataset.f]);
   });

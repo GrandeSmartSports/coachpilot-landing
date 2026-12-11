@@ -497,7 +497,7 @@ a.out { color: var(--red-ink); font-weight: 600; text-decoration: underline; tex
 .lrow { display: flex; align-items: center; border-top: 1px solid var(--line); }
 .lrow:first-child { border-top: 0; }
 .lrow > .frow { border-top: 0; flex: 1; }
-.lrow > .addlink { margin: 0; padding: 12px 14px 12px 6px; }
+.lrow > .addlink { margin: 0; padding: 12px 14px 12px 6px; flex: 0 0 auto; white-space: nowrap; }
 .lrow > .btn { margin-right: 12px; }
 .frow .facts b { color: var(--ink); font-weight: 700; }
 .frow .st { margin-top: 5px; font-size: 11.5px; }
@@ -530,10 +530,15 @@ a.out { color: var(--red-ink); font-weight: 600; text-decoration: underline; tex
 .dline dd { display: grid; gap: 6px; }
 .dline .sp { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .dline .sp > em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+/* Challenger is its own sport: its chip stands on a row of its own, set apart from the softball row above it */
+.dline .sp.solo { margin-top: 6px; }
 .dline .nolist { font-size: 13px; color: var(--muted); padding-top: 3px; }
 .pill.rec { background: var(--card-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .pill.mine { background: var(--blue-soft); color: var(--blue-ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--blue-ink) 55%, transparent); }
 .divcard .btns { margin-top: 14px; }
+/* the new screens' small buttons: 44px tall to tap */
+.addbar .btn.small, .divcard .btn.small { min-height: 44px; }
+.share { min-height: 40px; }
 .divcard .warn { align-items: center; }
 .divcard .warn .addlink { margin-left: auto; color: var(--amber-ink); }
 
@@ -541,6 +546,9 @@ a.out { color: var(--red-ink); font-weight: 600; text-decoration: underline; tex
 .shead { display: flex; align-items: flex-start; gap: 10px; }
 .shead h2 { flex: 1; min-width: 0; }
 .shead .linkbtn { padding: 4px 0 0; color: var(--red-ink); }
+/* Close and Done at a sheet's top, and a toast's Undo: a 44px square to tap, the words and the row's height unchanged */
+.shead .linkbtn, .toast .undo { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.shead .linkbtn { padding: 0 6px; margin: -10px -6px -10px 0; }
 .sheet .grp-h:first-of-type { margin-top: 8px; }
 .drow { padding: 11px 0 12px; border-top: 1px solid var(--line); }
 .grp-h + .drow { border-top: 0; padding-top: 2px; }
@@ -560,6 +568,8 @@ a.out { color: var(--red-ink); font-weight: 600; text-decoration: underline; tex
 :root.dark .seg4 button.on { background: #f6efe0; border-color: #f6efe0; color: #00013a; }
 .sfoot { position: sticky; bottom: calc(-22px - env(safe-area-inset-bottom)); margin: 6px -18px calc(-22px - env(safe-area-inset-bottom)); padding: 12px 18px calc(16px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); display: flex; gap: 8px; }
 .sfoot .btn { flex: 1; }
+/* the whole field at once, under the list (rare, so not in the footer beside Done) */
+.allrec { margin: 16px 0 4px; }
 .sheet .seg button { min-height: 44px; padding: 8px 13px; }
 .sheet .btns .btn { flex: 1; }
 .sheet .sizehint { margin: 8px 0 0; }
@@ -570,7 +580,7 @@ body.sheet-open .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)
 @media (min-width: 1100px) {
   body.sheet-open .toast { top: auto; bottom: 92px; left: 24px; transform: none; max-width: calc(50vw - 334px); animation-name: rise; }
 }
-.toast .undo { border: 0; background: none; color: #ffd38a; font-weight: 700; padding: 6px 0 6px 6px; text-decoration: underline; text-underline-offset: 2px; }
+.toast .undo { border: 0; background: none; color: #ffd38a; font-weight: 700; padding: 0 8px; margin: -11px -10px -11px -4px; text-decoration: underline; text-underline-offset: 2px; }
 :root.dark .toast .undo { color: #a40f31; }
 
 /* ---------- see all: the grid, read only ---------- */
@@ -578,6 +588,7 @@ body.sheet-open .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)
 .legend .gc { width: auto; min-width: 0; padding: 0 8px; height: 24px; margin-right: 5px; }
 .legend span { display: inline-flex; align-items: center; }
 .gridwrap { overflow: auto; max-height: 60vh; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: var(--sh-1); overscroll-behavior: contain; }
+@media (min-width: 900px) { .gridwrap { width: fit-content; max-width: 100%; } }
 table.dg { border-collapse: separate; border-spacing: 0; font-size: 12px; }
 table.dg th, table.dg td { border-bottom: 1px solid var(--line); padding: 0; }
 table.dg thead th { position: sticky; top: 0; z-index: 2; background: var(--card-2); vertical-align: bottom; }
@@ -651,6 +662,15 @@ td .gc { margin: 5px auto; }
 .editlink { flex: 0 0 auto; border: 0; background: none; color: var(--ink-2); font: 600 13px/1.4 var(--body); text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--ink-2) 40%, transparent); text-underline-offset: 3px; padding: 12px 0 12px 14px; margin: -12px 0 -12px 0; }
 .editlink:active { color: var(--ink); }
+
+/* the field page on phones: one column in the order on the way to a field (facts, open problems, Getting in,
+   Divisions, Gear); on wide screens the two columns as written (Divisions under the facts) */
+@media (max-width: 899.98px) {
+  .fcols { display: flex; flex-direction: column; margin-bottom: 12px; }
+  .fcols > div { display: contents; }
+  .fcols .fp > .card:last-child { margin-bottom: 0; }
+  .fcols .f-facts { order: 1; } .fcols .f-probs { order: 2; } .fcols .f-getin { order: 3; } .fcols .f-divs { order: 4; } .fcols .f-gear { order: 5; }
+}
 
 @media (min-width: 560px) {
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }

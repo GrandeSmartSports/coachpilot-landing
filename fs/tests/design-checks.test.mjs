@@ -1,7 +1,8 @@
 // The field master design's 137 checks (field-master-design.md, section 6, "What was checked"), ported from
 // ~/Workspace/ops/bls-field-command/plan-2026-12-05/field-master-checks/checks.mjs. Changes from the original:
 // the database is built from fs/db through the runner (not from the design files), the API role's name is the
-// FS_API_ROLE setting, the made-up league's short name reads BLSLL, and the whole run happens twice:
+// FS_API_ROLE setting, the made-up league's short name reads BLSLL, the four "propose from sizes" checks check its
+// retirement and what replaced it (207, owner's decision of Dec 11), and the whole run happens twice:
 // once with extensions in their own schema as on the hosted project, once as the design ran them.
 // Every name and data value below is made up.
 import { freshDb, reporter, API_ROLE, U } from './lib.mjs';
@@ -99,12 +100,18 @@ async function run(layout) {
   await q(`insert into fs.insurance_certs (owner_id, covers_from, covers_to, delivered_on, entered_by) values ($1,'2027-01-01','2027-06-30','2026-12-30',$2)`, [O.city, P.sched]);
   await q(`insert into fs.owner_rules (owner_id, rule, from_day, said) values ($1,'nothing_after','2027-05-27','City: nothing reservable from Fri May 28')`, [O.city]);
   ok('owner last date: May 25 offered, Jun 1 not', (await ot(F.ay1, '2027-05-25')).length > 0 && (await ot(F.ay1, '2027-06-01')).length === 0);
+  // "Propose from sizes" is retired by 207 (owner, Dec 11): divisions are recommended from the sizes on every read
+  // and a stored cell is a person's choice. Its four checks now check that it refuses and what replaced it; then the
+  // fixture stores the cells the design's propose made, so every later check runs on the design's own state.
   const pe = await err(`select fs.propose_fits($1)`, [S]);
-  ok('propose from sizes does not fail on a game field of unknown size', pe === null, pe);
-  const fits = Object.fromEntries((await q(`select f.key, ff.games from fs.field_fits ff join fs.fields f on f.id=ff.field_id`)).map(r => [r.key, r.games]));
-  ok('propose from sizes fills every empty cell', Object.keys(fits).length === 5, JSON.stringify(fits));
-  ok('propose from sizes: games only where size fits and use allows; unknown size is practice only', fits.mle === true && fits.mlw === false && fits.lj === false && fits.ay1 === true && fits.gz === false, JSON.stringify(fits));
-  ok('propose from sizes never overwrites', Number(await val(`select fs.propose_fits($1)`, [S])) === 0);
+  ok('propose from sizes is retired (207): it refuses', /not_used/.test(pe || ''), pe);
+  ok('propose from sizes is retired (207): it writes no cell', Number(await val(`select count(*) from fs.field_fits`)) === 0);
+  const rec = Object.fromEntries((await q(`select f.key, c.rec from fs.fit_cells($1) c join fs.fields f on f.id = c.field_id`, [S])).map(r => [r.key, r.rec]));
+  ok('what replaced it: games only where size fits and use allows; an unknown base size gets nothing until it is filled in',
+    rec.mle === 'both' && rec.mlw === 'p' && rec.lj === null && rec.ay1 === 'both' && rec.gz === null, JSON.stringify(rec));
+  ok('what replaced it stores nothing', Number(await val(`select count(*) from fs.field_fits`)) === 0);
+  await q(`insert into fs.field_fits (field_id, division_id, practice, games, confirmed)
+    select f.id, $1, true, f.key in ('mle','ay1'), false from fs.fields f where f.key in ('mle','mlw','lj','ay1','gz')`, [D]);
 
   // ---------- booking on top ----------
   const book = async (tok, team, field, day, start, weekly, now) => one(`select fs_api.book_practice($1,$2,$3,$4,$5,$6,$7,$8) r`, [tok, U(), team, field, day, start, weekly, now]);

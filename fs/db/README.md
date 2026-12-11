@@ -30,6 +30,13 @@ Numbered SQL files for the field scheduler's database: schema `fs` for tables, s
    (live only). A new lane A file never reads a lane B table, so a lane A file numbered below an applied lane B file
    is safe to apply later (the runner notes it).
 5. Additive only from here: new tables and functions. January's coach side changes no table in these files.
+   One exception, by the owner's decisions of Dec 11: lane B's `207_divisions.sql` drops the constraint
+   `divisions_season_id_name_key` (a name is one per sport in a season now) and replaces lane A's `fs.book_one` (008:
+   practice booking reads `fs.fit_now`, the fit that holds now, instead of requiring a stored row), `fs_api.me` (014:
+   adds `facts`) and `fs.propose_fits` (109: refuses), and lane B's `fs.check_changes` and `fs.form` (203). Any later
+   file that touches `book_one`, `me` or `propose_fits` carries 207's version forward: rebuilt from the design,
+   `book_one` would refuse every coach (`field_fits` holds people's changes only) and `me` would hide the Change
+   links. `divisions.test.mjs` checks both.
 
 ## Files
 
@@ -64,7 +71,7 @@ Numbered SQL files for the field scheduler's database: schema `fs` for tables, s
 | 204_owner_contacts.sql | owner contacts: several per owner, board side only; add and change by Scheduler and fields crew | new (owner's request, Dec 9) |
 | 205_board_pass.sql | the board pass reads: Overview, the Fields tab, To do (worked out from the field and site records), the league's policies, a site's open problems (one definition for every screen), the day each certificate was entered; reads only, functions only | new (owner's request, Dec 11) |
 | 206_getting_in.sql | To do stops asking for a site's gate and lot and its restrooms (they may never be known; optional on the site page) and lists an address on file that nobody has checked as one to check (`address_check`, as Season setup's "Missing facts" counts it); the Overview's site rows carry the site key (for its aerial picture). Replaces `fs.site_blanks` and `fs_api.league_overview` from 205; no table, no row | new (owner's word, Dec 11) |
-| 207_divisions.sql | divisions on fields (approved preview and the owner's decisions, Dec 11): divisions get `also_called` and `rubber_inches`, and a name is one per sport in a season; `fs.field_fits` keeps people's changes only (`set_by`, `set_at`; no row: the field follows the recommendation); the recommendation is worked out on every read (`fs.fit_rec`: base distance must match; games on a games field when there is no pitcher or a rubber matches; a nail down rubber matches no distance; no base pegs and an unknown base get nothing); every board member may change division fits and a field's facts and gear (`fs.my_keys`, read by the forms and the edits); reads `field_views`, `field_divisions`; changes `set_fit`, `clear_fits`, each logged with who, when, before and after. Replaces `fs.check_changes`, `fs.form` (kept as `fs.form_record`), `fs_api.me` (adds `facts`) and `fs.book_one` (practice booking reads the fit that holds now). No row written | new (owner's decisions, Dec 11) |
+| 207_divisions.sql | divisions on fields (approved preview and the owner's decisions, Dec 11): divisions get `also_called` and `rubber_inches`, and a name is one per sport in a season; `fs.field_fits` keeps people's changes only (`set_by`, `set_at`; no row: the field follows the recommendation); the recommendation is worked out on every read (`fs.fit_rec`: base distance must match; games on a games field when there is no pitcher or a rubber matches; a nail down rubber matches no distance; no base pegs and an unknown base get nothing); every board member may change division fits and a field's facts and gear (`fs.my_keys`, read by the forms and the edits); reads `field_views`, `field_divisions`; changes `set_fit`, `clear_fits`, each logged with who, when, before and after. Replaces `fs.check_changes`, `fs.form` (kept as `fs.form_record`), `fs_api.me` (adds `facts`) and `fs.book_one` (practice booking reads the fit that holds now); retires `fs.propose_fits` (refuses: `not_used`). No row written | new (owner's decisions, Dec 11) |
 
 `fs.schema_log` (which files are applied, with checksums) is made by the runner before the first file.
 
@@ -99,7 +106,7 @@ Signed in (first argument the session token; writes take a request number second
 | `league_policies` | board side | the league's policies, newest first, with where each was read |
 | `field_views` | board side | the season's divisions (sport, name, other name, base and rubber distances), the sites in use, every field in use with its facts, `why` (`sizes`, `pegs`, `nail` or empty) and per division its recommendation (`rec`) and any person's choice (`mine`: value, who, when); `can_change` |
 | `field_divisions(field)` | board side | one field: each division with `rec`, `mine`, `fit` (what holds now), who and when; `why`; the change list (fact, gear and division changes from `fs.log`, newest first); `can_change` |
-| `set_fit(field, division, choice)`, `clear_fits(field)` | every board member | choice `no`, `p`, `g`, `both` or `rec` (back to recommended); the recommended answer clears a choice; one log line per change |
+| `set_fit(field, division, choice)`, `clear_fits(field)` | every board member | choice `no`, `p`, `g`, `both` or `rec` (back to recommended); the recommended answer clears a choice; one log line per change; a division of another season is `not_found` |
 | `site_page`, `show_codes`, `report_problem`, `work_issue`, `close_field`, ... | as the design says | unchanged design calls |
 
 Board side = Scheduler, fields crew, viewer, umpire lead. Coaches, umpires and strangers get `not_allowed` on every

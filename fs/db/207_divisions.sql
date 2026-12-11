@@ -22,8 +22,8 @@
 --
 -- Replaced here: fs.check_changes and fs.form (so the forms and the edits read one list, fs.my_keys), fs_api.me (it
 -- tells the page whether this person may change field facts), fs.book_one (practice booking reads the fit that holds
--- now, recommended or chosen, instead of requiring a row). fs.propose_fits stays for the design's own checks; the
--- board never calls it (it would store every cell as a choice).
+-- now, recommended or chosen, instead of requiring a row), fs.propose_fits (109, retired: it would store every cell
+-- as a person's choice with nobody's name, and it read a nail down rubber as every distance; it now refuses).
 
 -- ---------- divisions as families see them ----------
 
@@ -65,12 +65,13 @@ create function fs.fit_of(p_practice boolean, p_games boolean) returns text lang
 $$;
 
 -- Why a field has no recommendation, or games set by hand: 'sizes' (base distance not known), 'pegs' (no base pegs:
--- every division set by hand), 'nail' (a nail down rubber and no rubber distance: games for a division with a pitcher
--- set by hand). Empty: the sizes decide everything.
+-- every division set by hand), 'nail' (a games and practice field with a nail down rubber and no rubber distance:
+-- games for a division with a pitcher set by hand; a practice only field has no games to set). Empty: the sizes
+-- decide everything.
 create function fs.fit_why(f fs.fields) returns text language sql immutable as $$
   select case when f.base_feet is null then 'sizes'
               when cardinality(f.base_feet) = 0 then 'pegs'
-              when f.rubber_nail_down and coalesce(cardinality(f.rubber_feet), 0) = 0 then 'nail' end
+              when f.rubber_nail_down and coalesce(cardinality(f.rubber_feet), 0) = 0 and f.use = 'game_practice' then 'nail' end
 $$;
 
 -- The recommendation for one field and one division: 'both' (games and practice), 'p' (practice only), 'no', or empty
@@ -145,6 +146,14 @@ exception
   when exclusion_violation then
     if sqlerrm like '%one_place_at_a_time%' then raise exception 'team_busy'; end if;
     raise exception 'not_open';                                -- someone else took it in the same instant
+end $$;
+
+-- "Propose from sizes" (109, replaced): retired. Since 207 a row in fs.field_fits is a person's choice, so filling
+-- every empty cell would freeze every field as "Changed" by nobody, and it read a nail down rubber as every pitched
+-- distance (owner, Dec 11: its own category). The recommendation is worked out on every read instead (fs.fit_rec).
+create or replace function fs.propose_fits(p_season uuid) returns int language plpgsql as $$
+begin
+  raise exception 'not_used';
 end $$;
 
 -- ---------- who may change what ----------
@@ -308,6 +317,9 @@ begin
   if not found then raise exception 'not_found'; end if;
   select * into d from fs.divisions where id = p_division;
   if not found then raise exception 'not_found'; end if;
+  -- only this season's divisions: every read and clear_fits look at this season alone (a page left open over a
+  -- season change could otherwise save a choice nobody sees)
+  if d.season_id is distinct from fs.current_season() then raise exception 'not_found'; end if;
   v_rec := fs.fit_rec(f, d);
   select fs.fit_of(ff.practice, ff.games) into v_was from fs.field_fits ff where ff.field_id = p_field and ff.division_id = p_division;
   v_mine := case when p_choice = 'rec' or p_choice = v_rec then null else p_choice end;

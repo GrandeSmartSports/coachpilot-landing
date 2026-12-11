@@ -174,8 +174,9 @@ export const rubberWords = (d) => `${d.rubber_feet} ft${d.rubber_inches ? ` ${d.
 export const sizeWords = (d) => [`${d.base_feet} ft bases`, d.rubber_feet ? `${rubberWords(d)} rubber` : 'No pitcher'];
 export const sizeLine = (d) => `${d.base_feet} ft bases, ${d.rubber_feet ? `${rubberWords(d)} rubber` : 'no pitcher'}`;
 export const sizeShort = (d) => (d.rubber_feet ? `${d.base_feet}/${d.rubber_feet} ft` : `${d.base_feet} ft bases`);
-export const CHW = { no: 'no', p: 'practice only', g: 'games only', both: 'games and practice' };
-// A division on a field in words: 'practice only', 'no', or 'not set' (nothing recommended and nobody has chosen).
+// 'no' reads 'not here': a division that does not play on a field, never a bare No that reads like a refusal.
+export const CHW = { no: 'not here', p: 'practice only', g: 'games only', both: 'games and practice' };
+// A division on a field in words: 'practice only', 'not here', or 'not set' (nothing recommended and nobody has chosen).
 export const divWords = (f, d) => { const v = eff(f, d); return v == null ? 'not set' : CHW[v]; };
 export const divNow = (f, d) => { const v = eff(f, d), x = mine(f, d); return v == null ? (needSizes(f) ? 'Sizes needed first' : 'Set by hand') : cap(CHW[v]) + (x ? `, ${low(byWho(x))}` : ''); };
 
@@ -351,8 +352,16 @@ const STATE = { yes: 'yes', no: 'no', shared: 'shared', unknown: 'not known' };
 export function changeWords(c) {
   const b = c.before || {}, a = c.after || {};
   if (c.action === 'fit_set') {
-    const w = (x) => (x.fit == null ? 'not set' : CHW[x.fit]);
-    return a.set ? `${c.division}: ${w(b)} to ${w(a)}` : `${c.division}: back to recommended, ${w(a)}`;
+    // A choice: what it is now and what it was ('Baseball Tee Ball: now games and practice (was not here)'). Taking a
+    // division off says so; a first choice where nothing was set (no base pegs) is "set to". Back to recommended says
+    // what that is; on a field with nothing recommended (no base pegs) it is "cleared".
+    const w = (x) => CHW[x.fit];
+    if (a.set) {
+      if (b.fit == null) return `${c.division}: set to ${w(a)}`;
+      if (a.fit === 'no') return `${c.division}: taken off (was ${w(b)})`;
+      return `${c.division}: now ${w(a)} (was ${w(b)})`;
+    }
+    return a.fit == null ? `${c.division}: cleared` : `${c.division}: back to recommended, ${w(a)}`;
   }
   if (c.action === 'gear_edited') {
     const bits = [a.state ? STATE[a.state] : null, a.qty != null ? String(a.qty) : null, a.kept_in || null].filter(Boolean);

@@ -1,7 +1,8 @@
 // The Field page, board side: name, site and owner; the field's facts, each with Change (or Add when blank) for board
 // members, who may fill in and fix a field's facts and gear (owner, Dec 11); who changed it last, a tap for every
 // change; getting in (from its site: the address and Directions first, so they show on the first screen on the way
-// to a field, then its aerial picture); its Divisions (recommended from the sizes, changed only where wrong); gear;
+// to a field, then its aerial picture); its Divisions (recommended from the sizes, changed only where wrong; under
+// the facts on wide screens, under Getting in on phones); gear;
 // open problems when there are any; Edit field for the Scheduler and the crew. A blank fact says "Add" to people who
 // may change it and "Not on file" to everyone else. Requests, needs and insurance are not here: they live on Season
 // setup and in the owner's Paperwork. The field's notes (copied from the sheet, often status that goes stale) wait in
@@ -105,10 +106,12 @@ export async function renderField(page, { id }, ctx) {
   seen.field = { f: fv, fd };
   const closed = (si.fields.find((x) => x.id === f.id) || {}).closed;
   const problems = sp.problems.filter((p) => !p.field || p.field === f.id);
+  // Wide screens: facts, open problems and Divisions on the left; Getting in and Gear on the right. Phones read one
+  // column in the order a person on the way needs it: facts, open problems, Getting in, Divisions, Gear (app.css).
   page.innerHTML = `
     <button class="back" data-back="#/fields">${icon('back')}Back</button>
-    <div class="cols"><div>
-      <section class="card lift">
+    <div class="cols fcols"><div>
+      <div class="fp f-facts"><section class="card lift">
         <h1 class="big">${esc(f.park)} ${esc(f.name)}</h1>
         <div class="sub links"><button class="inlink" data-go="#/site/${esc(f.site.id)}">${esc(f.site.name)}</button>
           <button class="inlink" data-go="#/owner/${esc(f.owner.id)}">${esc(f.owner.name)}</button>${f.active ? '' : ' <span class="nof">Not in use</span>'}</div>
@@ -116,16 +119,16 @@ export async function renderField(page, { id }, ctx) {
         <div id="facts">${factsList(f, edit, { change: facts })}</div>
         ${edit || facts ? `<div class="btns">${edit ? '<button class="btn small" id="edit">Edit field</button>' : ''}${facts ? '<button class="btn small ghost" id="gear">Edit gear</button>' : ''}</div>` : ''}
         ${lastLine(fd)}
-      </section>
-      ${problems.length ? `<h2 class="sec">Open problems<span class="n">${problems.length}</span></h2><div class="card">${problemList(problems, sp.today)}</div>` : ''}
+      </section></div>
+      ${problems.length ? `<div class="fp f-probs"><h2 class="sec">Open problems<span class="n">${problems.length}</span></h2><div class="card">${problemList(problems, sp.today)}</div></div>` : ''}
+      <div class="fp f-divs"><h2 class="sec" id="divisions">Divisions</h2>
+      ${divisionsCard(fv, fd)}</div>
     </div><div>
-      <h2 class="sec">Getting in</h2>
-      <div class="card getin">${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}${aerialFigure(f.site.key, f.site.name)}</div>
-      <h2 class="sec" id="divisions">Divisions</h2>
-      ${divisionsCard(fv, fd)}
-      <h2 class="sec">Gear</h2>
+      <div class="fp f-getin"><h2 class="sec">Getting in</h2>
+      <div class="card getin">${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}${aerialFigure(f.site.key, f.site.name)}</div></div>
+      <div class="fp f-gear"><h2 class="sec">Gear</h2>
       <div class="card" id="gearlist">${f.gear.filter((g) => g.state !== 'unknown').map((g) => `<div class="listrow"><span class="body"><span class="t">${esc(g.text)}</span></span></div>`).join('')
-        || `<p class="sub">${blank(facts, 'gear')}</p>`}</div>
+        || `<p class="sub">${blank(facts, 'gear')}</p>`}</div></div>
     </div></div>
     ${f.notes ? `<details class="fold" id="notes">
       <summary><span class="ic">${icon('paper')}</span><span class="body"><span class="t">Notes</span><span class="m">${esc(notesDate(f.changes))}</span></span><span class="go">${icon('down')}</span></summary>

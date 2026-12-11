@@ -58,26 +58,38 @@ styles from the preview's `final.css` at the end of `app.css`. Database: `fs/db/
 - **Lists:** chips with counts (every distance has one, 43 ft at 0 dimmed), Share, "Add a field" (search by site, one
   plain confirm saying what changes, Undo) and "Not this" on every row of a one value list; Add on every row of a Not
   known list (and of Sizes needed). Surface and games or practice are always on file (the database keeps one), so
-  their Not known lists say "Known on all 36 fields" and have no "Not known" answer.
+  their Not known lists say "Known on all 36 fields" and have no "Not known" answer. Sizes needed and No base pegs are
+  two lists with no chip row between them (a size to fill in is not a field set by hand); each No base pegs row has
+  "Set divisions", which opens that field's divisions.
 - **Divisions:** recommended from the sizes on every read by the database (`fs.fit_rec`), never stored, never
   confirmed. A person's No, Practice, Games or Both for one field and one division is stored with who and when and
   stays through size changes; picking the recommended answer, Put back and Back to recommended clear it. A nail down
   rubber is its own category: it matches no division's rubber, so with no distance on file a division with a pitcher
-  is practice only there and the field's card says "Nail down rubber: games set by hand"; a field with distances too
-  uses them. No base pegs: nothing recommended, "No base pegs: divisions set by hand".
+  is practice only there and a games and practice field's card says "Nail down rubber: games set by hand" (a practice
+  only field has no games to set, so it says nothing); a field with distances too uses them. No base pegs: nothing
+  recommended, "No base pegs: divisions set by hand", and every "back to recommended" there is "Clear" instead.
+  `fs.propose_fits` (109) is retired by 207: it refuses ("not_used").
 - **Division page:** sizes, "Plays on N fields, games on M" (its two lists added up), Games here and Practice only
-  here, each with Add a field and Not this (on Games it asks No or Practice only), Taken off with Put back, a link to
-  the size's list when no field has the division's rubber (softball Juniors, 43 ft), Sizes needed.
+  here, each with Add a field and Not this (on Games it asks No or Practice only), Taken off with Put back (Clear on a
+  no pegs field), a link to the size's list when no field has the division's rubber (softball Juniors, 43 ft), Sizes
+  needed.
 - **Field page:** each fact with Change (Add when blank), opening that fact's sheet; the toast says what moved
   ("Saved. Softball Majors now games and practice."); "Changed today by <name>" and a tap for the change list (from the
-  stored history); the Divisions card (Games and Practice only chips, Taken off, "N changes by <name>", Change: every
-  division with No, Practice, Games, Both, the recommended answer labelled, a tap saves at once, Back to recommended
-  for one or the whole field). Getting in still opens with the address and Directions. Edit field (all the facts,
-  notes and the rest) stays with the Scheduler and the crew; Edit gear is for every board member.
+  stored history); the Divisions card (Games and Practice only chips, Challenger on a row of its own, Taken off, "N
+  changes by <name>", Change: every division with No, Practice, Games, Both, the recommended answer labelled, a tap
+  saves at once, Back to recommended for one, "All back to recommended" under the list for the whole field, "Clear"
+  and "Clear all" on a no pegs field). Changes read as what is now and what was: "Baseball Tee Ball: now games and
+  practice (was not here)", "Baseball Juniors: taken off (was games and practice)", "set to practice only" where
+  nothing was set; the add list says "Not here", never a bare "No". Getting in still opens with the address and
+  Directions. On phones the Divisions card is under Getting in; on wide screens under the facts. Edit field (all the
+  facts, notes and the rest) stays with the Scheduler and the crew; Edit gear is for every board member.
 - **Who may change:** every board member (Scheduler, crew, viewer, umpire lead) may change division fits, a field's
   facts and its gear; To do offers them Add on field and gear items. Owners, requests, insurance and contacts as
   before; a site's getting in stays with the crew and the Scheduler.
 - **Undo:** a change of its own through the same call, saved with who and when; a later change takes an Undo away.
+- **Back:** the phone's Back closes an open sheet and stays on the page (opening a sheet adds one history step, as
+  the full size picture does); a step back to a page lands where it was left (each page's scroll place is kept by its
+  link); a step forward starts at the top. Close, Done and Undo are 44px squares to tap.
 
 ## Site locations and pictures (Dec 11)
 

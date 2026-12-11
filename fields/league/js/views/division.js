@@ -25,9 +25,10 @@ export async function renderDivision(page, { id }, ctx) {
   const pick = (test) => FV.sorted(m, m.fields.filter((f) => test(f, d)));
   const games = pick(FV.onGames), prac = pick(FV.onPracticeOnly), off = pick(FV.takenOff);
   // One row: the field, its sizes (the division's own distances in bold), a mark if a person changed it, Not this.
+  // Taken off: Put back (back to what the sizes say); on a field with no base pegs nothing is recommended, so Clear.
   const row = (f, v) => `<div class="lrow"><button class="frow" data-go="#/field/${esc(f.id)}"><span class="body"><span class="nm">${esc(FV.fieldName(f))}</span>
       <span class="facts">${FV.factsLine(f, d) || 'Sizes not on file'}</span>${whoTag(FV.mine(f, d))}</span></button>
-      ${!can ? '' : v === 'off' ? `<button class="notthis" data-act="put-back" data-f="${esc(f.id)}">${icon('back')}Put back</button>`
+      ${!can ? '' : v === 'off' ? `<button class="notthis" data-act="put-back" data-f="${esc(f.id)}">${icon('back')}${FV.noPegs(f) ? 'Clear' : 'Put back'}</button>`
         : `<button class="notthis" data-act="not-this" data-v="${v}" data-f="${esc(f.id)}">${icon('x')}Not this</button>`}</div>`;
   const block = (title, list, v, empty) => `<h2 class="sec">${title}<span class="n">${list.length}</span></h2>
     ${v === 'off' || !can ? '' : `<div class="addbar"><button class="btn small addf" data-act="add-to" data-v="${v}">${icon('plus')}Add a field</button></div>`}
@@ -58,7 +59,8 @@ export async function renderDivision(page, { id }, ctx) {
     if (a === 'add-to') return addSheet(ctx, m, FV.opFor(m, `div-${d.id}`, t.dataset.v));
     if (a === 'not-this') return notThis(ctx, m, FV.opFor(m, `div-${d.id}`, t.dataset.v), f);
     if (a === 'put-back') {
-      return saveFit(ctx, f, d, 'rec', { text: `${FV.fieldName(f)} back to recommended for ${FV.dname(d)}` }).catch((x) => toast(errWords(x)));
+      const text = FV.noPegs(f) ? `${FV.fieldName(f)}: ${FV.dname(d)} cleared` : `${FV.fieldName(f)} back to recommended for ${FV.dname(d)}`;
+      return saveFit(ctx, f, d, 'rec', { text }).catch((x) => toast(errWords(x)));
     }
   });
 }
@@ -112,7 +114,8 @@ export function divisionsCard(f, fd) {
   const chips = (ds) => (!ds.length ? '<span class="nolist">None</span>' : FV.SPORTS.map(([sp, w]) => {
     const xs = ds.filter((d) => d.sport === sp);
     if (!xs.length) return '';
-    return `<div class="sp">${sp === 'challenger' ? '' : `<em>${w}</em>`}${xs.map((d) => {
+    // Challenger is its own sport and its chip says so: it stands on a row of its own, set apart, never under Softball.
+    return `<div class="sp${sp === 'challenger' ? ' solo' : ''}">${sp === 'challenger' ? '' : `<em>${w}</em>`}${xs.map((d) => {
       const x = FV.mine(f, d);
       return `<span class="pill ${x ? 'mine' : 'rec'}"${x ? ` title="${esc(FV.byWho(x))}"` : ''}>${esc(d.name)}</span>`;
     }).join('')}</div>`;
@@ -139,8 +142,9 @@ export function divisionsCard(f, fd) {
 }
 
 // Each division with No, Practice, Games or Both. The recommended answer has a small label under it; a person's choice
-// shows who, with Back to recommended. A tap saves at once (and takes away an Undo still showing: it can never reach
-// past this change); the page under the sheet follows.
+// shows who, with Back to recommended (Clear where nothing is recommended: no base pegs). A tap saves at once (and
+// takes away an Undo still showing: it can never reach past this change); the page under the sheet follows. Under the
+// list, one button for the whole field: All back to recommended (Clear all on a no pegs field); Done stays in view.
 const DIVANS = [['no', 'No'], ['p', 'Practice'], ['g', 'Games'], ['both', 'Both']];
 export function openFieldDivisions(ctx, facts, fd0) {
   let fd = fd0, f = FV.fieldOf(fd, facts), busy = false;
@@ -164,7 +168,8 @@ export function openFieldDivisions(ctx, facts, fd0) {
               ${x ? `<button class="linkbtn backrec" data-unset="${esc(d.id)}">${r ? 'Back to recommended' : 'Clear'}</button>` : ''}</div>`;
           }).join('')}`;
         }).join('')}
-        <div class="sfoot">${ch.length ? '<button class="btn ghost" data-act="unset-field">Back to recommended</button>' : ''}<button class="btn" data-close="1">Done</button></div>`;
+        ${ch.length ? `<div class="allrec"><button class="btn ghost wide" data-act="unset-field">${FV.noPegs(f) ? 'Clear all' : 'All back to recommended'}</button></div>` : ''}
+        <div class="sfoot"><button class="btn" data-close="1">Done</button></div>`;
     };
     const again = async () => {
       fd = await ctx.read('field_divisions', { field: f.id });
@@ -196,7 +201,7 @@ export function openFieldDivisions(ctx, facts, fd0) {
           const had = FV.changedOn(f, fd.divisions).map((d) => [d.id, FV.mine(f, d).v]);
           await ctx.write('clear_fits', { field: f.id }, null);
           await again();
-          toast(`${FV.fieldName(f)} back to recommended`, { undo: async () => {
+          toast(FV.noPegs(f) ? `${FV.fieldName(f)}: divisions cleared` : `${FV.fieldName(f)}: all back to recommended`, { undo: async () => {
             for (const [d, v] of had) await ctx.write('set_fit', { field: f.id, division: d, choice: v }, null);
             if (el.isConnected) await again(); else await ctx.refresh();
             toast('Changed back');

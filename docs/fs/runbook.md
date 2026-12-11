@@ -57,8 +57,9 @@ page, To do, Season setup and More. So, after the owner's dated OK:
    gate and restrooms and with each address nobody has checked, the Overview's site rows with their key). 207 adds two
    columns to `fs.divisions` (`also_called`, `rubber_inches`) and two to `fs.field_fits` (`set_by`, `set_at`), makes a
    division name one per sport in a season, and adds the recommendation, the reads and the changes; it replaces
-   `fs.check_changes`, `fs.form` (renamed `fs.form_record`, wrapped), `fs_api.me` and `fs.book_one`. It writes no row.
-   From then on every board member may change division fits and a field's facts and gear.
+   `fs.check_changes`, `fs.form` (renamed `fs.form_record`, wrapped), `fs_api.me` and `fs.book_one`, and retires
+   `fs.propose_fits` (it now refuses). It writes no row. From then on every board member may change division fits and
+   a field's facts and gear.
 2. **Function:** `scripts/fs-deploy.sh --ok "..."`. Redeploys `fs-api` with the new calls in `calls.ts`. Its test step
    runs the phone walk (`fs/tests/pages.smoke.mjs`), which picks a playwright-core with an installed browser from the
    npx cache by itself (`FS_PLAYWRIGHT` chooses one). The page now live keeps working on the new function: every call
@@ -72,6 +73,16 @@ page, To do, Season setup and More. So, after the owner's dated OK:
 its signature, so a list approved before Dec 11 (evening) no longer matches: make the dry run again for the owner's
 OK, then the live write as in "Go live, in order", step 4 (Import). Until it runs, the Divisions row reads "None on file for this season
 yet".
+
+**Never fill `fs.field_fits` by hand or by script.** After 207 a row there is one person's choice for one field and
+one division, so a bulk fill would freeze every field as "Changed" by nobody and stop it following its sizes. That is
+why 207 makes `fs.propose_fits` refuse. If rows with no `set_by` ever appear on the live database, list them first
+(`select * from fs.field_fits where set_by is null`), then, with the owner's OK, delete them and run a backup.
+
+**Bookings and divisions (January):** a coach books practice only where the division plays now (a person's choice,
+else the recommendation). The 3 fields with no base pegs (Lake Jane, Sprouts Holler, Cedar View) and the 6 fields
+whose base size is not known take no practice bookings until a board member sets their divisions or adds the base
+size. Check both lists on Overview, Divisions, before booking opens.
 
 Rollback: revert the merge on main and push. The old page works on the new function and database (205 only adds
 functions; 206 only adds a key to the Overview's site rows and changes which getting-in facts To do asks for; 207's

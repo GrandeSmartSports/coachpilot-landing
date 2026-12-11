@@ -5,7 +5,7 @@
 // Pages draw only the buttons each read allows; the database decides who may change what.
 import { call, session, onSignedOut } from './api.js';
 import { LOGO } from './config.js';
-import { esc, icon, toast, errWords, timeWords, closeSheet, nav } from './ui.js';
+import { esc, icon, toast, errWords, timeWords, closeSheet, nav, sheetOnTop } from './ui.js';
 import { renderSignIn } from './views/signin.js';
 import { renderOverview } from './views/overview.js';
 import { renderFields } from './views/fields.js';
@@ -47,10 +47,21 @@ function parseHash() {
   return { view: VIEWS[view] ? view : 'overview', id: id || null, sub: sub || null, q: Object.fromEntries(new URLSearchParams(query)) };
 }
 
+// A sheet's history step on top (a sheet is open) is replaced by the new page, so Back from there skips the closed
+// sheet and returns to the page it was over.
 export function go(hash) {
   if (location.hash === hash) route();
+  else if (sheetOnTop()) location.replace(hash);
   else location.hash = hash;
 }
+
+// Back lands where the page was left: each page's scroll place is kept by its link when the page is left, and a step
+// back (the page's Back or the phone's) returns to it. A step forward starts at the top. The page sets every scroll
+// place itself, the browser none.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+const scrollAt = {};
+let shown = null;                                              // the link of the page on screen
+let stepBack = false;                                          // the move now under way is a step back
 
 function shell() {
   app.innerHTML = `
@@ -87,7 +98,7 @@ function ctx(main) {
     // Another view of the same list (a chip): the link changes, no step is added to Back.
     swap: (hash) => { nav.replaced(hash); location.replace(hash); },
     // The link changed in place (a row opened on Overview): Back still knows where it is.
-    replaced: (hash) => nav.replaced(hash),
+    replaced: (hash) => { nav.replaced(hash); shown = hash; },
     async read(name, args) {
       const r = await call(name, args);
       const asof = document.getElementById('asof');
@@ -117,6 +128,8 @@ async function route(keepScroll = false, keepSheet = false) {
   app.querySelectorAll('nav.tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   const main = document.getElementById('main');
   const y = window.scrollY;
+  const back = stepBack;
+  stepBack = false;
   const n = ++routing;
   if (!keepScroll) main.innerHTML = '<div class="loading">Loading</div>';
   try {
@@ -125,7 +138,8 @@ async function route(keepScroll = false, keepSheet = false) {
     await VIEWS[view](page, { id, sub, q, again: keepScroll }, ctx(main));
     if (n !== routing) return;
     main.replaceChildren(page);
-    window.scrollTo(0, keepScroll ? y : 0);
+    window.scrollTo(0, keepScroll ? y : back ? (scrollAt[location.hash] || 0) : 0);
+    shown = location.hash;
   } catch (e) {
     if (n !== routing) return;
     if (e.message === 'sign_in') return;
@@ -165,6 +179,10 @@ function signedIn() {
 onSignedOut(() => { me = null; renderSignIn(app, signedIn); });
 export function signOut() { me = null; session.clear(); renderSignIn(app, signedIn); }
 
-window.addEventListener('hashchange', () => { nav.moved(location.hash); route(); });
+window.addEventListener('hashchange', () => {
+  if (shown) scrollAt[shown] = window.scrollY;
+  stepBack = nav.moved(location.hash) === 'back';
+  route();
+});
 nav.moved(location.hash);
 route();

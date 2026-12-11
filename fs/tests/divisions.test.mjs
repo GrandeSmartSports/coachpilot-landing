@@ -57,6 +57,7 @@ const F = {
   ay4: await field('ay4', 'Four', { base: '{60}', rubber: '{35}' }),                              // Allan Yorke 4
   nail: await field('nail', 'Nail', { base: '{60}', rubber: '{}', nail: true }),                  // nail down, no distance
   nailnull: await field('nailnull', 'Nail Two', { base: '{60}', nail: true }),                    // nail down, rubber column empty
+  nailprac: await field('nailprac', 'Nail Practice', { base: '{60}', rubber: '{}', nail: true, use: 'practice' }), // nail down, practice only (Bonney Lake Elementary South)
   naildist: await field('naildist', 'Back', { base: '{60,70,80}', rubber: '{54}', nail: true }), // 54 ft or nail down (Lakeridge Back)
   nail46: await field('nail46', 'Nail Six', { base: '{60}', rubber: '{46}', nail: true }),        // a real distance and nail down
   pegs: await field('pegs', 'Pegs', { base: '{}', rubber: '{35}', use: 'practice' }),            // no base pegs (Lake Jane)
@@ -88,6 +89,8 @@ ok('base distance not known: nothing recommended until it is filled in', Object.
 const why = Object.fromEntries((await q(`select f.key, fs.fit_why(f) w from fs.fields f`)).map((r) => [r.key, r.w]));
 ok('why: sizes needed, no pegs, nail down games by hand; a nail down field with a distance is not', why.sizes === 'sizes' && why.pegs === 'pegs'
   && why.nail === 'nail' && why.nailnull === 'nail' && why.naildist === null && why.nail46 === null && why.ay1 === null, JSON.stringify(why));
+ok('why: a practice only nail down field has no games to set by hand (nothing to say), and plays practice where the base fits',
+  why.nailprac === null && await only(F.nailprac, 'b-Tee Ball:p b-Coach Pitch:p b-AA:p b-AAA:p b-Majors:p s-Coach Pitch:p s-AA:p s-AAA:p s-Majors:p s-Juniors:p c-Challenger:p'), JSON.stringify(why));
 const blanks = Object.fromEntries((await q(`select f.key, fs.field_blanks(f.id) b from fs.fields f`)).map((r) => [r.key, r.b]));
 ok('a nail down rubber is known: never "rubber not known" on To do; no pegs is known: never a base blank',
   !blanks.nail.includes('rubber_feet') && !blanks.nailnull.includes('rubber_feet') && !blanks.pegs.includes('base_feet') && blanks.sizes.includes('base_feet'), JSON.stringify(blanks));
@@ -95,7 +98,7 @@ ok('nothing is stored: field_fits is empty after every read', +(await val(`selec
 
 // ---------- the reads ----------
 const fv = await call('field_views', T.viewer, NOW);
-ok('field_views: the fields in use only (not a field out of use, nor one at a site out of use)', fv.fields.length === 11
+ok('field_views: the fields in use only (not a field out of use, nor one at a site out of use)', fv.fields.length === 12
   && !fv.fields.some((f) => ['gone', 'oldsite'].includes(f.key)) && fv.sites.length === 1);
 ok('field_views: the season and its divisions in the board\'s order, with the other name and the inches', fv.season.name === 'Spring 2027'
   && fv.divisions.map((d) => d.sport[0] + d.name).join() === DIVS.map(([s, n]) => s[0] + n).join()
@@ -156,6 +159,12 @@ const same = await write('set_fit', T.viewer, F.ay4, D['s-Majors'], 'both');
 ok('picking what already holds changes nothing and logs nothing', same.changed === false
   && +(await val(`select count(*) from fs.log where action = 'fit_set'`)) === 4);
 ok('a choice word the database does not know is refused', (await attempt('set_fit', T.viewer, F.ay4, D['s-Majors'], 'maybe'))?.includes('bad_value'));
+// a division of another season (a page left open over a season change): refused, nothing stored, nothing logged
+const S0 = await val(`insert into fs.seasons (name, first_day, last_day, status) values ('Fall 2026','2026-08-15','2026-11-01','archived') returning id`);
+const D0 = await val(`insert into fs.divisions (season_id, sport, name, base_feet) values ($1,'baseball','Majors',60) returning id`, [S0]);
+const fitsBefore = +(await val(`select count(*) from fs.field_fits`)), logBefore = +(await val(`select count(*) from fs.log where action = 'fit_set'`));
+ok('a division of another season is not found: no choice stored, no log line', (await attempt('set_fit', T.viewer, F.ay4, D0, 'no'))?.includes('not_found')
+  && +(await val(`select count(*) from fs.field_fits`)) === fitsBefore && +(await val(`select count(*) from fs.log where action = 'fit_set'`)) === logBefore);
 
 // set by hand: no pegs; games by hand: nail down
 await write('set_fit', T.viewer, F.pegs, D['b-Tee Ball'], 'p');
@@ -173,9 +182,19 @@ ok('the field\'s change list: fact and division changes, newest first, each with
   && fd.changes[0].action === 'fit_set' && fd.changes[0].by === 'Viewer Person' && !!fd.changes[0].at && !!fd.changes[0].on
   && fd.changes.some((c) => c.action === 'field_edited' && c.by === 'Umplead Person' && c.after.rubber_feet.join() === '35,40')
   && fd.changes[fd.changes.length - 1].division === 'Softball Majors', JSON.stringify(fd.changes.map((c) => [c.action, c.by, c.division])));
-ok('the page words each change from the history', FV.changeWords(fd.changes.find((c) => c.action === 'field_edited')) === 'Rubber: 35 ft to 35, 40 ft'
-  && FV.changeWords({ action: 'fit_set', division: 'Softball Majors', before: { fit: 'p', set: false }, after: { fit: 'no', set: true } }) === 'Softball Majors: practice only to no'
-  && FV.changeWords({ action: 'fit_set', division: 'Softball Majors', before: { fit: 'no', set: true }, after: { fit: 'both', set: false } }) === 'Softball Majors: back to recommended, games and practice');
+const cw = (division, before, after) => FV.changeWords({ action: 'fit_set', division, before, after });
+const cwOk = [
+  [cw('Softball Majors', { fit: 'p', set: false }, { fit: 'no', set: true }), 'Softball Majors: taken off (was practice only)'],
+  [cw('Baseball Tee Ball', { fit: 'no', set: false }, { fit: 'both', set: true }), 'Baseball Tee Ball: now games and practice (was not here)'],
+  [cw('Baseball AA', { fit: 'p', set: false }, { fit: 'g', set: true }), 'Baseball AA: now games only (was practice only)'],
+  [cw('Baseball Tee Ball', { fit: null, set: false }, { fit: 'p', set: true }), 'Baseball Tee Ball: set to practice only'],
+  [cw('Baseball Tee Ball', { fit: null, set: false }, { fit: 'no', set: true }), 'Baseball Tee Ball: set to not here'],
+  [cw('Softball Majors', { fit: 'no', set: true }, { fit: 'both', set: false }), 'Softball Majors: back to recommended, games and practice'],
+  [cw('Softball Majors', { fit: 'both', set: true }, { fit: 'no', set: false }), 'Softball Majors: back to recommended, not here'],
+  [cw('Baseball Tee Ball', { fit: 'p', set: true }, { fit: null, set: false }), 'Baseball Tee Ball: cleared'],
+].filter(([got, want]) => got !== want);
+ok('the page words each change from the history ("not here" and "not set" have their own words; no pegs clears)',
+  FV.changeWords(fd.changes.find((c) => c.action === 'field_edited')) === 'Rubber: 35 ft to 35, 40 ft' && cwOk.length === 0, JSON.stringify(cwOk));
 ok('the page still agrees with the database after the changes', agree(await call('field_views', T.crew, NOW), await liveCells()).length === 0);
 
 // a person's choice shows on the reads with who and when
@@ -274,7 +293,10 @@ if (layout !== 'hosted' || process.env.FS_PG17_HOST || !Object.values(SOURCES).e
     (await at('bonney-lake-elementary-north'))['s-Majors'] === 'p' && (await at('bonney-lake-elementary-north'))['b-Tee Ball'] === 'both'
     && (await at('lakeridge-middle-school-70-back'))['b-50/70'] === 'p');
   const why2 = Object.fromEntries((await rq2(`select fs.fit_why(f) w, count(*)::int n from fs.fields f join fs.sites s on s.id = f.site_id where f.active and s.active group by 1`)).map((r) => [r.w, r.n]));
-  ok('real import: 6 fields need sizes first, 3 have no base pegs (set by hand), 2 nail down games by hand', why2.sizes === 6 && why2.pegs === 3 && why2.nail === 2, JSON.stringify(why2));
+  ok('real import: 6 fields need sizes first, 3 have no base pegs (set by hand), 1 nail down games by hand', why2.sizes === 6 && why2.pegs === 3 && why2.nail === 1, JSON.stringify(why2));
+  ok('real import: Bonney Lake Elementary South (practice only, nail down) has no games set by hand; North (games) does',
+    (await rq2(`select fs.fit_why(f) w from fs.fields f where key = 'bonney-lake-elementary-south'`))[0].w === null
+    && (await rq2(`select fs.fit_why(f) w from fs.fields f where key = 'bonney-lake-elementary-north'`))[0].w === 'nail');
   ok('real import: Lake Jane, Sprouts Holler and Cedar View are the no pegs fields', (await rq2(`select string_agg(f.key, ' ' order by f.key) k from fs.fields f where fs.fit_why(f) = 'pegs' and f.active`))[0].k
     === 'cedar-view-park-grass lake-jane-park-lake-jane-estates-hoa sprouts-holler-park-tehaleh-hoa');
   ok('real import: the page\'s model agrees with the database on every cell', agree(await rcall('field_views', tok), rows0).length === 0, agree(await rcall('field_views', tok), rows0).slice(0, 5).join('; '));

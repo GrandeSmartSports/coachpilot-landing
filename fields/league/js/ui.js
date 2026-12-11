@@ -121,11 +121,38 @@ export function dropUndo() {
   if (t && t.querySelector('.undo')) { t.remove(); clearTimeout(toastTimer); }
 }
 
+// The phone's Back closes a sheet and stays on the page, as it does the full size picture: opening a sheet adds one
+// step to the history (the same link), so Back takes that step and the sheet closes. Closing it any other way (Done,
+// Cancel, a save, a tap outside, Escape) takes the step back too, so Back never needs a second press. A sheet opened
+// in place of another keeps the step. A move to another page leaves the history alone (its own step is on top).
+let stepped = false;                                           // the sheet open now added a history step
+export const sheetOnTop = () => !!history.state?.sheet;
+const takeStep = () => {
+  if (!stepped) return;
+  stepped = false;
+  if (sheetOnTop()) history.back();
+};
+// (the tests also load this module outside a browser, where there is no window)
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => {
+  if (!stepped || sheetOnTop()) return;
+  stepped = false;
+  document.querySelector('.scrim:not(.viewer)')?.dispatchEvent(new Event('back'));
+});
+// Whatever is over the page goes, with no change to the history. It hears "dismiss" first, so it can let go of its
+// listeners.
+const dropOver = () => {
+  const s = document.querySelector('.scrim');
+  if (s) { s.dispatchEvent(new Event('dismiss')); s.remove(); }
+};
+
 // A bottom sheet. build(el, close) fills it and wires its buttons. A toast still showing goes first, so it never
 // sits over the sheet's Save button.
-// onClose runs when the person closes it (a button, a tap outside, Escape); a move to another page closes it without.
+// onClose runs when the person closes it (a button, a tap outside, Escape, the phone's Back); a move to another page
+// closes it without.
 export function sheet(build, { onClose } = {}) {
-  closeSheet();
+  const keep = stepped && sheetOnTop();
+  dropOver();
+  if (!keep) stepped = false;
   clearTimeout(toastTimer);
   document.querySelector('.toast')?.remove();
   const scrim = document.createElement('div');
@@ -133,25 +160,35 @@ export function sheet(build, { onClose } = {}) {
   scrim.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div><div class="in"></div></div>';
   const esc = (e) => { if (e.key === 'Escape') close(); };
   const gone = () => { document.removeEventListener('keydown', esc); document.body.classList.remove('sheet-open'); };
-  const close = () => {
-    if (!scrim.isConnected) return;
+  const shut = () => {
+    if (!scrim.isConnected) return false;
     scrim.remove();
     gone();
+    return true;
+  };
+  const close = () => {
+    if (!shut()) return;
+    takeStep();
     if (onClose) onClose();
   };
   scrim.addEventListener('click', (e) => { if (e.target === scrim) close(); });
   scrim.addEventListener('dismiss', gone);
+  scrim.addEventListener('back', () => { if (shut() && onClose) onClose(); });   // Back already took the step
   document.addEventListener('keydown', esc);
   document.body.append(scrim);
   document.body.classList.add('sheet-open');
+  if (!keep) {
+    history.pushState({ ...(history.state || {}), sheet: true }, '', location.href);
+    stepped = true;
+  }
   build(scrim.querySelector('.in'), close);
   return close;
 }
-// Closes whatever is over the page (a sheet, a full size picture). It hears "dismiss" first, so it can let go of its
-// listeners.
+// Closes whatever is over the page (a sheet, a full size picture), and a sheet's history step with it when that step
+// is still on top (a save closed it; a move to another page has put its own step on top already).
 export const closeSheet = () => {
-  const s = document.querySelector('.scrim');
-  if (s) { s.dispatchEvent(new Event('dismiss')); s.remove(); }
+  dropOver();
+  takeStep();
 };
 // Share a page's own link: the phone's share sheet, or the link copied.
 export function share() {
@@ -222,12 +259,13 @@ export function bookingLink(owner, contacts = []) {
 
 // The page keeps the trail of pages opened in it, so Back returns to where someone came from, and a link opened fresh
 // (or a trail walked back with the phone's own back gesture) still has somewhere to go. A move to the page before the
-// last one is a step back; anything else is a step forward.
+// last one is a step back ('back': the page comes back where it was left); anything else is a step forward.
 const trail = [];
 export const nav = {
   moved(hash) {
-    if (trail.length > 1 && trail[trail.length - 2] === hash) trail.pop();
-    else if (trail[trail.length - 1] !== hash) trail.push(hash);
+    if (trail.length > 1 && trail[trail.length - 2] === hash) { trail.pop(); return 'back'; }
+    if (trail[trail.length - 1] !== hash) { trail.push(hash); return 'forward'; }
+    return 'same';
   },
   replaced(hash) { trail[Math.max(trail.length - 1, 0)] = hash; },
   back(fallback, go) { if (trail.length > 1) history.back(); else go(fallback); },
