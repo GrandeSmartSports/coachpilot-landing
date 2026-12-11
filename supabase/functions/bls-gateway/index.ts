@@ -2,6 +2,7 @@
 // Table: bls_review_responses (CoachPilot project, bls_ prefix). Admin report behind the BLS board admin code (stored in the database).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { BATCH_MS, BATCH_SIZE, confirmMsg, LEAGUE_ADDR, LEAGUE_FROM, reminderMsg, SEND_TIMEOUT_MS, sendInBatches, sendLeagueFirst } from "./remind.ts";
+import { EV_REVIEW, evCheck, evEmail, evTotals } from "./event-volunteers.ts";
 
 const REVIEWS: Record<string, { title: string; items: number; url: string; names: string[] }> = {
   "website-updates-2026": {
@@ -12,6 +13,7 @@ const REVIEWS: Record<string, { title: string; items: number; url: string; names
   // Questions box on the volunteer walkthrough: a name and one note, nothing to mark (items 0).
   "volunteer-process-2027": { title: "Volunteer process changes", items: 0, url: "https://go.blslittleleague.org/bls/volunteers/", names: [] },
 };
+// The event volunteer ask (EV_REVIEW, "event-volunteers-2027") is not in this list: its answers have their own shape (event-volunteers.ts).
 const ACCT_KEYS = ["instagram", "youtube", "twitter", "flickr"];
 const DECISIONS = ["", "approve", "discuss"];
 const NOTIFY_TO = "website@blslittleleague.org";
@@ -291,6 +293,16 @@ Deno.serve(async (req) => {
     if (action === "review_submit" && req.method === "POST") {
       const body = await req.json().catch(() => ({}));
       const review = String(body.review || "");
+      if (review === EV_REVIEW) { // event volunteer counts: its own answer shape, checked in event-volunteers.ts
+        if (String(body.website || "").trim()) return json({ ok: true }); // honeypot: pretend
+        const c = evCheck(body);
+        if ("error" in c) return json({ error: c.error }, 400);
+        const { error } = await db.from("bls_review_responses").upsert({ review, name_key: c.name.toLowerCase(), reviewer_name: c.name, data: c.data, updated_at: new Date().toISOString() }, { onConflict: "review,name_key" });
+        if (error) return json({ error: "Could not send. Please try again." }, 500);
+        const m = evEmail(c.name, c.data); // league Gmail as website@ first, Resend only if Gmail did not take it
+        const sent = await leagueSend({ to: [NOTIFY_TO], subject: m.subject, text: m.text, html: m.html, headers: {} }, "event-volunteers notice");
+        return json({ ok: true, emailed: sent.ok });
+      }
       if (!REVIEWS[review]) return json({ error: "Unknown review" }, 400);
       const name = clip(body.name, 80).replace(/\s+/g, " ").trim();
       if (name.length < 2) return json({ error: "Please enter your name first." }, 400);
@@ -308,7 +320,8 @@ Deno.serve(async (req) => {
       if (!code || pin !== code) return json({ error: "Wrong PIN" }, 401);
       const review = url.searchParams.get("review") || "website-updates-2026";
       const { data: rows } = await db.from("bls_review_responses").select("reviewer_name, data, updated_at").eq("review", review).order("updated_at", { ascending: false });
-      return json({ review, responses: (rows || []).map((r) => ({ name: r.reviewer_name, data: r.data, updated_at: r.updated_at })) });
+      const responses = (rows || []).map((r) => ({ name: r.reviewer_name, data: r.data, updated_at: r.updated_at }));
+      return json({ review, responses, ...(review === EV_REVIEW ? { totals: evTotals(responses) } : {}) });
     }
     return json({ error: "Unknown action" }, 400);
   } catch (_e) {

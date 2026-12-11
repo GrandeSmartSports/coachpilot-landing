@@ -139,6 +139,11 @@
       "permanent": false
     },
     {
+      "source": "/bls/event-volunteers",
+      "destination": "/bls/event-volunteers/",
+      "permanent": false
+    },
+    {
       "source": "/bls/registration",
       "destination": "/bls/registration/",
       "permanent": false

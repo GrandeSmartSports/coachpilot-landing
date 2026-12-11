@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Event Volunteers | BLS Little League</title>
+<style>
+:root{color-scheme:light;
+  --ground:#e9edf3;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#dde3ea;--navy:#0b2a5b;--head:#0b2a5b;--red:#c8102e;
+  --navy-soft:#e8f0fb;--navy-soft-fg:#123a78;--red-soft:#fbe7ec;--chip-line:#b9c3d3;--chip-hover:#f4f6fa;--sel-bg:#0b2a5b;--sel-fg:#fff;
+  --bb:#0b2a5b;--sb:#c8102e;--tile-bg:#fff;--check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230b2a5b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --sh:0 1px 2px rgba(20,33,61,.10),0 8px 24px rgba(20,33,61,.10);--sh-lift:0 2px 4px rgba(20,33,61,.12),0 14px 34px rgba(20,33,61,.16)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --ground:#0d131d;--card:#18212f;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3547;--navy:#9cbcf0;--head:#08203f;--red:#ff6b7f;
+  --navy-soft:#1b2d4d;--navy-soft-fg:#cfe0ff;--red-soft:#3a1a24;--chip-line:#3a4a63;--chip-hover:#1f2a3b;--sel-bg:#9cbcf0;--sel-fg:#0d131d;
+  --bb:#2f5fa8;--sb:#d63a55;--tile-bg:#111926;--check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%239cbcf0' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --sh:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(156,188,240,.10);--sh-lift:0 2px 4px rgba(0,0,0,.55),0 16px 36px rgba(0,0,0,.5),0 0 0 1px rgba(156,188,240,.14)}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --ground:#0d131d;--card:#18212f;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3547;--navy:#9cbcf0;--head:#08203f;--red:#ff6b7f;
+  --navy-soft:#1b2d4d;--navy-soft-fg:#cfe0ff;--red-soft:#3a1a24;--chip-line:#3a4a63;--chip-hover:#1f2a3b;--sel-bg:#9cbcf0;--sel-fg:#0d131d;
+  --bb:#2f5fa8;--sb:#d63a55;--tile-bg:#111926;--check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%239cbcf0' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --sh:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(156,188,240,.10);--sh-lift:0 2px 4px rgba(0,0,0,.55),0 16px 36px rgba(0,0,0,.5),0 0 0 1px rgba(156,188,240,.14)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scroll-padding-top:64px}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+.in{max-width:640px;margin:0 auto}
+
+.top{position:sticky;top:0;z-index:20;background:var(--head);padding:env(safe-area-inset-top,0px) 14px 0;box-shadow:0 2px 4px rgba(0,0,0,.12),0 6px 14px rgba(0,0,0,.12)}
+.top .in{display:flex;align-items:center;gap:10px;height:52px}
+.logo{flex:0 0 36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.2)}
+.logo img{width:30px;height:30px}
+.wm{flex:1;color:#fff;font-weight:800;font-size:15px;letter-spacing:.01em}
+.count{color:#c9d6ee;font-size:14px;font-weight:700;white-space:nowrap}
+.bar{height:4px;background:rgba(255,255,255,.14);margin:0 -14px}
+.bar i{display:block;height:100%;width:0;background:#e8384f;transition:width .25s ease-out}
+
+.hero{background:var(--head);background-image:radial-gradient(120% 90% at 0% 0%,rgba(156,188,240,.22),rgba(156,188,240,0) 60%);color:#fff;padding:20px 16px 70px;border-bottom:3px solid #c8102e}
+.kick{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#c9d6ee}
+h1{margin:6px 0 10px;font-size:clamp(32px,9vw,44px);line-height:1.04;font-weight:800;letter-spacing:-.01em}
+.lead{margin:0;font-size:18px;line-height:1.45;color:#dfe7f5;max-width:34em}
+
+.wrap{padding:0 14px 30px}
+.sched{position:relative;margin:-54px 0 0;background:var(--card);border-radius:16px;box-shadow:var(--sh-lift);padding:6px 14px 12px}
+.sched ol{list-style:none;margin:0;padding:0}
+.sched li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.sched li:last-child{border-bottom:0}
+.sched .t{font-weight:800;font-size:16px;line-height:1.25;color:var(--ink)}
+.sched .p{font-size:14px;color:var(--mute);line-height:1.35}
+.sched .tbd{font-size:13.5px;font-weight:700;color:var(--red)}
+.sched .times{margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px;font-weight:700;color:var(--mute)}
+.tile{flex:0 0 52px;width:52px;border-radius:10px;overflow:hidden;background:var(--tile-bg);text-align:center;box-shadow:0 1px 1px rgba(20,33,61,.14),0 3px 8px rgba(20,33,61,.10);border:1px solid var(--line)}
+.tile .mo{display:block;background:var(--bb);color:#fff;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:2px 0}
+.tile.sb .mo{background:var(--sb)}
+.tile .dd{display:block;font-size:22px;font-weight:800;line-height:1.1;padding-top:3px;color:var(--ink)}
+.tile .dw{display:block;font-size:11px;font-weight:700;color:var(--mute);padding-bottom:4px}
+.tile.tent{border:2px dashed var(--sb)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.card{background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:16px 16px 18px;margin:16px 0 0;border:0;min-width:0}
+fieldset.card{margin-inline:0}
+.card legend{float:left;width:100%;padding:0}
+.card legend~*{clear:both}
+h2{margin:0;font-size:24px;line-height:1.15;font-weight:800;color:var(--navy)}
+.grp{margin:18px 0 8px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.people{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:350px){.people{grid-template-columns:1fr}}
+.chip{position:relative;display:block}
+.chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.chip span{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:2px solid var(--chip-line);border-radius:10px;background:var(--card);font-weight:700;font-size:16px;line-height:1.25;color:var(--ink);transition:background-color .12s,border-color .12s,color .12s}
+.chip input:checked+span{background:var(--sel-bg);border-color:var(--sel-bg);color:var(--sel-fg)}
+.chip input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
+@media (hover:hover){.chip input:not(:checked)+span:hover{border-color:var(--navy);background:var(--chip-hover)}}
+.pchip span{display:block;min-height:64px;height:100%}
+.pchip b{display:block;font-size:15.5px}
+.pchip small{display:block;margin-top:2px;font-size:13px;font-weight:600;color:var(--mute)}
+.pchip input:checked+span small{color:inherit;opacity:.85}
+.pchip.wide{grid-column:1/-1}
+.pchip.wide span{min-height:48px;display:flex;align-items:center}
+
+.chosen{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--navy-soft);color:var(--navy-soft-fg)}
+.chosen .who{flex:1;min-width:0}
+.chosen .lab{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.chosen b{display:block;font-size:18px;line-height:1.25}
+.chosen small{display:block;font-size:14px;font-weight:600}
+.linkbtn{background:none;border:0;padding:8px 2px;font:700 16px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--navy);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.chosen .linkbtn{color:inherit}
+label.f{display:block;margin:14px 0 6px;font-size:14px;font-weight:800;color:var(--mute)}
+input[type=text],textarea{display:block;width:100%;font:400 17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:12px 14px;border:2px solid var(--chip-line);border-radius:10px;background:var(--card);color:var(--ink);-webkit-appearance:none;appearance:none}
+textarea{min-height:76px;resize:vertical}
+input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offset:1px;border-color:var(--navy)}
+
+.ev{border-left:6px solid var(--bb)}
+.ev.sb{border-left-color:var(--sb)}
+.evh{display:flex;gap:12px;align-items:flex-start}
+.evh .tile{margin-top:3px}
+.evh h2{font-size:21px}
+.evh .p{margin-top:2px;font-size:14.5px;color:var(--mute);line-height:1.35}
+.evh .tbd{display:inline-block;margin-top:4px;font-size:13px;font-weight:800;color:var(--red)}
+.sport{display:inline-block;margin-top:7px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--navy-soft);color:var(--navy-soft-fg)}
+.sb .sport{background:var(--red-soft);color:var(--red)}
+.q{margin:20px 0 8px;font-size:17px;font-weight:800;color:var(--ink)}
+.q small{font-size:14px;font-weight:600;color:var(--mute)}
+.counts{display:flex;flex-wrap:wrap;gap:8px}
+.counts .chip span{justify-content:center;min-width:54px;padding:10px 12px;font-size:17px}
+.roles{display:flex;flex-wrap:wrap;gap:8px}
+.roles .chip span{min-height:44px;font-size:15px;padding:8px 12px;gap:8px}
+.roles .chip span::before{content:"";flex:none;width:20px;height:20px;border:2px solid var(--navy);border-radius:5px;background:var(--card);background-repeat:no-repeat;background-position:center}
+.roles .chip input:checked+span::before{border-color:var(--sel-fg);background-color:var(--sel-fg);background-image:var(--check);background-size:14px}
+.otherrole{margin-top:8px}
+
+.note{margin:16px 0 0;padding:14px 16px;border-radius:14px;background:var(--navy-soft);color:var(--navy-soft-fg);display:flex;gap:12px;align-items:flex-start}
+.note .ic{flex:0 0 40px;height:40px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 1px rgba(20,33,61,.12),0 3px 8px rgba(20,33,61,.10)}
+.note h3{margin:0 0 4px;font-size:16px;font-weight:800}
+.note p{margin:0;font-size:15.5px;line-height:1.45}
+.ic .a{fill:var(--navy)} .ic .b{fill:var(--red)}
+.gen textarea{margin-top:10px}
+
+.sendbox{margin:16px 0 0;padding:16px 16px 18px;border-radius:16px;background:var(--head);color:#fff;box-shadow:var(--sh-lift)}
+.send{display:block;width:100%;min-height:56px;border:0;border-radius:12px;background:#c8102e;color:#fff;font:800 19px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;letter-spacing:.02em;cursor:pointer;box-shadow:0 1px 1px rgba(0,0,0,.2),0 6px 16px rgba(200,16,46,.35)}
+.send:disabled{opacity:.65;cursor:default}
+.send:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.status{margin:12px 0 0;font-size:15.5px;font-weight:700;color:#fff}
+.status:empty{display:none}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+.thanks{scroll-margin-top:68px;margin:16px 0 0;background:var(--card);border-radius:16px;box-shadow:var(--sh-lift);padding:22px 18px 20px;border-top:5px solid #c8102e}
+.thanks .ok{width:52px;height:52px;border-radius:50%;background:var(--sel-bg);display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.thanks h2{font-size:30px}
+.thanks p{margin:10px 0 0;font-size:17px}
+.thanks .linkbtn{margin-top:10px}
+.foot{margin:22px 2px 0;font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (min-width:700px){.hero{padding:30px 16px 76px}.people{grid-template-columns:1fr 1fr 1fr}.send{width:auto;padding:0 48px}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <span class="logo"><img src="/bls/assets/bls-logo.png" alt="BLSLL logo" width="30" height="30"></span>
+  <span class="wm">BLS Little League</span>
+  <span class="count" id="count" aria-live="polite"></span>
+</div><div class="bar" aria-hidden="true"><i id="barfill"></i></div></div>
+
+<header class="hero"><div class="in">
+  <div class="kick">Winter warm ups and evaluations</div>
+  <h1>How many volunteers do you need?</h1>
+  <p class="lead">Tawnie asked us to find out how many volunteers each division needs for winter warm ups and evaluations.</p>
+</div></header>
+
+<main class="wrap"><div class="in">
+  <section class="sched" aria-label="The events">
+    <ol id="sched"></ol>
+    <p class="times">Times to come.</p>
+  </section>
+
+  <form id="f" novalidate>
+    <fieldset class="card" id="who">
+      <legend><h2>Who is answering?</h2></legend>
+      <div id="who-pick"></div>
+      <div id="who-chosen" hidden>
+        <div class="chosen">
+          <div class="who"><span class="lab">Answering as</span><b id="who-name"></b><small id="who-title"></small></div>
+          <button type="button" class="linkbtn" id="who-change">Change</button>
+        </div>
+      </div>
+      <div id="other-box" hidden>
+        <label class="f" for="other-name">Your name</label>
+        <input id="other-name" type="text" autocomplete="name" maxlength="80" placeholder="First and last name">
+      </div>
+    </fieldset>
+
+    <div id="events"></div>
+
+    <div id="rest" hidden>
+      <aside class="note">
+        <span class="ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24"><rect class="a" x="3" y="3" width="7" height="7" rx="1.5"/><rect class="a" x="14" y="3" width="7" height="7" rx="1.5"/><rect class="a" x="3" y="14" width="7" height="7" rx="1.5"/><rect class="b" x="14" y="14" width="3" height="3"/><rect class="b" x="18" y="18" width="3" height="3"/><rect class="a" x="14" y="18" width="3" height="3"/><rect class="a" x="18" y="14" width="3" height="3"/></svg></span>
+        <div><h3>At each event</h3><p>Volunteer sign ups are on paper plus a QR code. Daneen Galvez runs the welcome table.</p></div>
+      </aside>
+
+      <section class="card gen">
+        <h2><label for="general">Anything else</label></h2>
+        <textarea id="general" maxlength="4000"></textarea>
+      </section>
+
+      <div class="sendbox">
+        <div class="hp" aria-hidden="true"><label>Website <input type="text" id="hp" name="website" tabindex="-1" autocomplete="off"></label></div>
+        <button class="send" id="send" type="submit">Send</button>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </form>
+
+  <section class="thanks" id="done" tabindex="-1" hidden>
+    <div class="ok" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h2 id="done-h">Thank you.</h2>
+    <p>Your answers were sent.</p>
+    <p>To change them later, come back to this page, tap the same name and send again.</p>
+    <button type="button" class="linkbtn" id="again">Change my answers</button>
+  </section>
+
+  <p class="foot">Daniel Grande, Website and Scheduler, BLS Little League</p>
+</div></main>
+
+<script id="ev-config" type="application/json">
+{"review":"event-volunteers-2027",
+"counts":[["0","None"],["1","1"],["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["8","8"],["10+","10 or more"]],
+"roles":{
+  "warmup":[["station-coach","Station coach"],["station-helper","Station helper"],["group-leader","Group leader"],["pitch-catch","Pitching and catching help"],["equipment","Equipment"],["setup","Setup and cleanup"],["other","Other"]],
+  "eval":[["evaluator","Evaluator (scores players)"],["pitcher","Pitches to hitters"],["fungo","Hits grounders and fly balls"],["catcher","Catcher"],["timer","Base running timer"],["group-leader","Group leader"],["score-sheets","Collects score sheets"],["setup","Setup and cleanup"],["other","Other"]]},
+"events":[
+  {"key":"bb-warmup","sport":"baseball","kind":"warmup","title":"Baseball Winter Warm Up","date":"Sat, Jan 30, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"},
+  {"key":"sb-warmup","sport":"softball","kind":"warmup","title":"Softball Winter Warm Up","date":"Sat, Jan 30, 2027","place":"Donald Eismann Elementary turf (DEE)","time":"Time to come"},
+  {"key":"bb-evals","sport":"baseball","kind":"eval","title":"Baseball Evaluations","date":"Sat, Feb 6, 2027","place":"Diamond Sports Training Center","time":"Time to come"},
+  {"key":"sb-evals","sport":"softball","kind":"eval","title":"Softball Evaluations","date":"Date still being set, likely Sun, Feb 7, 2027","place":"Donald Eismann Elementary turf (DEE)","time":"Time to come"},
+  {"key":"bb-makeup","sport":"baseball","kind":"eval","title":"Baseball Evaluations Makeup","date":"Mon, Feb 8, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"}],
+"people":[
+  {"key":"jeremy-olsen","name":"Jeremy Olsen","title":"VP of Baseball","group":"Baseball","sports":["baseball"]},
+  {"key":"derrick-finnegan","name":"Derrick Finnegan","title":"Tee Ball player agent","group":"Baseball","sports":["baseball"]},
+  {"key":"megan-seibert","name":"Megan Seibert","title":"Coach Pitch player agent","group":"Baseball","sports":["baseball"]},
+  {"key":"greg-potts","name":"Greg Potts","title":"AA player agent","group":"Baseball","sports":["baseball"]},
+  {"key":"matt-kriesel","name":"Matt Kriesel","title":"Minors (AAA) player agent","group":"Baseball","sports":["baseball"]},
+  {"key":"josh-naset","name":"Josh Naset","title":"Majors player agent","group":"Baseball","sports":["baseball"]},
+  {"key":"jacob-thomas","name":"Jacob Thomas","title":"Juniors and Seniors player agent","group":"Baseball","sports":["baseball"]},
+  {"key":"luke-kress","name":"Luke Kress","title":"VP of Softball","group":"Softball","sports":["softball"]},
+  {"key":"zach-thibodeau","name":"Zach Thibodeau","title":"AA and Coach Pitch player agent","group":"Softball","sports":["softball"]},
+  {"key":"ramey-harguess","name":"Ramey Harguess","title":"Majors player agent","group":"Softball","sports":["softball"]},
+  {"key":"jason-guertin","name":"Jason Guertin","title":"League Player Agent","group":"League","sports":["baseball","softball"]}]}
+</script>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://geigvuysptjvvqanumld.supabase.co/functions/v1/bls-gateway';
+  var CFG = JSON.parse(document.getElementById('ev-config').textContent);
+  var REVIEW = CFG.review, KEY = 'bls-review-' + REVIEW, OTHER = 'other', BOTH = ['baseball', 'softball'];
+  var form = document.getElementById('f');
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+  var S = { who: '', name: '', events: {}, general: '', sentAt: null };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && typeof saved === 'object') for (var p in saved) S[p] = saved[p]; } catch (e) {}
+  if (!S.events || typeof S.events !== 'object') S.events = {};
+  function keep() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} progress(); }
+
+  function person(k) { for (var i = 0; i < CFG.people.length; i++) if (CFG.people[i].key === k) return CFG.people[i]; return null; }
+  function sports(k) { var pp = person(k); return pp ? pp.sports : k === OTHER ? BOTH : []; }
+  function shown() { var sp = sports(S.who); return CFG.events.filter(function (ev) { return sp.indexOf(ev.sport) >= 0; }); }
+  function ans(k) { var a = S.events[k]; if (!a || typeof a !== 'object') a = S.events[k] = {}; if (!Array.isArray(a.roles)) a.roles = []; a.count = a.count || ''; a.other = a.other || ''; a.note = a.note || ''; return a; }
+
+  // Date tile from "Sat, Jan 30, 2027" (or "Date still being set, likely Sun, Feb 7, 2027")
+  function parts(ev) { var m = ev.date.match(/(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr) (\d+)/); return { dw: m[1], mo: m[2], dd: m[3], tent: /likely/i.test(ev.date) }; }
+  function tile(ev) {
+    var d = parts(ev), t = el('div', 'tile ' + (ev.sport === 'softball' ? 'sb' : 'bb') + (d.tent ? ' tent' : ''));
+    t.setAttribute('aria-hidden', 'true');
+    t.appendChild(el('span', 'mo', d.mo)); t.appendChild(el('span', 'dd', d.dd)); t.appendChild(el('span', 'dw', d.dw));
+    return t;
+  }
+  function dateLine(ev) { return ev.date.replace(/, 20\d\d$/, ''); }
+
+  // ---- the event list at the top ----
+  CFG.events.forEach(function (ev) {
+    var li = el('li'); li.appendChild(tile(ev));
+    var tx = el('div'); tx.appendChild(el('div', 't', ev.title));
+    if (parts(ev).tent) tx.appendChild(el('div', 'tbd', dateLine(ev))); else tx.appendChild(el('span', 'vh', dateLine(ev)));
+    tx.appendChild(el('div', 'p', ev.place));
+    li.appendChild(tx); $('sched').appendChild(li);
+  });
+
+  // ---- who is answering ----
+  function pchip(value, name, title, wide) {
+    var l = el('label', 'chip pchip' + (wide ? ' wide' : ''));
+    var i = document.createElement('input'); i.type = 'radio'; i.name = 'who'; i.value = value; i.checked = S.who === value;
+    var s = el('span'); s.appendChild(el('b', null, name)); if (title) s.appendChild(el('small', null, title));
+    l.appendChild(i); l.appendChild(s); return l;
+  }
+  ['Baseball', 'Softball', 'League'].forEach(function (g) {
+    var grid = el('div', 'people'); grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', g);
+    CFG.people.filter(function (pp) { return pp.group === g; }).forEach(function (pp) { grid.appendChild(pchip(pp.key, pp.name, pp.title)); });
+    if (g === 'League') grid.appendChild(pchip(OTHER, 'Someone else', '', true));
+    $('who-pick').appendChild(el('div', 'grp', g)); $('who-pick').appendChild(grid);
+  });
+  var otherName = $('other-name'); otherName.value = S.name || '';
+  otherName.addEventListener('input', function () { S.name = otherName.value; keep(); });
+  $('who-change').addEventListener('click', function () { $('who-pick').hidden = false; $('who-chosen').hidden = true; var c = form.querySelector('input[name="who"]:checked'); if (c) c.focus(); });
+
+  // ---- one card per event ----
+  function chip(type, name, value, text) {
+    var l = el('label', 'chip'), i = document.createElement('input');
+    i.type = type; i.name = name; i.value = value;
+    l.appendChild(i); l.appendChild(el('span', null, text)); return l;
+  }
+  CFG.events.forEach(function (ev) {
+    var a = ans(ev.key);
+    var fs = document.createElement('fieldset'); fs.className = 'card ev ' + (ev.sport === 'softball' ? 'sb' : 'bb'); fs.id = 'ev-' + ev.key; fs.hidden = true;
+    var lg = document.createElement('legend'), h = el('div', 'evh'); h.appendChild(tile(ev));
+    var tx = el('div'); tx.appendChild(el('h2', null, ev.title));
+    tx.appendChild(el('div', 'p', (parts(ev).tent ? '' : dateLine(ev) + '. ') + ev.place));
+    if (parts(ev).tent) tx.appendChild(el('div', 'tbd', dateLine(ev)));
+    tx.appendChild(el('span', 'sport', ev.sport === 'softball' ? 'Softball' : 'Baseball'));
+    h.appendChild(tx); lg.appendChild(h); fs.appendChild(lg);
+
+    var body = el('div');
+    var q1 = el('div', 'q', 'How many volunteers?'); q1.id = 'q1-' + ev.key; body.appendChild(q1);
+    var counts = el('div', 'counts'); counts.setAttribute('role', 'radiogroup'); counts.setAttribute('aria-labelledby', q1.id);
+    CFG.counts.forEach(function (c) { var l = chip('radio', 'count-' + ev.key, c[0], c[1]); l.firstChild.checked = a.count === c[0]; counts.appendChild(l); });
+    body.appendChild(counts);
+
+    var q2 = el('div', 'q', 'Which roles? '); q2.appendChild(el('small', null, 'Tap all that fit')); q2.id = 'q2-' + ev.key; body.appendChild(q2);
+    var roles = el('div', 'roles'); roles.setAttribute('role', 'group'); roles.setAttribute('aria-labelledby', q2.id);
+    CFG.roles[ev.kind].forEach(function (r) { var l = chip('checkbox', 'roles-' + ev.key, r[0], r[1]); l.firstChild.checked = a.roles.indexOf(r[0]) >= 0; roles.appendChild(l); });
+    body.appendChild(roles);
+    var oth = document.createElement('input'); oth.type = 'text'; oth.className = 'otherrole'; oth.id = 'other-' + ev.key; oth.maxLength = 200;
+    oth.placeholder = 'Which other role?'; oth.setAttribute('aria-label', 'Which other role, ' + ev.title); oth.value = a.other; oth.hidden = a.roles.indexOf('other') < 0;
+    oth.addEventListener('input', function () { ans(ev.key).other = oth.value; keep(); });
+    body.appendChild(oth);
+
+    var nl = el('label', 'f', 'Notes'); nl.setAttribute('for', 'note-' + ev.key); body.appendChild(nl);
+    var ta = document.createElement('textarea'); ta.id = 'note-' + ev.key; ta.rows = 2; ta.maxLength = 1000; ta.value = a.note;
+    ta.addEventListener('input', function () { ans(ev.key).note = ta.value; keep(); });
+    body.appendChild(ta);
+    fs.appendChild(body);
+    $('events').appendChild(fs);
+  });
+  var gen = $('general'); gen.value = S.general || '';
+  gen.addEventListener('input', function () { S.general = gen.value; keep(); });
+
+  // ---- show what fits the person ----
+  function layout(scroll) {
+    var pp = person(S.who), picked = !!pp || S.who === OTHER;
+    $('who-pick').hidden = picked; $('who-chosen').hidden = !picked; $('other-box').hidden = S.who !== OTHER; $('rest').hidden = !picked;
+    $('who-name').textContent = pp ? pp.name : 'Someone else';
+    $('who-title').textContent = pp ? (pp.group === 'League' || pp.title.indexOf(pp.group) >= 0 ? pp.title : pp.group + ' ' + pp.title) : '';
+    var sp = sports(S.who);
+    CFG.events.forEach(function (ev) { $('ev-' + ev.key).hidden = sp.indexOf(ev.sport) < 0; });
+    if (scroll && picked) { try { $('who').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { $('who').scrollIntoView(); } }
+    progress();
+  }
+  function progress() {
+    var list = shown(), n = list.filter(function (ev) { return S.events[ev.key] && S.events[ev.key].count; }).length;
+    $('count').textContent = list.length ? n + ' of ' + list.length + ' answered' : '';
+    $('barfill').style.width = list.length ? (n / list.length * 100) + '%' : '0';
+    $('send').textContent = S.sentAt ? 'Send again' : 'Send';
+  }
+
+  // ---- taps ----
+  form.addEventListener('click', function (e) { // tap a picked number again to clear it
+    var t = e.target; if (!t || t.type !== 'radio' || t.name.indexOf('count-') !== 0) return;
+    var k = t.name.slice(6);
+    if (t.getAttribute('data-was') === '1') { t.checked = false; t.removeAttribute('data-was'); ans(k).count = ''; keep(); return; }
+    form.querySelectorAll('input[name="' + t.name + '"]').forEach(function (i) { i.removeAttribute('data-was'); });
+    t.setAttribute('data-was', '1');
+  });
+  form.addEventListener('change', function (e) {
+    var t = e.target; if (!t) return;
+    if (t.name === 'who') { S.who = t.value; keep(); layout(true); if (S.who === OTHER && !otherName.value) otherName.focus({ preventScroll: true }); return; }
+    if (t.name.indexOf('count-') === 0) { ans(t.name.slice(6)).count = t.checked ? t.value : ''; keep(); return; }
+    if (t.name.indexOf('roles-') === 0) {
+      var k = t.name.slice(6), a = ans(k);
+      a.roles = Array.prototype.slice.call(form.querySelectorAll('input[name="' + t.name + '"]:checked')).map(function (i) { return i.value; });
+      var o = $('other-' + k); o.hidden = a.roles.indexOf('other') < 0; if (t.value === 'other' && t.checked) o.focus();
+      keep();
+    }
+  });
+  form.querySelectorAll('input[type=radio]:checked').forEach(function (i) { if (i.name.indexOf('count-') === 0) i.setAttribute('data-was', '1'); });
+
+  // ---- send ----
+  var btn = $('send'), status = $('status'), sending = false;
+  function say(t) { status.textContent = t; }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); if (sending) return;
+    var pp = person(S.who);
+    if (!pp && S.who !== OTHER) { say('Tap your name first.'); $('who').scrollIntoView(); return; }
+    var name = pp ? pp.name : String(S.name || '').replace(/\s+/g, ' ').trim();
+    if (name.length < 2) { say('Add your name first.'); otherName.focus(); return; }
+    var evs = {};
+    shown().forEach(function (ev) {
+      var a = S.events[ev.key]; if (!a) return;
+      var note = String(a.note || '').trim();
+      if (!a.count && !(a.roles || []).length && !note) return;
+      evs[ev.key] = { count: a.count || '', roles: a.roles || [], other: (a.roles || []).indexOf('other') >= 0 ? String(a.other || '').trim() : '', note: note };
+    });
+    if (!Object.keys(evs).length && !String(S.general || '').trim()) { say('Tap a number for at least one event first.'); return; }
+    sending = true; btn.disabled = true; btn.textContent = 'Sending'; say('');
+    fetch(API + '?action=review_submit', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ review: REVIEW, name: name, website: $('hp').value, data: { who: S.who, events: evs, general: String(S.general || '').trim() } }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j && j.ok, j: j || {} }; }, function () { return { ok: false, j: {} }; }); })
+      .catch(function () { return { ok: false, j: { error: 'Could not send. Check your connection and try again.' } }; })
+      .then(function (r) {
+        sending = false; btn.disabled = false;
+        if (r.ok) {
+          S.sentAt = new Date().toISOString(); keep();
+          $('done-h').textContent = 'Thank you, ' + name.split(' ')[0] + '.';
+          form.hidden = true; $('done').hidden = false; $('done').scrollIntoView({ block: 'start' }); try { $('done').focus({ preventScroll: true }); } catch (e) {}
+        } else { progress(); say(r.j.error || 'Could not send. Your answers are still here. Try again.'); }
+      });
+  });
+  $('again').addEventListener('click', function () { $('done').hidden = true; form.hidden = false; layout(true); });
+
+  layout(false);
+})();
+</script>
+</body></html>
