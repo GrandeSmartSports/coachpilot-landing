@@ -1,6 +1,6 @@
 // The event volunteer page (go.blslittleleague.org/bls/event-volunteers/) in a headless phone-size browser, offline:
-// outside requests are blocked and the gateway is faked, so nothing is ever sent. Checks: tap a name and see only that
-// sport's events, count chips (tap again to clear), roles with Other, notes, the Send checks, the payload shape (run
+// outside requests are blocked and the gateway is faked, so nothing is ever sent. Checks: the two VPs and Someone else,
+// tap a VP and see only that sport's events, Someone else sees all five, count chips (tap again to clear), roles with Other, notes, the Send checks, the payload shape (run
 // through the gateway's own evCheck), the thank-you, coming back with answers kept, dark mode, no sideways scroll.
 // Run: node tests/bls-event-volunteers-page.smoke.mjs
 import { chromium } from "@playwright/test";
@@ -49,7 +49,7 @@ try {
       rest: vis(document.getElementById("rest")), other: vis(document.getElementById("other-box")), status: document.getElementById("status").textContent,
       done: vis(document.getElementById("done")) ? document.getElementById("done-h").textContent : "", send: document.getElementById("send").textContent,
       overflow: document.documentElement.scrollWidth > window.innerWidth,
-      scope: vis(document.getElementById("scope-box")), q: (document.querySelector("#events fieldset:not([hidden]) .qn") || {}).textContent || "",
+      scope: !!document.getElementById("scope-box") || !!document.querySelector('input[name="scope"]'), q: (document.querySelector("#events fieldset:not([hidden]) .qn") || {}).textContent || "",
       nameErr: document.getElementById("name-err").textContent,
     };
   });
@@ -59,8 +59,9 @@ try {
   ok(s.sched === 5 && s.events.length === 0 && s.pick && !s.rest && s.count === "", "first view: the five events listed, name picker, no event cards yet", s);
   ok(!s.overflow, "no sideways scroll at 390 px");
   const names = await page.locator("#who-pick .pchip b").allTextContents();
-  ok(names.length === 12 && names[0] === "Jeremy Olsen" && names[11] === "Someone else", "12 name choices: 11 people plus Someone else", names);
-  ok((await page.locator("#who-pick .grp").allTextContents()).join() === "Baseball,Softball,League", "grouped Baseball, Softball, League");
+  ok(names.join("|") === "Jeremy Olsen|Luke Kress|Someone else", "3 name choices: Jeremy Olsen, Luke Kress, Someone else", names);
+  ok((await page.locator("#who-pick .pchip small").allTextContents()).join("|") === "VP of Baseball|VP of Softball", "titles: VP of Baseball, VP of Softball");
+  ok(!(await page.locator("#who-pick .grp").count()) && !s.scope, "no group headings, no whole event or one division step");
 
   await tap('label:has(input[name="who"][value="jeremy-olsen"])');
   s = await st();
@@ -71,9 +72,7 @@ try {
   ok(warmRoles.join("|") === M.EV_ROLES.warmup.map((x) => x[1]).join("|") && evalRoles.join("|") === M.EV_ROLES.eval.map((x) => x[1]).join("|"), "warm up and evaluation cards show their own roles");
   ok((await page.locator("#ev-bb-warmup .counts .chip span").allTextContents()).join() === "None,1,2,3,4,5,6,8,10+", "count chips (10 or more shows as 10+)");
   ok((await page.locator('#ev-bb-warmup input[value="10+"]').getAttribute("aria-label")) === "10 or more", "10+ reads as '10 or more' to a screen reader");
-  ok(s.scope && s.q === "How many volunteers?", "VP: asked whole event or one division; question waits for it", s);
-  await tap('#scope-box label:has(input[value="event"])');
-  ok((await st()).q === "How many volunteers for the whole event?", "VP taps The whole event: the question says so");
+  ok(s.q === "How many volunteers for this event?" && (await page.locator("#events fieldset:not([hidden]) .qn").allTextContents()).every((t) => t === "How many volunteers for this event?"), "every card asks 'How many volunteers for this event?'", s);
   ok(!(await page.locator("#note-bb-warmup").isVisible()) && await page.locator("#ev-bb-warmup .addnote").isVisible(), "event notes folded behind Add a note");
 
   await page.locator("#send").click();
@@ -103,7 +102,7 @@ try {
   s = await st();
   ok(s.done === "Thank you, Jeremy." && posts.length === 1, "Send shows the thank-you", s);
   const p = posts[0];
-  ok(p.review === "event-volunteers-2027" && p.name === "Jeremy Olsen" && p.website === "" && p.data.who === "jeremy-olsen" && p.data.scope === "event", "payload: review key, name, empty spam trap, who, whole event", p);
+  ok(p.review === "event-volunteers-2027" && p.name === "Jeremy Olsen" && p.website === "" && p.data.who === "jeremy-olsen" && !("scope" in p.data), "payload: review key, name, empty spam trap, who, no scope", p);
   ok((await page.locator("#done-again").textContent()) === "To change them later, come back to this page, tap your name and send again.", "thank-you: tap your name to change answers");
   ok(JSON.stringify(Object.keys(p.data.events)) === JSON.stringify(["bb-warmup", "bb-evals", "bb-makeup"]), "payload: only the baseball events", p.data.events);
   ok(JSON.stringify(p.data.events["bb-warmup"]) === JSON.stringify({ count: "4", roles: ["station-coach", "setup", "other"], other: "Bucket carrier", note: "" }), "payload: warm up answer", p.data.events["bb-warmup"]);
@@ -115,7 +114,7 @@ try {
   ok(s.chosen.startsWith("Jeremy Olsen") && s.count === "3 of 3 answered" && s.send === "Send again", "coming back: name, answers kept, button says Send again", s);
   ok(await page.locator('#ev-bb-warmup input[value="other"]').isChecked() && (await page.locator("#other-bb-warmup").inputValue()) === "Bucket carrier", "coming back: roles and Other text kept");
   ok(await page.locator("#note-bb-evals").isVisible() && (await page.locator("#note-bb-evals").inputValue()) === "Need 2 per station" && !(await page.locator("#note-bb-warmup").isVisible()), "coming back: a saved note shows open, empty ones stay folded");
-  ok(s.q === "How many volunteers for the whole event?" && await page.locator('#scope-box input[value="event"]').isChecked(), "coming back: whole event kept");
+  ok(s.q === "How many volunteers for this event?", "coming back: same question");
 
   await tap("#who-change");
   ok((await st()).pick, "Change opens the name list again");
@@ -123,17 +122,11 @@ try {
   s = await st();
   ok(s.events.join() === "sb-warmup,sb-evals" && s.chosen === "Luke Kress | VP of Softball", "Luke sees only the two softball events", s);
   ok(await page.locator("#ev-sb-evals").textContent().then((t) => t.includes("Date still being set, likely Sun,\u00a0Feb\u00a07")), "softball evaluations card says the date is still being set ('Sun, Feb 7' kept together)");
-  await tap("#who-change"); await tap('label:has(input[name="who"][value="greg-potts"])');
-  s = await st();
-  ok(!s.scope && s.q === "How many volunteers for AA?" && s.chosen === "Greg Potts | Baseball AA player agent", "a player agent is asked for their own division, no whole event choice", s);
-  await tap("#who-change"); await tap('label:has(input[name="who"][value="derrick-finnegan"])');
-  ok((await st()).chosen === "Derrick Finnegan | Tee Ball player agent" && (await st()).q === "How many volunteers for Tee Ball?", "Tee Ball: no Baseball in front");
-  await tap("#who-change"); await tap('label:has(input[name="who"][value="jason-guertin"])');
-  ok((await st()).events.length === 5, "League Player Agent sees all five events");
+  ok(s.count === "0 of 2 answered" && s.q === "How many volunteers for this event?", "Luke: 0 of 2 answered, same question", s);
   await tap("#who-change"); await tap('label:has(input[name="who"][value="other"])');
   s = await st();
-  ok(s.events.length === 5 && s.other && s.chosen.startsWith("Someone else"), "Someone else: name box and all five events", s);
-  ok(s.scope, "Someone else: whole event or one division too");
+  ok(s.events.join() === "bb-warmup,sb-warmup,bb-evals,sb-evals,bb-makeup" && s.other && s.chosen.startsWith("Someone else") && s.count.endsWith("of 5 answered"), "Someone else: name box and all five events", s);
+  ok(!s.scope && s.q === "How many volunteers for this event?", "Someone else: no division step, same question", s);
   await page.locator("#other-name").fill("");
   await page.locator("#send").click();
   s = await st();
@@ -143,7 +136,10 @@ try {
   ok((await st()).nameErr === "", "typing clears the name message");
   await page.locator("#send").click();
   ok((await st()).nameErr === "That name is in the list. Tap Change, then tap the name." && posts.length === 1, "Someone else typing a listed name is stopped (it would replace that person's answers)");
-  await page.locator("#other-name").fill("Pat Smith");
+  await page.locator("#other-name").fill("  luke kress");
+  await page.locator("#send").click();
+  ok((await st()).nameErr === "That name is in the list. Tap Change, then tap the name." && posts.length === 1, "Someone else typing the other VP's name is stopped too");
+  await page.locator("#other-name").fill("Ramey Harguess");
   await count("sb-warmup", "2");
   reply = { status: 400, body: { error: "Please enter your name first." } };
   await page.locator("#send").click();
@@ -153,7 +149,9 @@ try {
   reply = { status: 200, body: { ok: true } };
   await page.locator("#send").click();
   await page.waitForSelector("#done:not([hidden])");
-  ok((await st()).done === "Thank you, Pat." && posts[posts.length - 1].name === "Pat Smith" && posts[posts.length - 1].data.who === "other", "Someone else sends with the typed name");
+  const last = posts[posts.length - 1];
+  ok((await st()).done === "Thank you, Ramey." && last.name === "Ramey Harguess" && last.data.who === "other" && !("scope" in last.data), "Someone else (Ramey) sends with the typed name", last);
+  ok(M.evCheck(last).name === "Ramey Harguess" && !M.evCheck(last).error, "the gateway check accepts Ramey's payload");
   ok((await page.locator("#done-again").textContent()) === "To change them later, come back to this page, tap Someone else, type the same name and send again.", "thank-you for Someone else: type the same name");
   await tap("#again");
   ok((await st()).rest && !(await st()).done, "Change my answers opens the form again");
@@ -170,7 +168,7 @@ try {
   ok(first.start && first.href === "#who", "360 x 640: Start button on the first screen, jumps to the names", first);
   ok(first.tallNames.length === 0, "360: every name fits on one line", first.tallNames);
   ok(first.tbd.length === 1 && first.tbd[0] <= 24, "360: 'Date still being set, likely Sun, Feb 7' on one line", first.tbd);
-  for (const who of ["greg-potts", "jason-guertin"]) {
+  for (const who of ["jeremy-olsen", "other"]) {
     await sp.evaluate(() => { if (!document.getElementById("who-chosen").hidden) document.getElementById("who-change").click(); });
     await sp.locator(`label:has(input[name="who"][value="${who}"])`).click();
     const m = await sp.evaluate(() => { const fs = [...document.querySelectorAll("#events fieldset")].filter((f) => !f.hidden);

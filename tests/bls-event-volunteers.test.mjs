@@ -37,31 +37,31 @@ for (const k of ["warmup", "eval"]) {
   ok(new Set(r.map((x) => x[0])).size === r.length, `${k}: role keys unique`);
 }
 ok(!eq(M.EV_ROLES.warmup.map((x) => x[0]), M.EV_ROLES.eval.map((x) => x[0])), "warm up and evaluation roles differ");
-ok(M.EV_PEOPLE.length === 11 && eq(M.EV_PEOPLE.map((p) => p.name), ["Jeremy Olsen", "Derrick Finnegan", "Megan Seibert", "Greg Potts", "Matt Kriesel", "Josh Naset", "Jacob Thomas", "Luke Kress", "Zach Thibodeau", "Ramey Harguess", "Jason Guertin"]), "the 11 people from the Board page");
-ok(M.EV_PEOPLE.filter((p) => p.group === "Baseball").every((p) => eq(p.sports, ["baseball"])) && M.EV_PEOPLE.filter((p) => p.group === "Softball").every((p) => eq(p.sports, ["softball"])), "baseball people see baseball, softball people see softball");
-ok(eq(M.evPerson("jason-guertin").sports, ["baseball", "softball"]) && eq(M.evSports("other"), ["baseball", "softball"]), "League Player Agent and Someone else see both sports");
-ok(eq(M.evEventsFor("jeremy-olsen").map((e) => e.key), ["bb-warmup", "bb-evals", "bb-makeup"]) && eq(M.evEventsFor("luke-kress").map((e) => e.key), ["sb-warmup", "sb-evals"]) && M.evEventsFor("jason-guertin").length === 5 && M.evEventsFor("nobody").length === 0, "events per person");
-ok(M.evTitle(M.evPerson("jeremy-olsen")) === "VP of Baseball" && M.evTitle(M.evPerson("ramey-harguess")) === "Softball Majors player agent" && M.evTitle(M.evPerson("jason-guertin")) === "League Player Agent", "title lines");
-ok(M.evTitle(M.evPerson("derrick-finnegan")) === "Tee Ball player agent" && M.evTitle(M.evPerson("greg-potts")) === "Baseball AA player agent", "Tee Ball title has no Baseball in front (its own division)");
-ok(eq(M.EV_PEOPLE.map((p) => p.div || ""), ["", "Tee Ball", "Coach Pitch", "AA", "Minors (AAA)", "Majors", "Juniors and Seniors", "", "AA and Coach Pitch", "Majors", ""]), "each player agent carries the division their number is for");
-ok(M.evPerson("derrick-finnegan").title === "Tee Ball player agent" && M.EV_PEOPLE.every((p) => !p.div || p.title === p.div + " player agent"), "division matches the title on the Board page");
-ok(["jeremy-olsen", "luke-kress", "jason-guertin", "other"].every(M.evAsksScope) && !["greg-potts", "derrick-finnegan", "ramey-harguess", "nobody", ""].some(M.evAsksScope), "VPs, League Player Agent and Someone else are asked whole event or one division; player agents are not");
-ok(M.evFor("greg-potts", "event") === "AA" && M.evFor("jeremy-olsen", "event") === "the whole event" && M.evFor("other", "division") === "one division" && M.evFor("luke-kress", "") === "" && M.evFor("luke-kress", "bogus") === "", "what a number is for");
+// Coach, Dec 11: only the VPs answer, each for their own sport; Someone else (Ramey or anyone helping) types a name.
+ok(eq(M.EV_PEOPLE, [{ key: "jeremy-olsen", name: "Jeremy Olsen", title: "VP of Baseball", sports: ["baseball"] }, { key: "luke-kress", name: "Luke Kress", title: "VP of Softball", sports: ["softball"] }]), "only the two VPs: Jeremy Olsen (VP of Baseball), Luke Kress (VP of Softball)");
+const OLD_PICKS = ["derrick-finnegan", "megan-seibert", "greg-potts", "matt-kriesel", "josh-naset", "jacob-thomas", "zach-thibodeau", "ramey-harguess", "jason-guertin"];
+ok(OLD_PICKS.every((k) => M.evPerson(k) === null && M.evEventsFor(k).length === 0), "no player agent or League Player Agent picks left");
+ok(eq(M.evEventsFor("jeremy-olsen").map((e) => e.key), ["bb-warmup", "bb-evals", "bb-makeup"]), "Jeremy sees only the three baseball events");
+ok(eq(M.evEventsFor("luke-kress").map((e) => e.key), ["sb-warmup", "sb-evals"]), "Luke sees only the two softball events");
+ok(eq(M.evSports("other"), ["baseball", "softball"]) && M.evEventsFor("other").length === 5 && M.evEventsFor("nobody").length === 0, "Someone else sees all five; an unknown pick sees none");
+ok(M.evWhoLine("x", "jeremy-olsen") === "Jeremy Olsen (VP of Baseball)" && M.evWhoLine("x", "luke-kress") === "Luke Kress (VP of Softball)" && M.evWhoLine("Ramey Harguess", "other") === "Ramey Harguess", "who lines: a VP with the title, Someone else as typed");
+ok(!("evAsksScope" in M) && !("evFor" in M) && !("evTitle" in M), "no whole event or one division step left in the module");
 
 // ---- evCheck: the whole submit check ----
 const bad = (b) => M.evCheck(b).error || "";
 ok(/tap your name/i.test(bad({ name: "Pat Smith", data: { events: { "bb-warmup": { count: "2" } } } })), "no name picked is refused");
 ok(/tap your name/i.test(bad({ name: "Pat Smith", data: { who: "president", events: { "bb-warmup": { count: "2" } } } })), "unknown person key is refused");
+ok(OLD_PICKS.every((k) => bad({ data: { who: k, events: { "bb-warmup": { count: "2" }, "sb-warmup": { count: "2" } } } }) === "Please tap your name first."), "an old player agent or League Player Agent pick is refused as not on the list");
 ok(/enter your name/i.test(bad({ name: " P ", data: { who: "other", events: { "bb-warmup": { count: "2" } } } })), "Someone else needs a name of two letters or more");
 ok(/Nothing to send/.test(bad({ data: { who: "jeremy-olsen", events: {} } })), "nothing answered is refused");
 ok(/Nothing to send/.test(bad({ data: { who: "luke-kress", events: { "bb-warmup": { count: "4" } } } })), "an answer for the other sport only counts as nothing");
 ok(/tap your name/i.test(bad(null)) && /tap your name/i.test(bad({})), "empty body is refused politely");
 ok(/Please tap your name first\./.test(bad({ review: "event-volunteers-2027", data: {} })), "send.js probe body gets 'Please tap your name first.' (fails before any save)");
-for (const typed of ["Jeremy Olsen", "  JEREMY   olsen ", "jason guertin", "Ramey Harguess"])
+for (const typed of ["Jeremy Olsen", "  JEREMY   olsen ", "luke kress", "LUKE KRESS"])
   ok(bad({ name: typed, data: { who: "other", events: { "bb-warmup": { count: "2" } } } }) === "That name is in the list. Tap Change, then tap the name.", `Someone else typing a listed name (${JSON.stringify(typed)}) is refused, so it cannot replace that person's answers`);
 ok(!bad({ name: "Jeremy Olsen Jr", data: { who: "other", events: { "bb-warmup": { count: "2" } } } }) && !bad({ name: "Pat Olsen", data: { who: "other", events: { "bb-warmup": { count: "2" } } } }), "Someone else with a name not on the list is fine");
-ok(M.evCheck({ data: { who: "jeremy-olsen", scope: "event", events: { "bb-warmup": { count: "4" } } } }).data.scope === "event" && M.evCheck({ name: "Pat Smith", data: { who: "other", scope: "division", events: { "bb-warmup": { count: "4" } } } }).data.scope === "division", "VP and Someone else: whole event or one division kept");
-ok(!("scope" in M.evCheck({ data: { who: "greg-potts", scope: "event", events: { "bb-warmup": { count: "4" } } } }).data) && !("scope" in M.evCheck({ data: { who: "luke-kress", scope: "everything", events: { "sb-warmup": { count: "4" } } } }).data), "scope dropped for a player agent and when not one of the two choices");
+ok(M.evCheck({ name: "Ramey Harguess", data: { who: "other", events: { "sb-evals": { count: "4" } } } }).name === "Ramey Harguess", "Ramey can answer as Someone else with her own name");
+ok(eq(Object.keys(M.evCheck({ data: { who: "jeremy-olsen", scope: "event", events: { "bb-warmup": { count: "4" } } } }).data).sort(), ["events", "general", "who"]) && !("scope" in M.evCheck({ name: "Pat Smith", data: { who: "other", scope: "division", events: { "bb-warmup": { count: "4" } } } }).data), "a scope sent by an earlier build is dropped (no whole event or one division step)");
 
 const r1 = M.evCheck({ name: "Somebody Typed", junk: 1, data: { who: "jeremy-olsen", extra: "x", general: "  thanks  ", events: {
   "bb-warmup": { count: "4", roles: ["setup", "station-coach", "bogus", "station-coach", "evaluator"], other: "ignored, Other not picked", note: "  bring cones " },
@@ -80,30 +80,30 @@ ok(eq(d1.events["bb-makeup"].roles, []) && d1.events["bb-makeup"].note.length ==
 const r2 = M.evCheck({ name: "  Pat   Smith ", data: { who: "other", general: "g".repeat(5000), events: { "sb-evals": { count: "10+", roles: ["evaluator", "fungo"] }, "bb-warmup": { count: "0" } } } });
 ok(r2.name === "Pat Smith" && r2.data.general.length === 4000, "Someone else: typed name tidied; general clipped to 4000");
 ok(eq(Object.keys(r2.data.events), ["bb-warmup", "sb-evals"]) && r2.data.events["sb-evals"].count === "10+" && r2.data.events["bb-warmup"].count === "0", "Someone else can answer both sports; None and 10 or more kept");
-ok(M.evCheck({ data: { who: "jason-guertin", events: { "sb-warmup": { note: "ask me" } } } }).data?.events?.["sb-warmup"]?.note === "ask me", "a note alone is an answer");
-ok(M.evCheck({ data: { who: "jason-guertin", general: "will call", events: "nope" } }).data?.general === "will call", "events that are not an object are ignored");
+ok(M.evCheck({ data: { who: "luke-kress", events: { "sb-warmup": { note: "ask me" } } } }).data?.events?.["sb-warmup"]?.note === "ask me", "a note alone is an answer");
+ok(M.evCheck({ data: { who: "luke-kress", general: "will call", events: "nope" } }).data?.general === "will call", "events that are not an object are ignored");
 
 // ---- a new send merges into the saved answers, event by event ----
-const greg1 = M.evCheck({ data: { who: "greg-potts", general: "from the laptop", events: { "bb-warmup": { count: "3", roles: ["setup"] }, "bb-evals": { count: "4" }, "bb-makeup": { count: "2", note: "short day" } } } }).data;
-const greg2 = M.evCheck({ data: { who: "greg-potts", events: { "bb-evals": { count: "6", roles: ["evaluator"] } } } }).data; // the phone, blank form
-const gm = M.evMerge(greg1, greg2);
+const jer1 = M.evCheck({ data: { who: "jeremy-olsen", general: "from the laptop", events: { "bb-warmup": { count: "3", roles: ["setup"] }, "bb-evals": { count: "4" }, "bb-makeup": { count: "2", note: "short day" } } } }).data;
+const jer2 = M.evCheck({ data: { who: "jeremy-olsen", events: { "bb-evals": { count: "6", roles: ["evaluator"] } } } }).data; // the phone, blank form
+const gm = M.evMerge(jer1, jer2);
 ok(eq(gm.events["bb-evals"], { count: "6", roles: ["evaluator"] }), "merge: the event in the new send replaces the saved one", gm.events["bb-evals"]);
-ok(eq(gm.events["bb-warmup"], greg1.events["bb-warmup"]) && eq(gm.events["bb-makeup"], greg1.events["bb-makeup"]), "merge: events left out keep what was saved (answering one event from another phone does not wipe the rest)");
-ok(eq(Object.keys(gm.events), ["bb-warmup", "bb-evals", "bb-makeup"]) && gm.general === "from the laptop" && gm.who === "greg-potts", "merge: event order kept; general note kept when the new send has none");
-const gm2 = M.evMerge(gm, M.evCheck({ data: { who: "greg-potts", general: "new note", events: { "bb-makeup": { count: "0" } } } }).data);
+ok(eq(gm.events["bb-warmup"], jer1.events["bb-warmup"]) && eq(gm.events["bb-makeup"], jer1.events["bb-makeup"]), "merge: events left out keep what was saved (answering one event from another phone does not wipe the rest)");
+ok(eq(Object.keys(gm.events), ["bb-warmup", "bb-evals", "bb-makeup"]) && gm.general === "from the laptop" && gm.who === "jeremy-olsen", "merge: event order kept; general note kept when the new send has none");
+const gm2 = M.evMerge(gm, M.evCheck({ data: { who: "jeremy-olsen", general: "new note", events: { "bb-makeup": { count: "0" } } } }).data);
 ok(gm2.events["bb-makeup"].count === "0" && gm2.general === "new note", "merge: None takes back a number; a new general note replaces the old");
-ok(eq(M.evMerge(null, greg2), greg2) && eq(M.evMerge("junk", greg2), greg2) && eq(M.evMerge({ who: "other", events: { "bb-warmup": { count: "8" } } }, greg2), greg2), "merge: nothing saved, junk, or a different person's row is not merged in");
+ok(eq(M.evMerge(null, jer2), jer2) && eq(M.evMerge("junk", jer2), jer2) && eq(M.evMerge({ who: "other", events: { "bb-warmup": { count: "8" } } }, jer2), jer2), "merge: nothing saved, junk, or a different person's row is not merged in");
+ok(eq(M.evMerge({ who: "greg-potts", events: { "bb-warmup": { count: "8" } } }, jer2), jer2), "merge: a row from an earlier build's player agent pick is not merged in");
 const jm = M.evMerge({ who: "jeremy-olsen", scope: "event", general: "", events: { "sb-warmup": { count: "8" }, "bb-warmup": { count: "9", roles: ["bogus", "setup"] } } }, M.evCheck({ data: { who: "jeremy-olsen", events: { "bb-evals": { count: "2" } } } }).data);
-ok(eq(Object.keys(jm.events), ["bb-warmup", "bb-evals"]) && eq(jm.events["bb-warmup"], { count: "", roles: ["setup"] }) && jm.scope === "event", "merge: saved answers are cleaned again (other sport, bad count, unknown role dropped); scope kept", jm);
-ok(M.evMerge({ who: "jeremy-olsen", scope: "event", events: {} }, M.evCheck({ data: { who: "jeremy-olsen", scope: "division", events: { "bb-evals": { count: "2" } } } }).data).scope === "division", "merge: a new scope replaces the old");
+ok(eq(Object.keys(jm.events), ["bb-warmup", "bb-evals"]) && eq(jm.events["bb-warmup"], { count: "", roles: ["setup"] }) && !("scope" in jm), "merge: saved answers are cleaned again (other sport, bad count, unknown role dropped); an earlier build's scope is dropped", jm);
 
 // ---- the notice to website@ ----
 const m1 = M.evEmail(r1.name, d1);
 ok(m1.subject === "Event volunteers: Jeremy Olsen (VP of Baseball)", "notice subject", m1.subject);
-ok(m1.text.split("\n")[1] === "Did not say whole event or one division", "notice: a VP who did not pick says so", m1.text.split("\n")[1]);
-ok(M.evEmail("Jeremy Olsen", { ...d1, scope: "event" }).text.split("\n")[1] === "Numbers are for the whole event" && M.evEmail("Greg Potts", greg1).text.split("\n")[1] === "Numbers are for AA", "notice: what the numbers are for (whole event, or the player agent's division)");
-ok(M.evEmail("Derrick Finnegan", M.evCheck({ data: { who: "derrick-finnegan", events: { "bb-warmup": { count: "2" } } } }).data).subject === "Event volunteers: Derrick Finnegan (Tee Ball player agent)", "notice: Tee Ball player agent, no Baseball in front");
-ok(M.evEmail("Jeremy Olsen", { ...d1, scope: "event" }).html.includes("Numbers are for the whole event"), "notice html: what the numbers are for");
+ok(eq(m1.text.split("\n").slice(0, 3), ["Event volunteers from Jeremy Olsen (VP of Baseball)", "", "Baseball Winter Warm Up"]), "notice opens with who sent it, then the events", m1.text.split("\n").slice(0, 3));
+const mL = M.evEmail("Luke Kress", M.evCheck({ data: { who: "luke-kress", events: { "sb-warmup": { count: "5", roles: ["station-coach"] } } } }).data);
+ok(mL.subject === "Event volunteers: Luke Kress (VP of Softball)" && mL.text.includes("Softball Winter Warm Up") && mL.text.includes("Softball Evaluations") && !mL.text.includes("Baseball"), "notice from Luke: his two softball events only", mL.subject);
+ok(!/division|whole event|player agent|Numbers are for/i.test(m1.text + m1.html + mL.text + mL.html), "notice: no division or whole event wording");
 ok(m1.text.includes("Baseball Winter Warm Up") && m1.text.includes("4 volunteers") && m1.text.includes("Roles: Station coach, Setup and cleanup") && m1.text.includes("Notes: bring cones"), "text: warm up count, roles and note");
 ok(m1.text.includes("No number given") && m1.text.includes("Roles: Base running timer, Other: Bucket carrier"), "text: evaluations without a number, Other role text");
 ok(!m1.text.includes("Softball"), "text: only the person's sport");
@@ -117,9 +117,13 @@ ok(imgs.length === 1 && imgs[0] === "https://go.blslittleleague.org/bls/assets/b
 ok(!/\bBLS\b(?! Little League)/.test(m1.text + m2.text), "notice text never says BLS alone");
 
 // ---- totals for review_report ----
-const T = M.evTotals([{ name: "Jeremy Olsen", data: { ...d1, scope: "event" } }, { name: "Pat Smith", data: r2.data }, { name: "c", data: null }, { name: "Greg Potts", data: greg1 }]);
+// Rows saved by an earlier build (none should exist; nothing was live): a VP row with a scope, a player agent pick.
+const OLD_GREG = { who: "greg-potts", general: "from the laptop", events: { "bb-warmup": { count: "3", roles: ["setup"] }, "bb-evals": { count: "4" }, "bb-makeup": { count: "2", note: "short day" } } };
+const T = M.evTotals([{ name: "Jeremy Olsen", data: { ...d1, scope: "event" } }, { name: "Pat Smith", data: r2.data }, { name: "c", data: null }, { name: "Greg Potts", data: OLD_GREG }]);
 ok(T["bb-warmup"].answered === 3 && T["bb-warmup"].sum_of_answers === 7 && T["bb-warmup"].roles["Station coach"] === 1 && !("volunteers" in T["bb-warmup"]), "totals: the sum is named sum_of_answers (not a head count)", T["bb-warmup"]);
-ok(eq(T["bb-warmup"].by, [{ name: "Jeremy Olsen", title: "VP of Baseball", for: "the whole event", count: "4" }, { name: "Pat Smith", title: "Someone else", for: "not said", count: "None" }, { name: "Greg Potts", title: "Baseball AA player agent", for: "AA", count: "3" }]), "totals: who asked for how many, and for what", T["bb-warmup"].by);
+ok(eq(T["bb-warmup"].by, [{ name: "Jeremy Olsen", title: "VP of Baseball", count: "4", scope: "event" }, { name: "Pat Smith", title: "Someone else", count: "None" }, { name: "Greg Potts", title: "Earlier page (greg-potts)", count: "3" }]), "totals: who asked for how many; earlier-build rows still read (old pick named, old scope shown)", T["bb-warmup"].by);
+const T2 = M.evTotals([{ name: "Jeremy Olsen", data: d1 }, { name: "Luke Kress", data: M.evCheck({ data: { who: "luke-kress", events: { "sb-warmup": { count: "5" } } } }).data }]);
+ok(eq(T2["bb-warmup"].by, [{ name: "Jeremy Olsen", title: "VP of Baseball", count: "4" }]) && eq(T2["sb-warmup"].by, [{ name: "Luke Kress", title: "VP of Softball", count: "5" }]), "totals for current rows: name, VP title, count (no scope)", T2);
 ok(T["sb-evals"].sum_of_answers === 10 && T["sb-evals"].plus === true && T["sb-evals"].by[0].count === "10 or more" && T["sb-evals"].roles["Hits to fielders"] === 1, "totals: 10 or more counts as 10 plus", T["sb-evals"]);
 ok(T["bb-evals"].answered === 1 && T["bb-evals"].by.length === 1 && T["bb-evals"].by[0].name === "Greg Potts" && T["bb-evals"].roles["Other"] === 1, "totals: no number is not counted as answered; roles still tallied", T["bb-evals"]);
 
@@ -155,14 +159,16 @@ ok(/<meta name="robots" content="noindex,nofollow">/.test(page), "page stays out
 ok(page.includes('src="/bls/assets/bls-logo.png"'), "league logo");
 const body = page.slice(page.indexOf("<body"), page.indexOf('<script id="ev-config"'));
 const text = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-ok(text.includes("Tawnie asked us to find out how many volunteers each division needs for winter warm ups and evaluations."), "why line at the top");
+ok(text.includes("Tawnie asked how many volunteers each sport needs for the winter warm ups and evaluations."), "why line at the top");
 ok(text.includes("Volunteer sign ups are on paper plus a QR code. Daneen Galvez runs the welcome table."), "info card: paper plus QR code, Daneen runs the welcome table");
 ok(text.includes("Who is answering?") && text.includes("Anything else") && /<button class="send" id="send" type="submit">Send<\/button>/.test(body), "who card, general notes, one Send");
 ok(text.includes("Times to come.") && page.includes("'Someone else'"), "times to come; Someone else choice");
 ok(page.includes("Thank you, ' + name.split(' ')[0]") && text.includes("To change them later, come back to this page, tap your name and send again.") && page.includes("'To change them later, come back to this page, tap Someone else, type the same name and send again.'"), "thank-you says how to come back: tap your name, or Someone else and the same typed name");
 ok(/<a class="start" href="#who">Start /.test(body), "first screen: a Start button that jumps to the name list");
-ok(text.includes("Your numbers are for") && text.includes("The whole event") && text.includes("One division"), "whole event or one division choice");
-ok(page.includes("'How many volunteers for ' + pp.div + '?'") && page.includes("'How many volunteers for the whole event?'") && page.includes("'How many volunteers for your division?'"), "the number question says who it is for");
+ok(!/division|whole event|player agent|scope/i.test(page), "page: no division step or wording, no player agents, no scope");
+ok(!["Derrick Finnegan", "Megan Seibert", "Greg Potts", "Matt Kriesel", "Josh Naset", "Jacob Thomas", "Zach Thibodeau", "Ramey Harguess", "Jason Guertin"].some((n) => page.includes(n)), "page: no player agent names");
+ok(eq(cfg.people.map((p) => p.name + " | " + p.title), ["Jeremy Olsen | VP of Baseball", "Luke Kress | VP of Softball"]), "page names: Jeremy Olsen, VP of Baseball; Luke Kress, VP of Softball");
+ok(page.includes("'How many volunteers for this event?'") && page.includes("data: { who: S.who, events: evs,"), "the number question is for the whole event; the payload has no scope");
 ok(page.includes("'Add a note'") && page.includes("nb.hidden = !a.note"), "event notes fold behind Add a note");
 ok(page.includes("'$1,\\u00a0$2\\u00a0$3'"), "dates keep 'Sun, Feb 7' on one line");
 ok(page.includes("'That name is in the list. Tap Change, then tap the name.'") && /<p class="ferr" id="name-err" role="alert"><\/p>/.test(body), "name problems show under the name box");

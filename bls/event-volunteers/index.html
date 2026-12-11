@@ -64,8 +64,7 @@ fieldset.card{margin-inline:0}
 .card legend{float:left;width:100%;padding:0}
 .card legend~*{clear:both}
 h2{margin:0;font-size:24px;line-height:1.15;font-weight:800;color:var(--navy)}
-.grp{margin:18px 0 8px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
-.people{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.people{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .chip{position:relative;display:block}
 .chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
 .chip span{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:2px solid var(--chip-line);border-radius:10px;background:var(--card);font-weight:700;font-size:16px;line-height:1.25;color:var(--ink);transition:background-color .12s,border-color .12s,color .12s}
@@ -115,8 +114,6 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 .addnote{margin-top:8px;font-size:15.5px}
 .ferr{margin:8px 0 0;font-size:15.5px;font-weight:700;color:var(--red)}
 .ferr:empty{display:none}
-.scope{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.scope .chip span{justify-content:center;text-align:center}
 
 .note{margin:16px 0 0;padding:14px 16px;border-radius:14px;background:var(--navy-soft);color:var(--navy-soft-fg);display:flex;gap:12px;align-items:flex-start}
 .note .ic{flex:0 0 40px;height:40px;border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 1px rgba(20,33,61,.12),0 3px 8px rgba(20,33,61,.10)}
@@ -142,7 +139,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:379px){.wrap{padding:0 12px 30px}.card{padding:14px 13px 16px}}
 @media (min-width:560px){.counts{grid-template-columns:repeat(9,minmax(0,1fr))}}
-@media (min-width:700px){.hero{padding:30px 16px 76px}.people{grid-template-columns:1fr 1fr 1fr}.send{width:auto;padding:0 48px}}
+@media (min-width:700px){.hero{padding:30px 16px 76px}.send{width:auto;padding:0 48px}}
 </style>
 </head>
 <body>
@@ -155,7 +152,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 <header class="hero"><div class="in">
   <div class="kick">Winter warm ups and evaluations</div>
   <h1>How many volunteers do you need?</h1>
-  <p class="lead">Tawnie asked us to find out how many volunteers each division needs for winter warm ups and evaluations.</p>
+  <p class="lead">Tawnie asked how many volunteers each sport needs for the winter warm ups and evaluations.</p>
   <a class="start" href="#who">Start <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 </div></header>
 
@@ -179,13 +176,6 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
         <label class="f" for="other-name">Your name</label>
         <input id="other-name" type="text" autocomplete="name" maxlength="80" placeholder="First and last name" aria-describedby="name-err">
         <p class="ferr" id="name-err" role="alert"></p>
-      </div>
-      <div id="scope-box" hidden>
-        <div class="q" id="scope-q">Your numbers are for</div>
-        <div class="scope" role="radiogroup" aria-labelledby="scope-q">
-          <label class="chip"><input type="radio" name="scope" value="event"><span>The whole event</span></label>
-          <label class="chip"><input type="radio" name="scope" value="division"><span>One division</span></label>
-        </div>
       </div>
     </fieldset>
 
@@ -234,17 +224,8 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   {"key":"sb-evals","sport":"softball","kind":"eval","title":"Softball Evaluations","date":"Date still being set, likely Sun, Feb 7, 2027","place":"Donald Eismann Elementary turf (DEE)","time":"Time to come"},
   {"key":"bb-makeup","sport":"baseball","kind":"eval","title":"Baseball Evaluations Makeup","date":"Mon, Feb 8, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"}],
 "people":[
-  {"key":"jeremy-olsen","name":"Jeremy Olsen","title":"VP of Baseball","group":"Baseball","sports":["baseball"]},
-  {"key":"derrick-finnegan","name":"Derrick Finnegan","title":"Tee Ball player agent","group":"Baseball","sports":["baseball"],"div":"Tee Ball"},
-  {"key":"megan-seibert","name":"Megan Seibert","title":"Coach Pitch player agent","group":"Baseball","sports":["baseball"],"div":"Coach Pitch"},
-  {"key":"greg-potts","name":"Greg Potts","title":"AA player agent","group":"Baseball","sports":["baseball"],"div":"AA"},
-  {"key":"matt-kriesel","name":"Matt Kriesel","title":"Minors (AAA) player agent","group":"Baseball","sports":["baseball"],"div":"Minors (AAA)"},
-  {"key":"josh-naset","name":"Josh Naset","title":"Majors player agent","group":"Baseball","sports":["baseball"],"div":"Majors"},
-  {"key":"jacob-thomas","name":"Jacob Thomas","title":"Juniors and Seniors player agent","group":"Baseball","sports":["baseball"],"div":"Juniors and Seniors"},
-  {"key":"luke-kress","name":"Luke Kress","title":"VP of Softball","group":"Softball","sports":["softball"]},
-  {"key":"zach-thibodeau","name":"Zach Thibodeau","title":"AA and Coach Pitch player agent","group":"Softball","sports":["softball"],"div":"AA and Coach Pitch"},
-  {"key":"ramey-harguess","name":"Ramey Harguess","title":"Majors player agent","group":"Softball","sports":["softball"],"div":"Majors"},
-  {"key":"jason-guertin","name":"Jason Guertin","title":"League Player Agent","group":"League","sports":["baseball","softball"]}]}
+  {"key":"jeremy-olsen","name":"Jeremy Olsen","title":"VP of Baseball","sports":["baseball"]},
+  {"key":"luke-kress","name":"Luke Kress","title":"VP of Softball","sports":["softball"]}]}
 </script>
 <script>
 (function () {
@@ -256,19 +237,13 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
-  var S = { who: '', name: '', scope: '', events: {}, general: '', sentAt: null };
+  var S = { who: '', name: '', events: {}, general: '', sentAt: null };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && typeof saved === 'object') for (var p in saved) S[p] = saved[p]; } catch (e) {}
   if (!S.events || typeof S.events !== 'object') S.events = {};
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} progress(); }
 
   function person(k) { for (var i = 0; i < CFG.people.length; i++) if (CFG.people[i].key === k) return CFG.people[i]; return null; }
   function sports(k) { var pp = person(k); return pp ? pp.sports : k === OTHER ? BOTH : []; }
-  function asksScope(k) { var pp = person(k); return k === OTHER || (!!pp && !pp.div); } // VPs, League Player Agent, Someone else
-  function howMany() { // who the number is for: a player agent's division, or the whole event or one division
-    var pp = person(S.who); if (pp && pp.div) return 'How many volunteers for ' + pp.div + '?';
-    return S.scope === 'event' ? 'How many volunteers for the whole event?' : S.scope === 'division' ? 'How many volunteers for your division?' : 'How many volunteers?';
-  }
-  function titleOf(pp) { return pp.group === 'League' || pp.title.indexOf(pp.group) >= 0 || pp.div === 'Tee Ball' ? pp.title : pp.group + ' ' + pp.title; }
   function shown() { var sp = sports(S.who); return CFG.events.filter(function (ev) { return sp.indexOf(ev.sport) >= 0; }); }
   function ans(k) { var a = S.events[k]; if (!a || typeof a !== 'object') a = S.events[k] = {}; if (!Array.isArray(a.roles)) a.roles = []; a.count = a.count || ''; a.other = a.other || ''; a.note = a.note || ''; return a; }
 
@@ -298,12 +273,12 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     var s = el('span'); s.appendChild(el('b', null, name)); if (title) s.appendChild(el('small', null, title));
     l.appendChild(i); l.appendChild(s); return l;
   }
-  ['Baseball', 'Softball', 'League'].forEach(function (g) {
-    var grid = el('div', 'people'); grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', g);
-    CFG.people.filter(function (pp) { return pp.group === g; }).forEach(function (pp) { grid.appendChild(pchip(pp.key, pp.name, pp.title)); });
-    if (g === 'League') grid.appendChild(pchip(OTHER, 'Someone else', '', true));
-    $('who-pick').appendChild(el('div', 'grp', g)); $('who-pick').appendChild(grid);
-  });
+  (function () { // the two VPs (each sees their own sport), then Someone else (types a name, sees all five)
+    var grid = el('div', 'people'); grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', 'Who is answering');
+    CFG.people.forEach(function (pp) { grid.appendChild(pchip(pp.key, pp.name, pp.title)); });
+    grid.appendChild(pchip(OTHER, 'Someone else', '', true));
+    $('who-pick').appendChild(grid);
+  })();
   var otherName = $('other-name'); otherName.value = S.name || '';
   otherName.addEventListener('input', function () { S.name = otherName.value; $('name-err').textContent = ''; keep(); });
   $('who-change').addEventListener('click', function () { $('who-pick').hidden = false; $('who-chosen').hidden = true; var c = form.querySelector('input[name="who"]:checked'); if (c) c.focus(); });
@@ -324,7 +299,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     h.appendChild(tx); lg.appendChild(h); fs.appendChild(lg);
 
     var body = el('div');
-    var q1 = el('div', 'q qn', 'How many volunteers?'); q1.id = 'q1-' + ev.key; body.appendChild(q1);
+    var q1 = el('div', 'q qn', 'How many volunteers for this event?'); q1.id = 'q1-' + ev.key; body.appendChild(q1);
     var counts = el('div', 'counts'); counts.setAttribute('role', 'radiogroup'); counts.setAttribute('aria-labelledby', q1.id);
     CFG.counts.forEach(function (c) { // "10 or more" shows as 10+ so the numbers fit two rows on a phone
       var l = chip('radio', 'count-' + ev.key, c[0], c[0] === '10+' ? '10+' : c[1]); l.firstChild.checked = a.count === c[0];
@@ -360,11 +335,8 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   function layout(scroll) {
     var pp = person(S.who), picked = !!pp || S.who === OTHER;
     $('who-pick').hidden = picked; $('who-chosen').hidden = !picked; $('other-box').hidden = S.who !== OTHER; $('rest').hidden = !picked;
-    $('scope-box').hidden = !picked || !asksScope(S.who);
-    form.querySelectorAll('input[name="scope"]').forEach(function (i) { i.checked = i.value === S.scope; });
-    form.querySelectorAll('.qn').forEach(function (q) { q.textContent = howMany(); });
     $('who-name').textContent = pp ? pp.name : 'Someone else';
-    $('who-title').textContent = pp ? titleOf(pp) : '';
+    $('who-title').textContent = pp ? pp.title : '';
     var sp = sports(S.who);
     CFG.events.forEach(function (ev) { $('ev-' + ev.key).hidden = sp.indexOf(ev.sport) < 0; });
     if (scroll && picked) { try { $('who').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { $('who').scrollIntoView(); } }
@@ -388,7 +360,6 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   form.addEventListener('change', function (e) {
     var t = e.target; if (!t) return;
     if (t.name === 'who') { S.who = t.value; $('name-err').textContent = ''; keep(); layout(true); if (S.who === OTHER && !otherName.value) otherName.focus({ preventScroll: true }); return; }
-    if (t.name === 'scope') { S.scope = t.value; keep(); form.querySelectorAll('.qn').forEach(function (q) { q.textContent = howMany(); }); return; }
     if (t.name.indexOf('count-') === 0) { ans(t.name.slice(6)).count = t.checked ? t.value : ''; keep(); return; }
     if (t.name.indexOf('roles-') === 0) {
       var k = t.name.slice(6), a = ans(k);
@@ -420,7 +391,7 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     if (!Object.keys(evs).length && !String(S.general || '').trim()) { say('Tap a number for at least one event first.'); return; }
     sending = true; btn.disabled = true; btn.textContent = 'Sending'; say('');
     fetch(API + '?action=review_submit', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ review: REVIEW, name: name, website: $('hp').value, data: { who: S.who, scope: asksScope(S.who) ? S.scope || '' : '', events: evs, general: String(S.general || '').trim() } }) })
+      body: JSON.stringify({ review: REVIEW, name: name, website: $('hp').value, data: { who: S.who, events: evs, general: String(S.general || '').trim() } }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && j && j.ok, j: j || {} }; }, function () { return { ok: false, j: {} }; }); })
       .catch(function () { return { ok: false, j: { error: 'Could not send. Check your connection and try again.' } }; })
       .then(function (r) {
