@@ -1,7 +1,10 @@
-// The Site page, board side: name and owner, getting in (address, gate and lot, parking, restrooms, storage, and
-// the owner's fix-it contact for the crew and Schedulers), open problems when there are any, the owner's contacts,
-// then its fields with their facts. A blank fact says "Add" to people who may edit and "Not on file" to everyone else.
+// The Site page, board side: its aerial picture on top (tap for full size, the credit line under it), name and owner,
+// getting in (the address with Directions, parking, storage, the gate and restrooms when known, and the owner's
+// fix-it contact for the crew and Schedulers), open problems when there are any, the owner's contacts, then its fields
+// with their facts. A blank fact says "Add" to people who may edit and "Not on file" to everyone else; a gate or
+// restrooms nobody knows is left out for them.
 import { esc, icon, plural } from '../ui.js';
+import { aerialFigure, aerialTaps } from '../aerial.js';
 import { openEdit } from './edit.js';
 import { fieldRow } from './fields.js';
 import { gettingIn, readSite, problemList } from './field.js';
@@ -19,7 +22,7 @@ export async function renderSite(page, { id }, ctx) {
   page.innerHTML = `
     <button class="back" data-back="#/fields">${icon('back')}Back</button>
     <div class="cols"><div>
-      <section class="card lift">
+      <section class="card lift sitecard">${aerialFigure(s.key, s.name)}
         <h1 class="big">${esc(s.name)}</h1>
         <div class="sub links"><button class="inlink" data-go="#/owner/${esc(s.owner.id)}">${esc(s.owner.name)}</button>
           <span>${esc(plural(fields.length, 'field', 'fields'))}</span>${s.active ? '' : ' <span class="nof">Not in use</span>'}</div>
@@ -43,4 +46,5 @@ export async function renderSite(page, { id }, ctx) {
     if (b) return ctx.go(b.dataset.go);
     if (e.target.closest('#edit') || e.target.closest('[data-open="site"]')) return openEdit(ctx, 'site', id, s.name);
   });
+  aerialTaps(page);
 }

@@ -16,6 +16,7 @@ const runs = [
   ['copy.test.mjs'],
   ['router.test.mjs', 'hosted'], ['router.test.mjs', 'plain'],
   ['copy-pages.test.mjs'],
+  ['site-views.test.mjs'],
   ['ops.test.mjs'],
   ['pages.smoke.mjs'],
 ];

@@ -1,7 +1,8 @@
-// The board pass (fs/db/205): the Overview, the Fields tab, To do, the league's policies, a site's open problems and
-// the day each certificate was entered. Who may read them, what they return, that To do is worked out from the records
-// (it empties as facts are filled in), that every screen counts open problems the same way, and that reading changes
-// nothing. A made-up league; no real name, address or number.
+// The board pass (fs/db/205, with 206): the Overview, the Fields tab, To do, the league's policies, a site's open
+// problems and the day each certificate was entered. Who may read them, what they return, that To do is worked out
+// from the records (it empties as facts are filled in; the gate and the restrooms are optional and never on it), that
+// every screen counts open problems the same way, and that reading changes nothing. A made-up league; no real name,
+// address or number.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { freshDb, reporter, API_ROLE, U } from './lib.mjs';
@@ -96,8 +97,10 @@ ok('Overview: rubbers, nail down, no base pegs, lights, turf, games and practice
   && ov.picture.games === 3 && ov.picture.practice === 2, JSON.stringify(ov.picture));
 ok('Overview: the sites in use, with owner and field count', JSON.stringify(ov.site_rows.map((r) => [r.name, r.owner.name, r.fields]))
   === JSON.stringify([['North Elementary', 'Test School District', 2], ['River Park', 'Test City', 3]]), JSON.stringify(ov.site_rows));
+ok('Overview: each site row carries its key (the page finds its aerial picture by it)', JSON.stringify(ov.site_rows.map((r) => r.key))
+  === '["north-el","river-park"]', JSON.stringify(ov.site_rows));
 ok('Overview: To do counts as the list shows it: sites with a blank getting-in fact, fields with a blank of their own, every blank once',
-  ov.todo.fields === 2 && ov.todo.sites === 1 && ov.todo.items === 4 + 3 + 5, JSON.stringify(ov.todo));
+  ov.todo.fields === 2 && ov.todo.sites === 1 && ov.todo.items === 2 + 3 + 5, JSON.stringify(ov.todo));
 
 // a closure and a report, made the way the board makes them
 const closed = await call('close_field', T.crew, U(), F.r1, 'Standing water by second base', null, null, null, 'problem', false, NOW);
@@ -150,16 +153,21 @@ const td = await call('todo_list', T.crew);
 const ts = (id) => td.sites.find((s) => s.id === id);
 ok('To do: only sites in use with something blank (North is complete, Old and Empty are not in use)',
   td.sites.map((s) => s.name).join() === 'River Park', td.sites.map((s) => s.name).join());
-ok("To do: River Park's blank getting-in facts, in order", JSON.stringify(ts(SI.river).blanks) === '["address","access","parking","restrooms"]', JSON.stringify(ts(SI.river).blanks));
+ok("To do: River Park's blank getting-in facts, in order; never the gate and lot or the restrooms (they may never be known)",
+  JSON.stringify(ts(SI.river).blanks) === '["address","parking"]', JSON.stringify(ts(SI.river).blanks));
 const tf = (id) => ts(SI.river).fields.find((f) => f.id === id);
 ok('To do: each field with its blanks; a field not in use is left out',
   JSON.stringify(tf(F.r2).blanks) === '["bases","lights","gear"]' && JSON.stringify(tf(F.r3).blanks) === '["base_feet","rubber_feet","bases","lights","gear"]'
   && !tf(F.r1) && !tf(F.off), JSON.stringify(ts(SI.river).fields));
-ok('To do: counts', td.counts.fields === 2 && td.counts.sites === 1 && td.counts.items === 4 + 3 + 5, JSON.stringify(td.counts));
+ok('To do: counts', td.counts.fields === 2 && td.counts.sites === 1 && td.counts.items === 2 + 3 + 5, JSON.stringify(td.counts));
 ok('To do: the stored needs are not part of it', !JSON.stringify(td).includes('need'));
 
-// filling facts in empties it: no stored status, nothing to clear by hand
-await call('edit_site', T.crew, U(), SI.river, JSON.stringify({ address: '2 Test Way', access_note: 'Main gate', parking_note: 'Street', restrooms: 'None' }));
+// filling facts in empties it: no stored status, nothing to clear by hand. Address and parking are enough: the gate
+// and the restrooms stay blank and the site still leaves To do.
+await call('edit_site', T.crew, U(), SI.river, JSON.stringify({ address: '2 Test Way', parking_note: 'Street' }));
+ok('To do: a site with only its gate and restrooms blank is not on it', (await call('todo_list', T.crew)).sites.find((x) => x.id === SI.river).blanks.length === 0
+  && (await one(`select access_note, restrooms from fs.sites where id = $1`, [SI.river])).access_note === null);
+await call('edit_site', T.crew, U(), SI.river, JSON.stringify({ access_note: 'Main gate', restrooms: 'None' }));
 await call('edit_field', T.crew, U(), F.r2, JSON.stringify({ bases: 'none', lights_confirmed: true }));
 await call('edit_gear', T.crew, U(), F.r2, 'chalk', JSON.stringify({ state: 'no' }));
 const td2 = await call('todo_list', T.crew);
@@ -206,6 +214,14 @@ const sql205 = readFileSync(join(DB_DIR, '205_board_pass.sql'), 'utf8').replace(
 ok('The board pass file adds, changes or drops no table and writes no row (no create, alter or drop table; no insert, update or delete)',
   sql205.length > 0 && !/\b(create|alter|drop)\s+table\b|\binsert\s+into\b|\bupdate\s+fs\.|\bdelete\s+from\b|\btruncate\b/i.test(sql205));
 ok('The board pass file only adds functions', (sql205.match(/^create\s+\w+/gim) || []).every((c) => /^create\s+function$/i.test(c)));
+const sql206 = readFileSync(join(DB_DIR, '206_getting_in.sql'), 'utf8').replace(/--.*$/gm, '');
+ok('206 adds, changes or drops no table and writes no row; it only replaces two functions (To do blanks, the Overview)',
+  !/\b(create|alter|drop)\s+table\b|\binsert\s+into\b|\bupdate\s+fs\.|\bdelete\s+from\b|\btruncate\b/i.test(sql206)
+  && JSON.stringify((sql206.match(/^create\s+or\s+replace\s+function\s+[\w.]+/gim) || []).map((c) => c.split(/\s+/).pop()))
+     === '["fs.site_blanks","fs_api.league_overview"]' && (sql206.match(/^create\s+\w+/gim) || []).length === 2);
+const rights206 = await one(`select has_function_privilege('${API_ROLE}','fs_api.league_overview(text,timestamp)','execute') a,
+  has_function_privilege('anon','fs_api.league_overview(text,timestamp)','execute') b, has_function_privilege('${API_ROLE}','fs.site_blanks(uuid)','execute') c`);
+ok('206: the API role still runs the Overview, not the helper; anon runs neither', rights206.a && !rights206.b && !rights206.c, JSON.stringify(rights206));
 
 // ---------- words ----------
 const all = JSON.stringify([await call('league_overview', T.sched, NOW), await call('fields_page', T.sched, NOW), await call('todo_list', T.sched), lp,

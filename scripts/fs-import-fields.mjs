@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Fields import: owners, sites, fields, gear, requests, owner rules, insurance, supplies and needs from one master
-// file, the district's Dec 6 exports and the Data Center insurance read (design section 7; preseason plan P1 task 13).
+// Fields import: owners, sites (address, map pin, parking), fields, gear, requests, owner rules, insurance, supplies and
+// needs from one master file, the district's Dec 6 exports, the Data Center insurance read and the site locations file
+// (design section 7; preseason plan P1 task 13; site locations Dec 11).
 //
 //   node scripts/fs-import-fields.mjs                       dry run on a fresh in-memory database built from fs/db
 //   node scripts/fs-import-fields.mjs --preview --out F     dry run, saved to F, then (in memory only) apply it, prove a
@@ -10,7 +11,8 @@
 //
 // Sources (fs/lib/import-fields.mjs OPS_SOURCES, all in ~/Workspace/ops; each can be given by flag): --master,
 // --requests, --occurrences, --insurance (the Dec 9 read), --insurance-after (the Dec 9 add run: all 13 names for
-// 2027 Approved; "none" to leave it out), --contacts (owner-contacts.json; "none" to leave it out), --map.
+// 2027 Approved; "none" to leave it out), --contacts (owner-contacts.json; "none" to leave it out), --locations
+// (site-locations.json, Dec 11: address, map pin, parking line; "none" to leave it out), --map.
 //
 // Always prints the list first. Writes only with --write (or --apply, the same). Matches on stable keys, only adds rows and fills empty
 // columns, never overwrites a value edited in the tool, never deletes, never touches held time.
@@ -21,7 +23,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { memoryDb, pgliteDriver, postgresDriver, up, liveConnect, listFiles } from '../fs/lib/runner.mjs';
-import { loadSources, buildModel, planImport, applyImport, formatList, countSignature, OPS_SOURCES } from '../fs/lib/import-fields.mjs';
+import { loadSources, buildModel, planImport, applyImport, formatList, countSignature, approvedMatches, OPS_SOURCES } from '../fs/lib/import-fields.mjs';
 
 const args = process.argv.slice(2);
 const has = (n) => args.includes(`--${n}`);
@@ -34,6 +36,7 @@ const paths = {
   insurance: opt('insurance', OPS_SOURCES.insurance),
   insuranceAfter: orNone(opt('insurance-after', OPS_SOURCES.insuranceAfter)),
   contacts: orNone(opt('contacts', OPS_SOURCES.contacts)),
+  locations: orNone(opt('locations', OPS_SOURCES.locations)),
   map: opt('map', OPS_SOURCES.map),
 };
 const write = has('write') || has('apply');
@@ -68,6 +71,7 @@ function sourceLines(src) {
   };
   if (paths.insuranceAfter) out['insurance, later run'] = `${at(paths.insuranceAfter)} (run ${src.insuranceAfter?.at ? pacific(src.insuranceAfter.at) : 'date not on file'})`;
   if (paths.contacts) out['owner contacts'] = `${at(paths.contacts)} (${(src.contacts?.owners || []).length} owner groups)`;
+  if (paths.locations) out['site locations'] = `${at(paths.locations)} (${(src.locations?.sites || []).length} sites, made ${src.locations?.made || 'date not on file'})`;
   return out;
 }
 
@@ -135,11 +139,11 @@ async function main() {
       if (!write) return;
       const approved = opt('approved');
       if (!approved || !existsSync(approved)) { say('refused: --write on live needs --approved <the dry-run list the owner read>'); process.exit(3); }
-      const m = /COUNT SIGNATURE[^:]*: (.*)$/m.exec(readFileSync(approved, 'utf8'));
-      if (!m || m[1].trim() !== countSignature(rep)) {
+      const check = approvedMatches(readFileSync(approved, 'utf8'), rep);
+      if (!check.ok) {
         say('refused: the counts or the rows differ from the approved list. Nothing written.');
-        say(`approved: ${m ? m[1].trim() : '(no signature)'}`);
-        say(`now:      ${countSignature(rep)}`);
+        say(`approved: ${check.approved || '(no signature)'}`);
+        say(`now:      ${check.now}`);
         process.exit(4);
       }
       const wrote = await applyImport(driver, model);

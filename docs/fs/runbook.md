@@ -46,13 +46,14 @@ this repo. `scripts/fs-deploy.sh` refuses to deploy while any of them is missing
 
 ## Board pass go live (branch `fs-board-pass`), in order
 
-The board pass page calls six reads that exist only once `fs/db/205_board_pass.sql` is applied and `fs-api` is
-redeployed: `league_overview`, `fields_page`, `todo_list`, `league_policies`, `site_problems`, `cert_dates`. A page
-published first would show "That did not load" on Overview, Fields, every field, site and owner page, To do, Season
-setup and More. So, after the owner's dated OK:
+The board pass page calls six reads that exist only once `fs/db/205_board_pass.sql` and `206_getting_in.sql` are
+applied and `fs-api` is redeployed: `league_overview`, `fields_page`, `todo_list`, `league_policies`, `site_problems`,
+`cert_dates`. A page published first would show "That did not load" on Overview, Fields, every field, site and owner
+page, To do, Season setup and More. So, after the owner's dated OK:
 
-1. **Database:** `node scripts/fs-db.mjs up --target live --ok "Daniel YYYY-MM-DD"`. Applies 205 (001 to 204 are
-   already in; a changed file is refused). 205 adds functions only: no table, no row.
+1. **Database:** `node scripts/fs-db.mjs up --target live --ok "Daniel YYYY-MM-DD"`. Applies 205 and 206 (001 to 204
+   are already in; a changed file is refused). 205 adds functions only; 206 replaces two of them (To do without the
+   gate and restrooms, the Overview's site rows with their key). No table, no row.
 2. **Function:** `scripts/fs-deploy.sh --ok "..."`. Redeploys `fs-api` with the new calls in `calls.ts`. Its test step
    runs the phone walk (`fs/tests/pages.smoke.mjs`), which picks a playwright-core with an installed browser from the
    npx cache by itself (`FS_PLAYWRIGHT` chooses one). The page now live keeps working on the new function: every call
@@ -62,7 +63,13 @@ setup and More. So, after the owner's dated OK:
 4. **Backup:** `node scripts/fs-backup.mjs --target live`.
 
 Rollback: revert the merge on main and push. The old page works on the new function and database (205 only adds
-functions), so nothing else needs undoing.
+functions; 206 only adds a key to the Overview's site rows and asks To do for fewer facts), so nothing else needs
+undoing.
+
+The site locations (Dec 11) reach the live database through the fields import, not through a file here: the import's
+dry run now reads `site-locations.json` and lists every address, map pin and parking line, and its signature covers
+them. A list approved before Dec 11 no longer matches, so make the dry run again for the owner's OK before the live
+write. The pictures ship with the page (`fields/league/sites/`, about 7 MB).
 
 ## Backups until P3
 

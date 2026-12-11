@@ -28,15 +28,34 @@ Paperwork, every item with its date (or "Date not on file") and a link to where 
 
 | Tab or page | Route | Reads |
 |---|---|---|
-| Overview | `#/overview` | `league_overview` |
+| Overview | `#/overview` | `league_overview` (206: each site row with its key, for its picture) |
 | Fields | `#/fields?f=60` (filters: base distance, `lights`, `practice`, `off`) | `fields_page` |
 | Field page | `#/field/<id>` | `field_board`, then `site_page` (site in use) or `edit_form(kind site)`, and `site_problems` |
 | Site page | `#/site/<id>` | `fields_page`, `owner_contacts`, `site_problems`, then `site_page` or `edit_form(kind site)` |
 | Owners | `#/owners` | `owners_board` |
 | Owner page | `#/owner/<id>` (`?paperwork=open` opens the fold) | `owners_board`, `owner_contacts`, `fields_page`, `cert_dates` |
-| To do | `#/todo` | `todo_list` |
+| To do | `#/todo` | `todo_list` (206: a site's blanks are address, parking and storage) |
 | Season setup | `#/setup` | `board_status`, `owners_board`, `league_policies`, `needs_list(chip all)`, `owner_contacts`, `cert_dates` |
 | More | `#/more` | `league_policies` |
+
+## Site locations and pictures (Dec 11)
+
+- **Where they come from:** `~/Workspace/ops/bls-fields/site-views-2026-12-11/site-locations.json`, one record per
+  site in use (address and its source, confidence, map pin, parking line and its confidence, the checked picture).
+  The fields import (`--locations`, on by default) fills only blank columns: `address` (`address_confirmed` only at
+  high confidence), `lat` and `lng` (`pin_confirmed` only when the picture was checked), `parking_note` (high or medium
+  confidence only). A value on file, or a pin set at the field, is never overwritten. The dry run lists each site's
+  address, pin and parking line, and they are in the list's signature, so a live write refuses a list made without them.
+- **Pictures:** `fields/league/sites/<key>.jpg` (1200 by 900) and `<key>-small.jpg` (480 by 360), listed with the
+  month each was flown in `fields/league/js/aerial.js`. USDA NAIP 2023 aerial imagery, public domain; the credit line
+  ("Aerial image: USDA National Agriculture Imagery Program (NAIP), August 2023. Public domain.") sits under every
+  picture shown large. The site page has its picture on top (a tap opens it full size, a tap there zooms in); the
+  field page shows its site's small picture over Getting in; Overview site rows and the Fields and owner site heads show
+  it small. A site with no picture keeps the plate.
+- **Directions:** under every known address, `https://www.google.com/maps/dir/?api=1&destination=<the address>`
+  (the phone's maps app on iPhone and Android). The address shows as plain text too.
+- **Gates and restrooms may not be known** (owner, Dec 11): they are not on To do (`fs/db/206_getting_in.sql`). On the
+  site and field pages they show when known, "+ Add" for people who may edit, and nothing for everyone else.
 
 Links saved before the pass still land: `#/status` opens Overview and `#/needs` opens To do. The server's `me` still
 names the tabs `status` and `needs`; the page maps them. The stored needs are read only now (listed on Season setup,

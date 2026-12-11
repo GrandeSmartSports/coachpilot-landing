@@ -2,6 +2,7 @@
 // the board sets itself (closed now, an open problem). Filters only to find a field: base distance, lights,
 // practice only, not in use.
 import { esc, icon, chips, plural } from '../ui.js';
+import { aerialThumb } from '../aerial.js';
 
 // '1' reads 'Field 1'; a field with a name of its own keeps it ('West', 'Turf North').
 export const fieldLabel = (name) => (/^\d/.test(name) ? `Field ${name}` : name);
@@ -18,8 +19,9 @@ export function fieldRow(f, { showSite = false } = {}) {
     <span class="go">${icon('go')}</span></button>`;
 }
 
+// A site's head: its aerial picture small (the plate when there is none), name and owner.
 export const siteHead = (s, { owner = true } = {}) => `<button class="head" data-go="#/site/${esc(s.id)}">
-  <span class="plate">${icon('site')}</span>
+  ${aerialThumb(s.key) || `<span class="plate">${icon('site')}</span>`}
   <span class="nm"><span class="h3">${esc(s.name)}</span>${owner ? `<span class="meta">${esc(s.owner.name)}</span>` : ''}</span>
   ${Number(s.problems) ? '<span class="st amber"><i></i>Problem</span>' : ''}
   <span class="go">${icon('go')}</span></button>`;

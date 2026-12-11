@@ -43,6 +43,9 @@ const P = {
   plate: '<path d="M4 4h16v9l-8 7-8-7z" fill="currentColor"/>',
   plus: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/>',
   down: '<path d="m5 9 7 7 7-7" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+  route: '<path d="M12 2 21 21 12 16.5 3 21z" fill="currentColor"/>',
+  expand: '<path d="M4 4h6v2.4H6.4V10H4zM14 4h6v6h-2.4V6.4H14zM4 14h2.4v3.6H10V20H4zM17.6 14H20v6h-6v-2.4h3.6z" fill="currentColor"/>',
 };
 export const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[name] || ''}</svg>`;
 
@@ -120,6 +123,14 @@ export const blank = (canEdit, open) => (canEdit
   ? `<button class="addlink" data-open="${esc(open)}">${icon('plus')}Add</button>`
   : '<span class="nof">Not on file</span>');
 export const factRow = (label, value, canEdit, open) => `<dt>${esc(label)}</dt><dd>${value ? esc(value) : blank(canEdit, open)}</dd>`;
+// A fact that may never be known (a site's gate, its restrooms): its value, "Add" for people who may edit, and left
+// out for everyone else.
+export const optRow = (label, value, canEdit, open) => (value || canEdit ? factRow(label, value, canEdit, open) : '');
+
+// Directions in the phone's maps app, headed to the address as written. Google Maps' directions address works on
+// iPhone and Android alike (the app when it is there, the maps page when it is not).
+export const directionsUrl = (address) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(String(address || '').trim())}`;
+export const directionsLink = (address) => `<a class="btn small ghost dirs" href="${esc(directionsUrl(address))}" target="_blank" rel="noopener noreferrer">${icon('route')}Directions</a>`;
 
 // Web addresses become links that open outside the page; everything else is plain text. A bare booking domain
 // ("sblsd.gofmx.com") counts as an address; the domain of an email address does not. Group 1 is the character before

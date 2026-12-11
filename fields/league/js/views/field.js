@@ -1,10 +1,12 @@
-// The Field page, board side: name, site and owner; the field's facts; getting in (from its site); gear; open
+// The Field page, board side: name, site and owner; the field's facts; getting in (from its site, with its aerial
+// picture, the address and Directions); gear; open
 // problems when there are any; Edit field and Edit gear for people who may edit. A blank fact says "Add" to them and
 // "Not on file" to everyone else. Requests, needs and insurance are not here: they live on Season setup and in the
 // owner's Paperwork. The field's notes (copied from the sheet, often status that goes stale) wait in a folded Notes
 // section at the bottom, with the day they last changed. January's coach pages import this module's pieces instead
 // of building them again.
-import { esc, icon, pill, stampWords, factRow, blank } from '../ui.js';
+import { esc, icon, pill, stampWords, factRow, optRow, blank, directionsLink } from '../ui.js';
+import { aerialFigure, aerialTaps } from '../aerial.js';
 import { openEdit, openGear } from './edit.js';
 import { problemTitle, problemMeta } from './overview.js';
 
@@ -37,11 +39,16 @@ export const factsList = (f, canEdit) => `<dl class="kv">
   ${factRow('Surface', factWords.surface(f), canEdit, 'field')}
   ${factRow('Use', factWords.use(f), canEdit, 'field')}</dl>`;
 
+// The address as plain text with Directions under it; parking; the gate and the restrooms only when known (or Add
+// for people who may edit: they may never be known); storage; the owner's fix-it contact for the crew.
+const addressRow = (s, canEdit) => (s.address
+  ? `<dt>Address</dt><dd><span class="addr">${esc(s.address)}</span>${directionsLink(s.address)}</dd>`
+  : factRow('Address', '', canEdit, 'site'));
 export const gettingIn = (s, canEdit, { fixIt = false } = {}) => `<dl class="kv">
-  ${factRow('Address', s.address, canEdit, 'site')}
-  ${factRow('Gate and lot', s.access, canEdit, 'site')}
+  ${addressRow(s, canEdit)}
   ${factRow('Parking', s.parking, canEdit, 'site')}
-  ${factRow('Restrooms', s.restrooms, canEdit, 'site')}
+  ${optRow('Gate and lot', s.access, canEdit, 'site')}
+  ${optRow('Restrooms', s.restrooms, canEdit, 'site')}
   ${factRow('Storage', s.storage, canEdit, 'site')}
   ${fixIt ? factRow('Fix-it contact', s.owner_contact, canEdit, 'site') : ''}</dl>`;
 
@@ -88,7 +95,7 @@ export async function renderField(page, { id }, ctx) {
       ${problems.length ? `<h2 class="sec">Open problems<span class="n">${problems.length}</span></h2><div class="card">${problemList(problems, sp.today)}</div>` : ''}
     </div><div>
       <h2 class="sec">Getting in</h2>
-      <div class="card">${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}</div>
+      <div class="card getin">${aerialFigure(f.site.key, f.site.name)}${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}</div>
       <h2 class="sec">Gear</h2>
       <div class="card" id="gearlist">${f.gear.filter((g) => g.state !== 'unknown').map((g) => `<div class="listrow"><span class="body"><span class="t">${esc(g.text)}</span></span></div>`).join('')
         || `<p class="sub">${blank(edit, 'gear')}</p>`}</div>
@@ -107,4 +114,5 @@ export async function renderField(page, { id }, ctx) {
     if (o?.dataset.open === 'gear' || e.target.closest('#gear')) return openGear(ctx, f.id, `Gear: ${f.park} ${f.name}`);
     if (o?.dataset.open === 'field' || e.target.closest('#edit')) return openEdit(ctx, 'field', f.id, `${f.park} ${f.name}`);
   });
+  aerialTaps(page);
 }

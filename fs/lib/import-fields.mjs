@@ -1,6 +1,7 @@
 // The fields import: one master file, the district's request and date exports, the Little League Data Center
-// insurance read and an import map (design section 7 as data) become owners, sites, fields, gear, requests, owner
-// rules, certificates, policies, additional insureds, supplies and needs.
+// insurance read, the site locations file and an import map (design section 7 as data) become owners, sites (with
+// their address, map pin and parking line), fields, gear, requests, owner rules, certificates, policies, additional
+// insureds, supplies and needs.
 //
 // Rules (design section 7, preseason plan P1 task 13):
 // - Every row matches on a stable key, so a second run adds nothing.
@@ -106,6 +107,8 @@ export const OPS_SOURCES = {
   insurance: join(OPS, 'bls-volunteers/datacenter/dc-insurance-2026-12-09.json'),
   insuranceAfter: join(OPS, 'bls-volunteers/datacenter/dc-add-insureds-2026-12-09.json'),
   contacts: join(OPS, 'bls-fields/owner-contacts.json'),
+  // Each site's address, map pin and parking line, researched and checked against an aerial picture (Dec 11).
+  locations: join(OPS, 'bls-fields/site-views-2026-12-11/site-locations.json'),
   map: join(OPS, 'bls-field-command/plan-2026-12-05/preseason-import-map.json'),
 };
 
@@ -125,9 +128,11 @@ export function loadSources(paths) {
     insuranceAfter: null,
     laterReads: [],
     contacts: null,
+    locations: null,
   };
   if (paths.insuranceAfter) src.insuranceAfter = parseInsuranceAddRun(JSON.parse(need('insuranceAfter')));
   if (paths.contacts) src.contacts = JSON.parse(need('contacts'));
+  if (paths.locations) src.locations = JSON.parse(need('locations'));
   // Any later "add" run next to the read, so a newer state of the Data Center is never missed silently.
   const dir = dirname(paths.insurance);
   const readTime = statSync(paths.insurance).mtimeMs;
@@ -181,6 +186,21 @@ const shortHash = (s) => createHash('sha256').update(s, 'utf8').digest('hex').sl
 
 // ---------- the model: what the import wants in the database ----------
 
+// One site's location columns from its record in the site locations file (or all empty when there is none).
+export function siteLocation(r, clean = (x) => x) {
+  const out = { address: null, address_confirmed: false, lat: null, lng: null, pin_confirmed: false, parking_note: null };
+  if (!r) return out;
+  const address = clean(String(r.address || '').trim()) || null;
+  const lat = Number(r.lat), lng = Number(r.lng);
+  const pin = r.lat != null && r.lng != null && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  if (!pin && (r.lat != null || r.lng != null)) throw new Error(`locations: site ${r.key} has a pin out of range`);
+  return {
+    address, address_confirmed: !!address && r.address_confidence === 'high',
+    lat: pin ? lat : null, lng: pin ? lng : null, pin_confirmed: pin && r.picture_verified === true,
+    parking_note: ['high', 'medium'].includes(r.parking_confidence) ? clean(String(r.parking || '').trim()) || null : null,
+  };
+}
+
 export function buildModel(src) {
   const { master, map } = src;
   const fx = map.text_fixes || [];
@@ -200,8 +220,24 @@ export function buildModel(src) {
   const sites = map.sites.map((s, i) => ({
     key: s.key, name: clean(s.name), short_name: clean(s.short_name), owner: own(s.owner, `site ${s.key}`),
     active: s.active !== false, storage_note: clean(s.storage_note), owner_contact: null, sort: i + 1, approvers: new Set(),
+    ...siteLocation(null),
   }));
   const siteByKey = new Map(sites.map((s) => [s.key, s]));
+
+  // Site locations: the address (confirmed only at high confidence), the map pin (confirmed only when the picture was
+  // checked) and the parking line (high or medium confidence only), by site key.
+  if (src.locations) {
+    const seen = new Set();
+    for (const r of src.locations.sites || []) {
+      const s = siteByKey.get(r.key);
+      if (!s) { say(`The site locations file names site "${r.key}", which is not in the import map: not imported.`); continue; }
+      if (seen.has(r.key)) throw new Error(`locations: site ${r.key} is listed twice`);
+      seen.add(r.key);
+      Object.assign(s, siteLocation(r, clean));
+      if (r.parking && !s.parking_note) say(`${s.name}: the parking line is ${r.parking_confidence || 'of unknown'} confidence; left out.`);
+    }
+    for (const s of sites) if (s.active && !seen.has(s.key)) say(`${s.name} is in use but has no record in the site locations file: address, pin and parking left empty.`);
+  }
 
   // Requests from the district, by number: the export is the record, the master file's copy is checked against it.
   const csvById = new Map(src.requests.map((r) => [String(r.ID).trim(), r]));
@@ -667,19 +703,29 @@ export async function syncImport(db, model, { write = false } = {}) {
         compare: ['kind', 'confirmed', 'needs_insurance', 'insurance_rule_confirmed'], where: 'id = $1', whereVals: [ex.id] });
     }
   }
-  // sites, by key
+  // sites, by key. The address fills only while the site has none, its "confirmed" with it; the pin (lat, lng and its
+  // "confirmed") only while the site has no pin; a value on file, or a pin set at the field, is never overwritten.
   for (const s of model.sites) {
     const ex = await one('select to_jsonb(s) as r from fs.sites s where key = $1', [s.key]);
     const ownerId = id.owner.get(s.owner);
     const row = { key: s.key, name: s.name, short_name: s.short_name, owner_id: ownerId, storage_note: s.storage_note,
-                  owner_contact: s.owner_contact, sort: s.sort, active: s.active };
+                  owner_contact: s.owner_contact, sort: s.sort, active: s.active, address: s.address,
+                  address_confirmed: s.address_confirmed, lat: s.lat, lng: s.lng, pin_confirmed: s.pin_confirmed, parking_note: s.parking_note };
     if (!ex) {
       rep.add('sites', { label: s.name, s });
       id.site.set(s.key, write ? await insert('fs.sites', row) : `new:${s.key}`);
     } else {
       id.site.set(s.key, ex.id);
-      await settle('sites', s.name, ex, row, { fill: ['storage_note', 'owner_contact'],
-        compare: isNew(ownerId) ? ['name', 'short_name', 'active'] : ['name', 'short_name', 'owner_id', 'active'], where: 'id = $1', whereVals: [ex.id] });
+      const extra = {};
+      if (isEmpty('address', ex.address) && s.address && s.address_confirmed && !ex.address_confirmed) extra.address_confirmed = true;
+      if (ex.lat == null && ex.lng == null && s.lat != null) {
+        extra.lat = s.lat; extra.lng = s.lng;
+        if (s.pin_confirmed && !ex.pin_confirmed) extra.pin_confirmed = true;
+      } else if (s.lat != null && (Number(ex.lat) !== s.lat || Number(ex.lng) !== s.lng)) {
+        rep.kept('sites', { label: s.name, cols: { pin: { tool: [Number(ex.lat), Number(ex.lng)], file: [s.lat, s.lng] } } });
+      }
+      await settle('sites', s.name, ex, row, { fill: ['storage_note', 'owner_contact', 'address', 'parking_note'],
+        compare: isNew(ownerId) ? ['name', 'short_name', 'active'] : ['name', 'short_name', 'owner_id', 'active'], where: 'id = $1', whereVals: [ex.id], extra });
     }
   }
   // fields, by key
@@ -934,6 +980,14 @@ export function countSignature(rep) {
   return TABLES.map(([t]) => `${t}=${c[t]?.add ?? 0}+${c[t]?.fill ?? 0}`).join(' ') + ` rows=${rowsHash(rep)}`;
 }
 
+// A live write goes ahead only when the list the owner read (its saved text) carries this run's signature.
+export function approvedMatches(listText, rep) {
+  const m = /COUNT SIGNATURE[^:]*: (.*)$/m.exec(String(listText || ''));
+  const approved = m ? m[1].trim() : null;
+  const now = countSignature(rep);
+  return { ok: approved === now, approved, now };
+}
+
 export function formatList(model, rep, meta = {}) {
   const L = [];
   const c = rep.counts();
@@ -973,6 +1027,12 @@ export function formatList(model, rep, meta = {}) {
   L.push('', 'IN WORDS');
   L.push(`  1 season: ${model.season.name}, ${dayWords(model.season.first_day)} to ${dayWords(model.season.last_day)} (stand-ins), in setup.`);
   L.push(`  ${model.owners.length} owners. ${model.sites.length} sites (${sa} active). ${model.fields.length} fields (${fa} active).`);
+  {
+    const on = model.sites.filter((s) => s.address);
+    L.push(`  Site locations: ${plural(on.length, 'address', 'addresses')} (${on.filter((s) => s.address_confirmed).length} confirmed, `
+      + `${on.filter((s) => !s.address_confirmed).length} to confirm), ${plural(model.sites.filter((s) => s.lat != null).length, 'map pin', 'map pins')} `
+      + `(${model.sites.filter((s) => s.pin_confirmed).length} checked on the picture), ${plural(model.sites.filter((s) => s.parking_note).length, 'parking line', 'parking lines')}.`);
+  }
   const tc = others.filter((p) => p.status === 'to_confirm');
   const tcDistrict = tc.filter((p) => p.owner_kind === 'district').length;
   const rest = others.filter((p) => p.status !== 'to_confirm');
@@ -1016,7 +1076,10 @@ export function formatList(model, rep, meta = {}) {
   const sAdd = added('sites'), fAdd = added('fields'), gAdd = added('field_gear');
   L.push('', `SITES AND FIELDS (${model.sites.length} sites, ${sa} active; ${model.fields.length} fields, ${fa} active)`);
   for (const s of model.sites) {
-    L.push(`  ${mark(sAdd, s.name)} ${s.name} (on cards: ${s.short_name}). Owner: ${owner(s.owner).name}. ${s.active ? 'Active' : 'INACTIVE'}. Address: empty, to confirm.`);
+    L.push(`  ${mark(sAdd, s.name)} ${s.name} (on cards: ${s.short_name}). Owner: ${owner(s.owner).name}. ${s.active ? 'Active' : 'INACTIVE'}.`);
+    L.push(`      Address: ${s.address ? `${s.address} (${s.address_confirmed ? 'confirmed' : 'to confirm'})` : 'none in the file'}`);
+    L.push(`      Map pin: ${s.lat != null ? `${s.lat}, ${s.lng} (${s.pin_confirmed ? 'checked on the picture' : 'not checked'})` : 'none in the file'}`);
+    if (s.parking_note) L.push(`      Parking: ${s.parking_note}`);
     if (s.storage_note) L.push(`      Storage: ${s.storage_note}`);
     if (s.owner_contact) L.push(`      Fix-it contact (crew only): ${s.owner_contact}`);
     for (const f of model.fields.filter((x) => x.site === s.key)) {

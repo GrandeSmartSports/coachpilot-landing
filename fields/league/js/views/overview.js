@@ -2,6 +2,7 @@
 // "Closed now" and "Open problems" only when there are any (the board keeps those current); a picture of the
 // fields that does not go stale; the sites; To do; and one quiet Season setup row for the paperwork.
 import { esc, icon, plural, dayWords, agoWords } from '../ui.js';
+import { aerialThumb } from '../aerial.js';
 
 export const closedWords = (k) => (k.to_day ? `Through ${dayWords(k.to_day)}` : 'Until reopened');
 
@@ -66,8 +67,8 @@ export async function renderOverview(page, _p, ctx) {
         <span class="go">${icon('go')}</span></button>
     </div><div>
       <h2 class="sec">Sites<span class="n">${d.site_rows.length}</span></h2>
-      <div class="group">${d.site_rows.map((r) => `<button class="srow" data-go="#/site/${esc(r.id)}">
-        <span class="body"><span class="t">${esc(r.name)}</span><span class="m">${esc(r.owner.name)} · ${esc(plural(r.fields, 'field', 'fields'))}</span></span>
+      <div class="group sites">${d.site_rows.map((r) => `<button class="srow" data-go="#/site/${esc(r.id)}">
+        ${aerialThumb(r.key)}<span class="body"><span class="t">${esc(r.name)}</span><span class="m">${esc(r.owner.name)} · ${esc(plural(r.fields, 'field', 'fields'))}</span></span>
         <span class="go">${icon('go')}</span></button>`).join('') || '<p class="sub pad">No sites in use yet.</p>'}</div>
     </div></div>
     <button class="quiet" id="setup" data-go="#/setup">

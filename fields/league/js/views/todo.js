@@ -6,7 +6,8 @@ import { openEdit, openGear } from './edit.js';
 import { fieldLabel } from './fields.js';
 import { todoWords } from './overview.js';
 
-const SITE = { address: 'address', access: 'gate and lot', parking: 'parking', restrooms: 'restrooms', storage: 'storage' };
+// A site's blanks (fs/db/206): the gate and the restrooms may never be known, so they are not asked for here.
+const SITE = { address: 'address', parking: 'parking', storage: 'storage' };
 const FIELD = { base_feet: 'base distance', rubber_feet: 'pitching rubber', bases: 'bases', lights: 'lights' };
 const words = (list, map) => list.map((k) => map[k]).filter(Boolean).join(', ');
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);

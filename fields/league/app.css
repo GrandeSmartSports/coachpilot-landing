@@ -379,3 +379,30 @@ a.out { color: var(--red-ink); font-weight: 600; text-decoration: underline; tex
 .contact .go svg { width: 16px; height: 16px; }
 .booklink .btn { text-decoration: none; }
 .sheet h2 + form, .sheet h2 + .inset { margin-top: 12px; }
+
+/* ---------- site pictures (aerial, public domain) and Directions ---------- */
+.card > .aerial:first-child { margin: -14px -14px 14px; }
+.aerial-pic { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; padding: 0; overflow: hidden;
+  background: var(--inset); border-radius: var(--r) var(--r) 0 0; cursor: zoom-in; }
+.aerial-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.aerial-pic .zoom { position: absolute; right: 10px; bottom: 10px; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+  background: rgba(0, 1, 40, 0.58); color: #fff; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.aerial-pic .zoom svg { width: 17px; height: 17px; }
+.aerial .credit { padding: 7px 14px 0; font-size: 11px; line-height: 1.35; color: var(--muted); }
+.sitecard h1.big { margin-top: 2px; }
+.thumb { display: block; object-fit: cover; background: var(--inset); }
+.site > .head .thumb { width: 52px; height: 39px; flex: 0 0 52px; border-radius: 9px; }
+.srow .thumb { width: 56px; height: 42px; flex: 0 0 56px; border-radius: 10px; }
+.addr { display: block; overflow-wrap: anywhere; }
+.btn.dirs { margin-top: 8px; text-decoration: none; }
+.btn.dirs svg { width: 14px; height: 14px; }
+.scrim.viewer { flex-direction: column; align-items: stretch; justify-content: flex-start; background: rgba(0, 0, 12, 0.94); }
+.viewer .vbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px 16px; color: #f6efe0; }
+.viewer .vt { flex: 1; min-width: 0; font: 700 17px/1.2 var(--disp); }
+.viewer .vclose { width: 44px; height: 44px; flex: 0 0 44px; border: 0; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.14); color: #fff; }
+.viewer .vclose svg { width: 20px; height: 20px; }
+.viewer .vpan { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.viewer .vpan img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; cursor: zoom-in; }
+.viewer .vpan.zoom { display: block; overflow: auto; -webkit-overflow-scrolling: touch; }
+.viewer .vpan.zoom img { max-width: none; max-height: none; width: 250%; cursor: zoom-out; }
+.viewer .vcredit { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); font-size: 12px; text-align: center; color: rgba(246, 239, 224, 0.75); }

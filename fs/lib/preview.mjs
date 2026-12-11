@@ -23,7 +23,8 @@ export const TEST_PEOPLE = [
   { key: 'viewer', name: 'Viewer Test', email: 'viewer.test@example.org', role: 'viewer' },
 ];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg' };
 const SERVED = ['/fields/league/', '/bls/assets/'];
 
 export async function buildPreviewDb({ apiRole = 'fs_api_caller', sources = SOURCES, log = () => {} } = {}) {

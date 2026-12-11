@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { freshDb, reporter, U } from './lib.mjs';
 import { pgliteDriver } from '../lib/runner.mjs';
-import { loadSources, buildModel, planImport, applyImport, formatList, countSignature, cleanText, OPS_SOURCES } from '../lib/import-fields.mjs';
+import { loadSources, buildModel, planImport, applyImport, formatList, countSignature, approvedMatches, cleanText, OPS_SOURCES } from '../lib/import-fields.mjs';
 
 const rep = reporter('import');
 const ok = rep.ok;
@@ -25,7 +25,8 @@ const work = mkdtempSync(join(tmpdir(), 'fs-import-'));
 cpSync(FIX, work, { recursive: true });
 const fx = (extra = {}) => ({
   master: join(work, 'master.json'), requests: join(work, 'requests.csv'), occurrences: join(work, 'occurrences.csv'),
-  insurance: join(work, 'insurance.json'), map: join(work, 'map.json'), contacts: join(work, 'contacts.json'), ...extra,
+  insurance: join(work, 'insurance.json'), map: join(work, 'map.json'), contacts: join(work, 'contacts.json'),
+  locations: join(work, 'locations.json'), ...extra,
 });
 const totals = (r) => Object.values(r.counts()).reduce((a, x) => ({ add: a.add + x.add, fill: a.fill + x.fill }), { add: 0, fill: 0 });
 
@@ -34,7 +35,8 @@ async function importedText(q) {
   const rows = await q(`
     select name as t from fs.owners union all select how_to_book from fs.owners union all select notes from fs.owners
     union all select name from fs.sites union all select short_name from fs.sites union all select storage_note from fs.sites
-    union all select owner_contact from fs.sites union all select name from fs.fields union all select park from fs.fields
+    union all select owner_contact from fs.sites union all select address from fs.sites union all select parking_note from fs.sites
+    union all select name from fs.fields union all select park from fs.fields
     union all select notes from fs.fields union all select kept_in from fs.field_gear
     union all select title from fs.permits union all select covers from fs.permits union all select note from fs.permits
     union all select next_step from fs.permits union all select said from fs.owner_rules
@@ -85,6 +87,33 @@ async function session(q, val, email, role) {
     && /\+ Pat Builder, Facilities scheduling, pat\.builder@example\.org/.test(list) && /Pond HOA: Contact needed/.test(list)
     && /Test Lions Club: Contact needed/.test(list), list.slice(list.indexOf('OWNER CONTACTS'), list.indexOf('SUPPLIES')));
   ok('a contacts group that matches no owner is a conflict, not imported', model.conflicts.some((x) => /Owner contacts for "Nobody We Know" match no owner/.test(x)));
+
+  // Site locations: address (confirmed only at high confidence), map pin (confirmed only when the picture was checked),
+  // parking (high or medium only), listed in the dry run.
+  const sitesList = list.slice(list.indexOf('SITES AND FIELDS'), list.indexOf('REQUESTS ('));
+  ok('locations: the list shows each address, confirmed only at high confidence', /River Park .*\n\s+Address: 1 River Road, Testville, WA 99999 \(confirmed\)/.test(sitesList)
+    && /North Elementary .*\n\s+Address: 2 North Street, Testville, WA 99999 \(to confirm\)/.test(sitesList), sitesList.slice(0, 600));
+  ok('locations: the list shows each map pin, checked only when the picture was', /Map pin: 45\.1, -120\.2 \(checked on the picture\)/.test(sitesList)
+    && /Map pin: 45\.3, -120\.4 \(not checked\)/.test(sitesList));
+  ok('locations: the list shows the parking lines (high and medium), dashes cleaned', /Parking: Gravel lot by the river, off River Road\./.test(sitesList)
+    && /Parking: School lot, east side\./.test(sitesList) && !/Maybe the street/.test(list));
+  ok('locations: a site in use with no record says "none in the file"', /Lions Park .*\n\s+Address: none in the file\n\s+Map pin: none in the file/.test(sitesList));
+  ok('locations: the summary line in words', /Site locations: 4 addresses \(3 confirmed, 1 to confirm\), 4 map pins \(3 checked on the picture\), 3 parking lines\./.test(list));
+  ok('locations: a record for a site not in the map, a low confidence parking line and a site with no record are conflicts',
+    model.conflicts.some((x) => /names site "nowhere-park", which is not in the import map/.test(x))
+    && model.conflicts.some((x) => /Hill Elementary: the parking line is low confidence; left out\./.test(x))
+    && model.conflicts.some((x) => /Lions Park is in use but has no record in the site locations file/.test(x)), JSON.stringify(model.conflicts));
+  {
+    // The locations are in the signature: a list made without them is not the list a live write would do.
+    const bare = buildModel(loadSources(fx({ locations: null })));
+    const repBare = await planImport(db, bare);
+    const listBare = formatList(bare, repBare, { made: 'test' });
+    ok('signature: a list made without the locations signs differently', countSignature(repBare) !== countSignature(dry)
+      && /Site locations: 0 addresses/.test(listBare));
+    ok('approved list: the list the owner read is accepted; one made without the locations is refused',
+      approvedMatches(list, dry).ok && !approvedMatches(listBare, dry).ok && approvedMatches(listBare, dry).now === countSignature(dry)
+      && !approvedMatches('no signature here', dry).ok);
+  }
   {
     // Same counts, different rows: the signature differs, so a live write refuses a list the owner did not read.
     const other = structuredClone(model);
@@ -105,6 +134,17 @@ async function session(q, val, email, role) {
   ok('4 owners, 6 sites (5 active), 8 fields (7 active), 1 season, the league row',
     +n.owners === 4 && +n.sites === 6 && +n.sites_active === 5 && +n.fields === 8 && +n.fields_active === 7 && +n.seasons === 1 && +n.league === 1, JSON.stringify(n));
   ok('never touches held time', +n.held === 0);
+  const siteLoc = async (key) => one(`select address, address_confirmed, lat::float8 lat, lng::float8 lng, pin_confirmed, parking_note from fs.sites where key = $1`, [key]);
+  const L = { river: await siteLoc('river-park'), north: await siteLoc('north-elementary'), hill: await siteLoc('hill-elementary'), lions: await siteLoc('lions-park') };
+  ok('locations written: high confidence address confirmed, picture checked pin confirmed, parking line',
+    L.river.address === '1 River Road, Testville, WA 99999' && L.river.address_confirmed === true && L.river.lat === 45.1 && L.river.lng === -120.2
+    && L.river.pin_confirmed === true && L.river.parking_note === 'Gravel lot by the river, off River Road.', JSON.stringify(L.river));
+  ok('locations written: a medium confidence address is not confirmed; a medium parking line is kept',
+    L.north.address_confirmed === false && L.north.pin_confirmed === true && L.north.parking_note === 'School lot, east side.', JSON.stringify(L.north));
+  ok('locations written: a pin whose picture was not checked is not confirmed; a low confidence parking line is left out',
+    L.hill.address_confirmed === true && L.hill.lat === 45.3 && L.hill.pin_confirmed === false && L.hill.parking_note === null, JSON.stringify(L.hill));
+  ok('locations written: a site with no record stays empty', L.lions.address === null && L.lions.lat === null && !L.lions.address_confirmed
+    && !L.lions.pin_confirmed && L.lions.parking_note === null, JSON.stringify(L.lions));
 
   const P = Object.fromEntries((await q(`select key, to_jsonb(p) j from fs.permits p`)).map((r) => [r.key, r.j]));
   ok('district statuses: Pending invoice is Agreed, building approval is Asked, Canceled is Cancelled',
@@ -239,6 +279,27 @@ async function session(q, val, email, role) {
   const rp = await one(`select phone, note from fs.owner_contacts where key = 'contact-city-robin-parks'`);
   ok('a contact edited in the tool keeps its values on a re-run; a retired one stays retired', rp.phone === '555-0199' && rp.note === 'Call mornings'
     && (await val(`select active from fs.owner_contacts where key = 'contact-district-pat-builder'`)) === false);
+  // Locations fill blanks only: a crew edit, a pin set at the field and an unchecked address stay; a blank fills again.
+  await val(`select fs_api.edit_site($1, $2, (select id from fs.sites where key = 'river-park'), $3::jsonb)`,
+    [crew, U(), '{"address":"9 Crew Road, Testville, WA 99999","address_confirmed":false,"parking_note":"Street, by the crew"}']);
+  await q(`update fs.sites set address = null, address_confirmed = false, lat = null, lng = null, pin_confirmed = false, parking_note = null where key = 'hill-elementary'`);
+  await q(`update fs.sites set lat = 45.45, lng = -120.55, pin_confirmed = true where key = 'pond-park'`);
+  const locPlan = await planImport(db, model);
+  const sf = locPlan.t('sites').fill, sk = locPlan.t('sites').kept;
+  ok('locations re-run: the dry run fills only the emptied site (address, its "confirmed", the pin) and lists the rest as kept',
+    sf.length === 1 && sf[0].label === 'Hill Elementary' && JSON.stringify(Object.keys(sf[0].cols).sort()) === '["address","address_confirmed","lat","lng"]'
+    && sk.some((k) => k.label === 'River Park' && k.cols.address && k.cols.parking_note) && sk.some((k) => k.label === 'Pond Park' && k.cols.pin)
+    && totals(locPlan).add === 0, JSON.stringify([sf, sk]));
+  await applyImport(db, model);
+  const R = { river: await siteLoc('river-park'), hill: await siteLoc('hill-elementary'), pond: await siteLoc('pond-park') };
+  ok('locations re-run: a value edited in the tool is never overwritten (address, unchecked "confirmed", parking)',
+    R.river.address === '9 Crew Road, Testville, WA 99999' && R.river.address_confirmed === false && R.river.parking_note === 'Street, by the crew', JSON.stringify(R.river));
+  ok('locations re-run: a pin set at the field stays', R.pond.lat === 45.45 && R.pond.lng === -120.55 && R.pond.pin_confirmed === true, JSON.stringify(R.pond));
+  ok('locations re-run: an emptied site fills again, confirmed only as the file says', R.hill.address === '3 Hill Avenue, Testville, WA 99999'
+    && R.hill.address_confirmed === true && R.hill.lat === 45.3 && R.hill.pin_confirmed === false && R.hill.parking_note === null, JSON.stringify(R.hill));
+  const locAgain = await planImport(db, model);
+  ok('locations re-run: then a run fills nothing', locAgain.t('sites').fill.length === 0 && totals(locAgain).fill === 0 && totals(locAgain).add === 0);
+
   ok('a request status changed in the tool stays', await (async () => {
     await q(`update fs.permits set status = 'approved' where key = 'pond-hoa'`);
     await applyImport(db, model);
@@ -294,7 +355,7 @@ async function session(q, val, email, role) {
 
   // The command line: a dry run with the in-memory proof; live refuses without the dated OK and the URL.
   const args = ['--master', fx().master, '--requests', fx().requests, '--occurrences', fx().occurrences, '--insurance', fx().insurance, '--map', fx().map,
-    '--contacts', fx().contacts, '--insurance-after', 'none'];
+    '--contacts', fx().contacts, '--insurance-after', 'none', '--locations', fx().locations];
   const out = join(work, 'dry-run.txt');
   const cli = spawnSync(process.execPath, [SCRIPT, ...args, '--preview', '--out', out], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
   ok('CLI dry run: exit 0, saved, nothing written, second run adds nothing', cli.status === 0 && existsSync(out)
@@ -303,6 +364,10 @@ async function session(q, val, email, role) {
   const w = spawnSync(process.execPath, [SCRIPT, ...args, '--write'], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
   ok('CLI: --write is the same as --apply (here: the in-memory database)', w.status === 0 && /IN MEMORY CHECK/.test(w.stdout) && /the same list as above: yes/.test(w.stdout), w.stderr);
   ok('CLI: the list names the contacts file it read', /owner contacts\s+.*contacts\.json \(4 owner groups\)/.test(cli.stdout));
+  ok('CLI: the list names the site locations file it read and lists the addresses', /site locations\s+.*locations\.json \(5 sites, made 2026-12-11\)/.test(cli.stdout)
+    && /Address: 1 River Road, Testville, WA 99999 \(confirmed\)/.test(cli.stdout));
+  const noLoc = spawnSync(process.execPath, [SCRIPT, ...args.slice(0, -2), '--locations', 'none'], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
+  ok('CLI: --locations none leaves them out', noLoc.status === 0 && !/site locations\s/.test(noLoc.stdout) && /Address: none in the file/.test(noLoc.stdout));
   const live1 = spawnSync(process.execPath, [SCRIPT, ...args, '--target', 'live'], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
   ok('CLI live refuses without the dated OK', live1.status === 3 && /refused/.test(live1.stdout));
   const today = new Date().toISOString().slice(0, 10);
@@ -350,6 +415,12 @@ async function session(q, val, email, role) {
     ok('real files: 2026 names as history, 2027 as the newest Data Center run', y(2026).n === K.names_2026 && y(2027).n === K.names_2027 && y(2027).added === K.names_2027_added, JSON.stringify(nm));
     const ct = await one(`select (select count(*) from fs.owner_contacts) n, (select count(*) from fs.owners o where not exists (select 1 from fs.owner_contacts c where c.owner_id = o.id)) needed`);
     ok('real files: owner contacts, and owners with "Contact needed"', +ct.n === K.owner_contacts && +ct.needed === K.owners_contact_needed, JSON.stringify(ct));
+    const loc = await one(`select count(*) filter (where address is not null) a, count(*) filter (where address_confirmed) ac,
+        count(*) filter (where lat is not null) p, count(*) filter (where pin_confirmed) pc, count(*) filter (where parking_note is not null) pk,
+        count(*) filter (where active and (address is null or lat is null or parking_note is null)) missing from fs.sites`);
+    ok('real files: site locations as the map\'s checks (addresses, confirmed, pins, checked pins, parking), every site in use has all three',
+      +loc.a === K.locations.addresses && +loc.ac === K.locations.addresses_confirmed && +loc.p === K.locations.pins
+      && +loc.pc === K.locations.pins_confirmed && +loc.pk === K.locations.parking_lines && +loc.missing === 0, JSON.stringify(loc));
     for (const [key, want] of Object.entries(K.fields_by_key)) {
       const f = await one(`select to_jsonb(f) j, si.key site, o.name owner from fs.fields f join fs.sites si on si.id = f.site_id
                              join fs.owners o on o.id = si.owner_id where f.key = $1`, [key]);

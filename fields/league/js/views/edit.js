@@ -20,7 +20,7 @@ const DEFS = {
   site: [
     ['name', 'text', 'Name'], ['short_name', 'text', 'Short name'], ['active', 'bool', 'In use this season'],
     ['address', 'text', 'Address'], ['address_confirmed', 'bool', 'Address checked'],
-    ['access_note', 'area', 'Getting in', 'Which gate, which lot, what is locked.'],
+    ['access_note', 'area', 'Gate and lot', 'Which gate, which lot, what is locked.'],
     ['parking_note', 'text', 'Parking'], ['restrooms', 'text', 'Restrooms'], ['storage_note', 'text', 'Storage'],
     ['owner_contact', 'area', "Owner's contact for fixes"],
   ],

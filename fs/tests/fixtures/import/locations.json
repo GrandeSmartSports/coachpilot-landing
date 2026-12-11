@@ -1,0 +1,16 @@
+{
+ "about": "Made-up site locations for the import test: no real place, address or number.",
+ "made": "2026-12-11",
+ "sites": [
+  { "key": "river-park", "address": "1 River Road, Testville, WA 99999", "address_confidence": "high", "lat": 45.1, "lng": -120.2,
+    "picture_verified": true, "parking": "Gravel lot by the river, off River Road.", "parking_confidence": "high" },
+  { "key": "north-elementary", "address": "2 North Street, Testville, WA 99999", "address_confidence": "medium", "lat": 45.2, "lng": -120.3,
+    "picture_verified": true, "parking": "School lot \u2014 east side.", "parking_confidence": "medium" },
+  { "key": "hill-elementary", "address": "3 Hill Avenue, Testville, WA 99999", "address_confidence": "high", "lat": 45.3, "lng": -120.4,
+    "picture_verified": false, "parking": "Maybe the street; not checked.", "parking_confidence": "low" },
+  { "key": "pond-park", "address": "4 Pond Lane, Testville, WA 99999", "address_confidence": "high", "lat": 45.4, "lng": -120.5,
+    "picture_verified": true, "parking": "HOA lot beside the pool.", "parking_confidence": "high" },
+  { "key": "nowhere-park", "address": "5 Nowhere Way, Testville, WA 99999", "address_confidence": "high", "lat": 45.5, "lng": -120.6,
+    "picture_verified": true, "parking": "Street.", "parking_confidence": "high" }
+ ]
+}
