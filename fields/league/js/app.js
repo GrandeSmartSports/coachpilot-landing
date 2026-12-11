@@ -1,5 +1,7 @@
 // The board side of the field scheduler: sign in, then Overview, Fields, Owners, To do and More.
 // Up front: what rarely changes and what the board keeps current itself; paperwork waits behind Season setup.
+// The Overview's fields card opens into lists (#/list/<fact>/<value>), each division's page (#/division/<id>) and the
+// grid of every division by every field (#/grid), each with its own link.
 // Pages draw only the buttons each read allows; the database decides who may change what.
 import { call, session, onSignedOut } from './api.js';
 import { LOGO } from './config.js';
@@ -13,13 +15,15 @@ import { renderOwners, renderOwner } from './views/owners.js';
 import { renderTodo } from './views/todo.js';
 import { renderSetup } from './views/setup.js';
 import { renderMore } from './views/more.js';
+import { renderList } from './views/thefields.js';
+import { renderDivision, renderGrid } from './views/division.js';
 
 const app = document.getElementById('app');
 // tab, label, and the name the server's "me" gives the same tab (its list predates this pass)
 const TABS = [['overview', 'Overview', 'status'], ['fields', 'Fields', 'fields'], ['owners', 'Owners', 'owners'], ['todo', 'To do', 'needs'], ['more', 'More', 'more']];
 const VIEWS = { overview: renderOverview, fields: renderFields, field: renderField, site: renderSite, owners: renderOwners, owner: renderOwner,
-  todo: renderTodo, setup: renderSetup, more: renderMore };
-const TAB_OF = { field: 'fields', site: 'fields', owner: 'owners', setup: 'overview' };
+  todo: renderTodo, setup: renderSetup, more: renderMore, list: renderList, division: renderDivision, grid: renderGrid };
+const TAB_OF = { field: 'fields', site: 'fields', owner: 'owners', setup: 'overview', list: 'overview', division: 'overview', grid: 'overview' };
 const OLD = { status: 'overview', needs: 'todo' };                    // links saved before this pass still land
 const mayOpen = (tab) => { const t = TABS.find(([k]) => k === tab); return !!t && (me.tabs || []).some((x) => x === t[0] || x === t[2]); };
 
@@ -38,9 +42,9 @@ let me = null;
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
   const [path, query = ''] = h.split('?');
-  let [view, id] = path.split('/');
+  let [view, id, sub] = path.split('/').map((x) => { try { return decodeURIComponent(x); } catch { return x; } });
   view = OLD[view] || view;
-  return { view: VIEWS[view] ? view : 'overview', id: id || null, q: Object.fromEntries(new URLSearchParams(query)) };
+  return { view: VIEWS[view] ? view : 'overview', id: id || null, sub: sub || null, q: Object.fromEntries(new URLSearchParams(query)) };
 }
 
 export function go(hash) {
@@ -62,7 +66,14 @@ function shell() {
     const b = e.target.closest('[data-tab]');
     if (b) go('#/' + b.dataset.tab);
   });
+  measure();
 }
+// The top bar's height, so an open row's heading sticks just under it.
+function measure() {
+  const h = document.querySelector('header.top');
+  if (h) document.documentElement.style.setProperty('--toph', `${h.offsetHeight}px`);
+}
+window.addEventListener('resize', measure);
 
 // What every view gets: the signed-in person, a call that shows "As of" on a weak signal, navigation, refresh.
 function ctx(main) {
@@ -71,7 +82,12 @@ function ctx(main) {
     main,
     go,
     back: (fallback) => nav.back(fallback, go),
-    refresh: () => route(true),
+    // keepSheet: the page under an open sheet draws again and the sheet stays (a tap that saves at once).
+    refresh: ({ keepSheet = false } = {}) => route(true, keepSheet),
+    // Another view of the same list (a chip): the link changes, no step is added to Back.
+    swap: (hash) => { nav.replaced(hash); location.replace(hash); },
+    // The link changed in place (a row opened on Overview): Back still knows where it is.
+    replaced: (hash) => nav.replaced(hash),
     async read(name, args) {
       const r = await call(name, args);
       const asof = document.getElementById('asof');
@@ -91,11 +107,11 @@ function ctx(main) {
 }
 
 let routing = 0;
-async function route(keepScroll = false) {
+async function route(keepScroll = false, keepSheet = false) {
   if (!session.token) return renderSignIn(app, signedIn);
   if (!me) return boot();
-  closeSheet();
-  const { view, id, q } = parseHash();
+  if (!keepSheet) closeSheet();
+  const { view, id, sub, q } = parseHash();
   const tab = TAB_OF[view] || view;
   if (!mayOpen(tab)) return go('#/' + (TABS.find(([k]) => mayOpen(k))?.[0] || 'more'));
   app.querySelectorAll('nav.tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
@@ -106,7 +122,7 @@ async function route(keepScroll = false) {
   try {
     const page = document.createElement('div');
     page.className = 'page';
-    await VIEWS[view](page, { id, q, again: keepScroll }, ctx(main));
+    await VIEWS[view](page, { id, sub, q, again: keepScroll }, ctx(main));
     if (n !== routing) return;
     main.replaceChildren(page);
     window.scrollTo(0, keepScroll ? y : 0);

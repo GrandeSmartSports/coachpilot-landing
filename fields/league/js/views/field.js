@@ -1,14 +1,19 @@
-// The Field page, board side: name, site and owner; the field's facts; getting in (from its site: the address and
-// Directions first, so they show on the first screen on the way to a field, then its aerial picture); gear; open
-// problems when there are any; Edit field and Edit gear for people who may edit. A blank fact says "Add" to them and
-// "Not on file" to everyone else. Requests, needs and insurance are not here: they live on Season setup and in the
-// owner's Paperwork. The field's notes (copied from the sheet, often status that goes stale) wait in a folded Notes
-// section at the bottom, with the day they last changed. January's coach pages import this module's pieces instead
-// of building them again.
+// The Field page, board side: name, site and owner; the field's facts, each with Change (or Add when blank) for board
+// members, who may fill in and fix a field's facts and gear (owner, Dec 11); who changed it last, a tap for every
+// change; getting in (from its site: the address and Directions first, so they show on the first screen on the way
+// to a field, then its aerial picture); its Divisions (recommended from the sizes, changed only where wrong); gear;
+// open problems when there are any; Edit field for the Scheduler and the crew. A blank fact says "Add" to people who
+// may change it and "Not on file" to everyone else. Requests, needs and insurance are not here: they live on Season
+// setup and in the owner's Paperwork. The field's notes (copied from the sheet, often status that goes stale) wait in
+// a folded Notes section at the bottom, with the day they last changed. January's coach pages import this module's
+// pieces instead of building them again.
 import { esc, icon, pill, stampWords, factRow, optRow, blank, directionsLink } from '../ui.js';
 import { aerialFigure, aerialTaps } from '../aerial.js';
 import { openEdit, openGear } from './edit.js';
 import { problemTitle, problemMeta } from './overview.js';
+import * as FV from '../fieldviews.js';
+import { openFact, seen } from './thefields.js';
+import { divisionsCard, openFieldDivisions, lastLine, openChanges } from './division.js';
 
 export const warnBlock = (ws) => (ws.length ? `<div class="warns">${ws.map((w) =>
   `<div class="warn ${esc(w.level)}">${icon(w.level === 'red' ? 'alert' : 'watch')}<span>${esc(w.text)}</span></div>`).join('')}</div>` : '');
@@ -31,13 +36,14 @@ export const factWords = {
   use: (f) => ({ game_practice: 'Games and practice', practice: 'Practice only' }[f.use] || ''),
 };
 
-export const factsList = (f, canEdit) => `<dl class="kv">
-  ${factRow('Base paths', factWords.base(f), canEdit, 'field')}
-  ${factRow('Pitching rubber', factWords.rubber(f), canEdit, 'field')}
-  ${factRow('Bases', factWords.bases(f), canEdit, 'field')}
-  ${factRow('Lights', factWords.lights(f), canEdit, 'field')}
-  ${factRow('Surface', factWords.surface(f), canEdit, 'field')}
-  ${factRow('Use', factWords.use(f), canEdit, 'field')}</dl>`;
+// change: a known fact has a quiet Change and a blank one Add, each opening that fact's own sheet (board members).
+const FACTS = [['Base paths', 'base'], ['Pitching rubber', 'rubber'], ['Bases', 'bases'], ['Lights', 'lights'], ['Surface', 'surface'], ['Use', 'use']];
+const changeRow = (label, value, key) => `<dt>${esc(label)}</dt><dd>${value
+  ? `<span class="kvv"><span>${esc(value)}</span><button class="editlink" data-fact="${key}" aria-label="Change ${esc(label.toLowerCase())}">Change</button></span>`
+  : `<button class="addlink" data-fact="${key}">${icon('plus')}Add</button>`}</dd>`;
+export const factsList = (f, canEdit, { change = false } = {}) => `<dl class="kv">
+  ${FACTS.map(([label, key]) => (change ? changeRow(label, factWords[key](f), key)
+    : factRow(label, factWords[key](f), canEdit, 'field'))).join('')}</dl>`;
 
 // The address as plain text with Directions under it, and for people who may edit "Not checked" beside Directions
 // while nobody has checked the address at the site (a tap opens Edit site; To do lists it too); parking; the gate and
@@ -78,14 +84,27 @@ const notesDate = (changes) => {
   return c ? `Changed ${stampWords(c.at)}` : 'Date not on file';
 };
 
+// After a fact changes on the field page, say what it did to the field's divisions.
+const movedWords = (before) => () => {
+  const now = seen.field;
+  if (!now || now.f.id !== before.id) return 'Saved.';
+  const moved = now.fd.divisions.filter((d) => FV.eff(now.f, d) !== FV.eff(before, d));
+  if (moved.length === 1) { const v = FV.eff(now.f, moved[0]); return `Saved. ${FV.dname(moved[0])} now ${v == null || v === 'no' ? 'off here' : FV.CHW[v]}.`; }
+  return moved.length ? `Saved. ${FV.plural(moved.length, 'division')} moved.` : 'Saved.';
+};
+
 export async function renderField(page, { id }, ctx) {
   const f = await ctx.read('field_board', { field: id });
-  const [si, sp] = await Promise.all([readSite(ctx, f.site.id, f.site.active), ctx.read('site_problems', { site: f.site.id })]);
+  const [si, sp, fd] = await Promise.all([readSite(ctx, f.site.id, f.site.active), ctx.read('site_problems', { site: f.site.id }),
+    ctx.read('field_divisions', { field: id })]);
   const edit = (f.actions || []).includes('edit');
   const crew = ctx.me.edits !== 'none';
+  // Every board member may fill in and fix a field's facts, its gear and its divisions (the database says so).
+  const facts = !!fd.can_change;
+  const fv = FV.fieldOf(fd, f);
+  seen.field = { f: fv, fd };
   const closed = (si.fields.find((x) => x.id === f.id) || {}).closed;
   const problems = sp.problems.filter((p) => !p.field || p.field === f.id);
-  const last = (f.changes || [])[0];
   page.innerHTML = `
     <button class="back" data-back="#/fields">${icon('back')}Back</button>
     <div class="cols"><div>
@@ -94,26 +113,33 @@ export async function renderField(page, { id }, ctx) {
         <div class="sub links"><button class="inlink" data-go="#/site/${esc(f.site.id)}">${esc(f.site.name)}</button>
           <button class="inlink" data-go="#/owner/${esc(f.owner.id)}">${esc(f.owner.name)}</button>${f.active ? '' : ' <span class="nof">Not in use</span>'}</div>
         ${closed ? `<div class="warns"><div class="warn red">${icon('alert')}<span>Closed now: ${esc(closed)}</span></div></div>` : ''}
-        <div id="facts">${factsList(f, edit)}</div>
-        ${edit ? '<div class="btns"><button class="btn small" id="edit">Edit field</button><button class="btn small ghost" id="gear">Edit gear</button></div>' : ''}
+        <div id="facts">${factsList(f, edit, { change: facts })}</div>
+        ${edit || facts ? `<div class="btns">${edit ? '<button class="btn small" id="edit">Edit field</button>' : ''}${facts ? '<button class="btn small ghost" id="gear">Edit gear</button>' : ''}</div>` : ''}
+        ${lastLine(fd)}
       </section>
       ${problems.length ? `<h2 class="sec">Open problems<span class="n">${problems.length}</span></h2><div class="card">${problemList(problems, sp.today)}</div>` : ''}
     </div><div>
       <h2 class="sec">Getting in</h2>
       <div class="card getin">${gettingIn(si.site, crew, { fixIt: crew && !!si.site.owner_contact })}${aerialFigure(f.site.key, f.site.name)}</div>
+      <h2 class="sec" id="divisions">Divisions</h2>
+      ${divisionsCard(fv, fd)}
       <h2 class="sec">Gear</h2>
       <div class="card" id="gearlist">${f.gear.filter((g) => g.state !== 'unknown').map((g) => `<div class="listrow"><span class="body"><span class="t">${esc(g.text)}</span></span></div>`).join('')
-        || `<p class="sub">${blank(edit, 'gear')}</p>`}</div>
+        || `<p class="sub">${blank(facts, 'gear')}</p>`}</div>
     </div></div>
     ${f.notes ? `<details class="fold" id="notes">
       <summary><span class="ic">${icon('paper')}</span><span class="body"><span class="t">Notes</span><span class="m">${esc(notesDate(f.changes))}</span></span><span class="go">${icon('down')}</span></summary>
-      <div class="foldin"><p class="notes-text">${esc(f.notes)}</p></div></details>` : ''}
-    ${last ? `<p class="sub lastchg" id="lastchg">Last changed ${esc(stampWords(last.at))} by ${esc(last.by || 'the setup')}</p>` : ''}`;
+      <div class="foldin"><p class="notes-text">${esc(f.notes)}</p></div></details>` : ''}`;
   page.addEventListener('click', (e) => {
     const bk = e.target.closest('[data-back]');
     if (bk) return ctx.back(bk.dataset.back);
     const b = e.target.closest('[data-go]');
     if (b) return ctx.go(b.dataset.go);
+    const fx = e.target.closest('[data-fact]');
+    if (fx) return openFact(ctx, fv, fx.dataset.fact, { text: movedWords(fv) });
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'field-divs') return openFieldDivisions(ctx, f, fd);
+    if (act === 'changes') return openChanges(fd, `${f.park} ${f.name}`);
     const o = e.target.closest('[data-open]');
     if (o?.dataset.open === 'site') return openEdit(ctx, 'site', f.site.id, f.site.name);
     if (o?.dataset.open === 'gear' || e.target.closest('#gear')) return openGear(ctx, f.id, `Gear: ${f.park} ${f.name}`);

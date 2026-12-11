@@ -26,7 +26,7 @@ cpSync(FIX, work, { recursive: true });
 const fx = (extra = {}) => ({
   master: join(work, 'master.json'), requests: join(work, 'requests.csv'), occurrences: join(work, 'occurrences.csv'),
   insurance: join(work, 'insurance.json'), map: join(work, 'map.json'), contacts: join(work, 'contacts.json'),
-  locations: join(work, 'locations.json'), ...extra,
+  locations: join(work, 'locations.json'), divisions: join(work, 'divisions.json'), ...extra,
 });
 const totals = (r) => Object.values(r.counts()).reduce((a, x) => ({ add: a.add + x.add, fill: a.fill + x.fill }), { add: 0, fill: 0 });
 
@@ -124,9 +124,38 @@ async function session(q, val, email, role) {
       && countSignature(repOther) !== countSignature(dry) && / rows=[0-9a-f]{16}$/.test(countSignature(dry)));
   }
 
+  // The season's divisions (Dec 11): listed in the dry run with their sizes, in the signature.
+  ok('divisions: the dry run lists each division with its sizes, under the season', c.divisions.add === 4
+    && /DIVISIONS \(4, Spring 2027,/.test(list) && /\+ Baseball AAA \(Minors\): 60 ft bases, 46 ft rubber\./.test(list)
+    && /\+ Baseball Tee Ball: 60 ft bases, no pitcher\./.test(list) && /\+ Baseball Juniors: 90 ft bases, 60 ft 6 in rubber\./.test(list)
+    && /\+ Softball AAA \(Minors\): 60 ft bases, 35 ft rubber\./.test(list)
+    && /4 divisions for Spring 2027 \(3 baseball, 1 softball\)/.test(list), list.slice(list.indexOf('DIVISIONS'), list.indexOf('OWNERS (')));
+  {
+    const noDiv = buildModel(loadSources(fx({ divisions: null })));
+    const repNo = await planImport(db, noDiv);
+    ok('divisions: a list made without the divisions file signs differently and lists none', countSignature(repNo) !== countSignature(dry)
+      && !/DIVISIONS \(/.test(formatList(noDiv, repNo, { made: 'test' })) && /divisions=0\+0/.test(countSignature(repNo)));
+    const bad = (edit) => {
+      const d = JSON.parse(readFileSync(fx().divisions, 'utf8'));
+      edit(d);
+      writeFileSync(join(work, 'divisions-bad.json'), JSON.stringify(d));
+      try { buildModel(loadSources(fx({ divisions: join(work, 'divisions-bad.json') }))); return null; } catch (e) { return e.message; }
+    };
+    ok('divisions: a file for another season, a division twice or one with no base distance is refused',
+      /the file is for "Fall 2027"/.test(bad((d) => { d.season = 'Fall 2027'; }) || '')
+      && /listed twice/.test(bad((d) => { d.divisions.push({ ...d.divisions[0] }); }) || '')
+      && /no base distance/.test(bad((d) => { d.divisions[0].base_feet = null; }) || ''));
+  }
+
   // Write.
   const wrote = await applyImport(db, model);
   ok('the write did exactly what the dry run listed', countSignature(wrote) === countSignature(dry));
+  const dv = await q(`select d.sport, d.name, d.also_called, d.base_feet, d.rubber_feet, d.rubber_inches, d.sort, s.name season
+    from fs.divisions d join fs.seasons s on s.id = d.season_id order by d.sort`);
+  ok('divisions written for the season, with sizes, the other name and their order', JSON.stringify(dv.map((d) => [d.sport, d.name, d.also_called, d.base_feet, d.rubber_feet, d.rubber_inches, d.sort, d.season]))
+    === JSON.stringify([['baseball', 'Tee Ball', null, 60, null, null, 1, 'Spring 2027'], ['baseball', 'AAA', 'Minors', 60, 46, null, 2, 'Spring 2027'],
+      ['baseball', 'Juniors', null, 90, 60, 6, 3, 'Spring 2027'], ['softball', 'AAA', 'Minors', 60, 35, null, 4, 'Spring 2027']]), JSON.stringify(dv));
+  ok('divisions: nothing about fits is imported (no row in field_fits)', +(await val(`select count(*) from fs.field_fits`)) === 0);
   const n = await one(`select (select count(*) from fs.owners) owners, (select count(*) from fs.sites) sites,
       (select count(*) from fs.sites where active) sites_active, (select count(*) from fs.fields) fields,
       (select count(*) from fs.fields where active) fields_active, (select count(*) from fs.held) held,
@@ -300,6 +329,18 @@ async function session(q, val, email, role) {
   const locAgain = await planImport(db, model);
   ok('locations re-run: then a run fills nothing', locAgain.t('sites').fill.length === 0 && totals(locAgain).fill === 0 && totals(locAgain).add === 0);
 
+  // Divisions fill blanks only: a rubber set in the tool stays; an emptied base distance fills again.
+  await q(`update fs.divisions set rubber_feet = 40 where sport = 'softball' and name = 'AAA'`);
+  await q(`update fs.divisions set base_feet = null, also_called = null where sport = 'baseball' and name = 'AAA'`);
+  const dvPlan = await planImport(db, model);
+  ok('divisions re-run: the dry run fills only the emptied columns and keeps the tool\'s rubber', dvPlan.t('divisions').fill.length === 1
+    && dvPlan.t('divisions').fill[0].label === 'Baseball AAA (Minors)' && dvPlan.t('divisions').kept.length === 1 && JSON.stringify(dvPlan.t('divisions').fill[0].cols) === '{"base_feet":60,"also_called":"Minors"}'
+    && dvPlan.t('divisions').add.length === 0, JSON.stringify(dvPlan.t('divisions')));
+  await applyImport(db, model);
+  ok('divisions re-run: written that way', (await val(`select rubber_feet from fs.divisions where sport = 'softball' and name = 'AAA'`)) === 40
+    && (await val(`select base_feet from fs.divisions where sport = 'baseball' and name = 'AAA'`)) === 60
+    && (await val(`select also_called from fs.divisions where sport = 'baseball' and name = 'AAA'`)) === 'Minors');
+
   ok('a request status changed in the tool stays', await (async () => {
     await q(`update fs.permits set status = 'approved' where key = 'pond-hoa'`);
     await applyImport(db, model);
@@ -355,7 +396,7 @@ async function session(q, val, email, role) {
 
   // The command line: a dry run with the in-memory proof; live refuses without the dated OK and the URL.
   const args = ['--master', fx().master, '--requests', fx().requests, '--occurrences', fx().occurrences, '--insurance', fx().insurance, '--map', fx().map,
-    '--contacts', fx().contacts, '--insurance-after', 'none', '--locations', fx().locations];
+    '--contacts', fx().contacts, '--insurance-after', 'none', '--divisions', fx().divisions, '--locations', fx().locations];
   const out = join(work, 'dry-run.txt');
   const cli = spawnSync(process.execPath, [SCRIPT, ...args, '--preview', '--out', out], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
   ok('CLI dry run: exit 0, saved, nothing written, second run adds nothing', cli.status === 0 && existsSync(out)
@@ -368,6 +409,11 @@ async function session(q, val, email, role) {
     && /Address: 1 River Road, Testville, WA 99999 \(confirmed\)/.test(cli.stdout));
   const noLoc = spawnSync(process.execPath, [SCRIPT, ...args.slice(0, -2), '--locations', 'none'], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
   ok('CLI: --locations none leaves them out', noLoc.status === 0 && !/site locations\s/.test(noLoc.stdout) && /Address: none in the file/.test(noLoc.stdout));
+  ok('CLI: the list names the divisions file it read, and the in-memory check counts each division\'s recommended fields',
+    /divisions\s+.*divisions\.json \(4 divisions for Spring 2027, made 2026-12-11\)/.test(cli.stdout)
+    && /DIVISIONS ON FIELDS/.test(cli.stdout) && /Baseball Tee Ball\s+games\s+\d+, practice only\s+\d+/.test(cli.stdout), cli.stdout.slice(cli.stdout.indexOf('DIVISIONS ON')).slice(0, 600));
+  const noDivCli = spawnSync(process.execPath, [SCRIPT, ...args.slice(0, -4), '--divisions', 'none', '--locations', fx().locations], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
+  ok('CLI: --divisions none leaves them out', noDivCli.status === 0 && !/^DIVISIONS \(/m.test(noDivCli.stdout) && /divisions=0\+0/.test(noDivCli.stdout), noDivCli.stderr);
   const live1 = spawnSync(process.execPath, [SCRIPT, ...args, '--target', 'live'], { encoding: 'utf8', env: { ...process.env, FS_DB_URL: '' } });
   ok('CLI live refuses without the dated OK', live1.status === 3 && /refused/.test(live1.stdout));
   const today = new Date().toISOString().slice(0, 10);
@@ -442,6 +488,10 @@ async function session(q, val, email, role) {
     const text = await importedText(q);
     ok('real files: no em or en dash, no "BLS" alone, no old tool name in anything written',
       !text.some((t) => dashes.test(t) || blsAlone.test(t) || oldNames.test(t)), JSON.stringify(text.filter((t) => dashes.test(t) || blsAlone.test(t) || oldNames.test(t))));
+    const dfile = JSON.parse(readFileSync(real.divisions, 'utf8')).divisions;
+    const ddb = await q(`select d.sport, d.name, d.base_feet, d.rubber_feet from fs.divisions d order by d.sort`);
+    ok('real files: the season\'s divisions as the divisions file lists them, with their sizes', ddb.length === dfile.length
+      && dfile.every((x, i) => ddb[i].sport === x.sport && ddb[i].name === x.name && ddb[i].base_feet === x.base_feet && ddb[i].rubber_feet === x.rubber_feet), JSON.stringify(ddb));
     const again = await planImport(db, model);
     ok('real files: a second run adds nothing and fills nothing', totals(again).add === 0 && totals(again).fill === 0);
     const crew = await session(q, val, 'crew@example.org', 'fields_crew');

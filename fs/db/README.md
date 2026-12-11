@@ -64,6 +64,7 @@ Numbered SQL files for the field scheduler's database: schema `fs` for tables, s
 | 204_owner_contacts.sql | owner contacts: several per owner, board side only; add and change by Scheduler and fields crew | new (owner's request, Dec 9) |
 | 205_board_pass.sql | the board pass reads: Overview, the Fields tab, To do (worked out from the field and site records), the league's policies, a site's open problems (one definition for every screen), the day each certificate was entered; reads only, functions only | new (owner's request, Dec 11) |
 | 206_getting_in.sql | To do stops asking for a site's gate and lot and its restrooms (they may never be known; optional on the site page) and lists an address on file that nobody has checked as one to check (`address_check`, as Season setup's "Missing facts" counts it); the Overview's site rows carry the site key (for its aerial picture). Replaces `fs.site_blanks` and `fs_api.league_overview` from 205; no table, no row | new (owner's word, Dec 11) |
+| 207_divisions.sql | divisions on fields (approved preview and the owner's decisions, Dec 11): divisions get `also_called` and `rubber_inches`, and a name is one per sport in a season; `fs.field_fits` keeps people's changes only (`set_by`, `set_at`; no row: the field follows the recommendation); the recommendation is worked out on every read (`fs.fit_rec`: base distance must match; games on a games field when there is no pitcher or a rubber matches; a nail down rubber matches no distance; no base pegs and an unknown base get nothing); every board member may change division fits and a field's facts and gear (`fs.my_keys`, read by the forms and the edits); reads `field_views`, `field_divisions`; changes `set_fit`, `clear_fits`, each logged with who, when, before and after. Replaces `fs.check_changes`, `fs.form` (kept as `fs.form_record`), `fs_api.me` (adds `facts`) and `fs.book_one` (practice booking reads the fit that holds now). No row written | new (owner's decisions, Dec 11) |
 
 `fs.schema_log` (which files are applied, with checksums) is made by the runner before the first file.
 
@@ -77,7 +78,7 @@ Signed in (first argument the session token; writes take a request number second
 
 | Call | Who | Returns |
 |---|---|---|
-| `me` | anyone signed in | name, roles, board yes or no, edits `all`, `fields` or `none`, tabs |
+| `me` | anyone signed in | name, roles, board yes or no, edits `all`, `fields` or `none`, `facts` (may change field facts, gear and division fits: every board member), tabs |
 | `sign_out`, `sign_out_everywhere` | anyone | |
 | `sign_out_person`, `help_sign_in(person, code)` | Scheduler | |
 | `board_status(now)` | board side | Status lines: key, level (red, amber, info), text, opens, ref |
@@ -86,7 +87,8 @@ Signed in (first argument the session token; writes take a request number second
 | `owners_board(now)` | board side | Needs you, owner cards, policies, unmatched insured names |
 | `needs_list(chip, now)` | board side | chips open, overdue, mine, done, all: grouped by kind |
 | `edit_form(kind, id)` | board side | kinds field, site, owner, permit, gear (id = field), need, insured_name, certificate |
-| `edit_field`, `edit_site`, `edit_gear(field, item, changes)` | Scheduler, fields crew | the change before and after, the fresh form |
+| `edit_field`, `edit_gear(field, item, changes)` | Scheduler, fields crew; every board member for a field's facts (base paths, rubber, nail down, bases, lights, surface, games or practice) and its gear (207) | the change before and after, the fresh form |
+| `edit_site` | Scheduler, fields crew | the change before and after, the fresh form |
 | `add_need(need)`, `work_need(need, action, note, changes)` | Scheduler, fields crew | the need card |
 | `edit_owner`, `set_permit`, `add_certificate`, `set_certificate`, `set_insured_name`, `add_insured_name` | Scheduler | |
 | `owner_contacts` | board side | every owner with its current contacts, `needed` when it has none, `can_edit` |
@@ -95,6 +97,9 @@ Signed in (first argument the session token; writes take a request number second
 | `fields_page(now)` | board side | every site with its fields (in use or not): short facts line, closed now, open problems; no paperwork status |
 | `todo_list` | board side | blank field information only, by site: getting-in facts, base distance, pitching rubber, bases, lights, gear; empties as facts are filled in |
 | `league_policies` | board side | the league's policies, newest first, with where each was read |
+| `field_views` | board side | the season's divisions (sport, name, other name, base and rubber distances), the sites in use, every field in use with its facts, `why` (`sizes`, `pegs`, `nail` or empty) and per division its recommendation (`rec`) and any person's choice (`mine`: value, who, when); `can_change` |
+| `field_divisions(field)` | board side | one field: each division with `rec`, `mine`, `fit` (what holds now), who and when; `why`; the change list (fact, gear and division changes from `fs.log`, newest first); `can_change` |
+| `set_fit(field, division, choice)`, `clear_fits(field)` | every board member | choice `no`, `p`, `g`, `both` or `rec` (back to recommended); the recommended answer clears a choice; one log line per change |
 | `site_page`, `show_codes`, `report_problem`, `work_issue`, `close_field`, ... | as the design says | unchanged design calls |
 
 Board side = Scheduler, fields crew, viewer, umpire lead. Coaches, umpires and strangers get `not_allowed` on every
@@ -117,3 +122,7 @@ lives in this repo; `fs/tests/fixtures/import` is a made-up league in the same s
   the signature differs: the counts and a hash of every row, so a list with the same counts but other rows is refused.
 - Sources by default (`OPS_SOURCES`): the Dec 9 Data Center read, the Dec 9 add run (all 13 additional insureds
   Approved for 2027; `--insurance-after none` leaves it out) and the owner contacts file (`--contacts none`).
+- Divisions (Dec 11): `~/Workspace/ops/bls-fields/divisions-2027.json` (`--divisions`, `none` to leave it out): the
+  season's divisions as families see them with Little League's base and rubber distances, matched on season, sport and
+  name; sizes and the other name fill only while empty. Listed in the dry run (DIVISIONS) and in the signature; the
+  in-memory check also prints each division's recommended games and practice fields. Nothing about fits is imported.

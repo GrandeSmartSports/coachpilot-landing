@@ -46,6 +46,16 @@ const P = {
   close: '<path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
   route: '<path d="M12 2 21 21 12 16.5 3 21z" fill="currentColor"/>',
   expand: '<path d="M4 4h6v2.4H6.4V10H4zM14 4h6v6h-2.4V6.4H14zM4 14h2.4v3.6H10V20H4zM17.6 14H20v6h-6v-2.4h3.6z" fill="currentColor"/>',
+  // the fields card: one shape per fact
+  divisions: '<circle cx="8" cy="7.5" r="3.3" fill="currentColor"/><circle cx="16.5" cy="8.5" r="2.8" fill="currentColor" opacity=".6"/><path d="M1.5 20c0-3.9 2.9-7 6.5-7s6.5 3.1 6.5 7z" fill="currentColor"/><path d="M13.6 20c0-1.9-.6-3.6-1.6-4.9.9-.9 2.6-1.6 4.5-1.6 3.3 0 6 2.9 6 6.5z" fill="currentColor" opacity=".6"/>',
+  rubber: '<ellipse cx="12" cy="14" rx="10" ry="6.5" fill="currentColor" opacity=".35"/><rect x="6.5" y="11.6" width="11" height="3.4" rx="1" fill="currentColor"/>',
+  use: '<rect x="3" y="4" width="18" height="17" rx="3" fill="currentColor" opacity=".35"/><rect x="3" y="4" width="18" height="5.5" rx="2.5" fill="currentColor"/><rect x="6.5" y="12.5" width="4.5" height="4.5" rx="1" fill="currentColor"/><rect x="13" y="12.5" width="4.5" height="4.5" rx="1" fill="currentColor" opacity=".6"/>',
+  lights: '<rect x="10.8" y="10" width="2.4" height="12" rx="1" fill="currentColor" opacity=".6"/><rect x="4" y="2" width="16" height="8" rx="2" fill="currentColor"/><circle cx="8" cy="6" r="1.7" fill="#ffd38a"/><circle cx="12" cy="6" r="1.7" fill="#ffd38a"/><circle cx="16" cy="6" r="1.7" fill="#ffd38a"/>',
+  surface: '<path d="M3 5a2 2 0 0 1 2-2h14L3 19z" fill="#3f8a5a"/><path d="M21 19a2 2 0 0 1-2 2H5L21 5z" fill="#c07a3a"/>',
+  share: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  grid: '<path d="M3 3h5v5H3zM9.5 3h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zM9.5 9.5h5v5h-5zM16 9.5h5v5h-5zM3 16h5v5H3zM9.5 16h5v5h-5zM16 16h5v5h-5z" fill="currentColor" opacity=".8"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.3" stroke="currentColor" stroke-width="2.3" fill="none"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
+  x: '<path d="M7 7l10 10M17 7 7 17" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>',
 };
 export const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[name] || ''}</svg>`;
 
@@ -78,30 +88,62 @@ const WORDS = {
 };
 export const errWords = (e) => WORDS[e?.message] || WORDS.failed;
 
+// A short line at the bottom. With undo, an Undo button that takes the change back (a change of its own, saved with
+// who and when like any other) and stays a few seconds longer.
 let toastTimer;
-export function toast(text) {
+export function toast(text, { undo } = {}) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div');
   t.className = 'toast';
   t.setAttribute('role', 'status');
-  t.textContent = text;
+  const span = document.createElement('span');
+  span.textContent = text;
+  t.append(span);
+  if (undo) {
+    const b = document.createElement('button');
+    b.className = 'undo';
+    b.type = 'button';
+    b.textContent = 'Undo';
+    b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      t.remove();
+      try { await undo(); } catch (x) { toast(errWords(x)); }
+    });
+    t.append(b);
+  }
   document.body.append(t);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.remove(), 2600);
+  toastTimer = setTimeout(() => t.remove(), undo ? 6000 : 2600);
+}
+// Undo only ever takes back the latest change: a change saved with no toast of its own takes an open Undo away.
+export function dropUndo() {
+  const t = document.querySelector('.toast');
+  if (t && t.querySelector('.undo')) { t.remove(); clearTimeout(toastTimer); }
 }
 
 // A bottom sheet. build(el, close) fills it and wires its buttons. A toast still showing goes first, so it never
 // sits over the sheet's Save button.
-export function sheet(build) {
+// onClose runs when the person closes it (a button, a tap outside, Escape); a move to another page closes it without.
+export function sheet(build, { onClose } = {}) {
   closeSheet();
   clearTimeout(toastTimer);
   document.querySelector('.toast')?.remove();
   const scrim = document.createElement('div');
   scrim.className = 'scrim';
   scrim.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div><div class="in"></div></div>';
-  const close = () => scrim.remove();
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  const gone = () => { document.removeEventListener('keydown', esc); document.body.classList.remove('sheet-open'); };
+  const close = () => {
+    if (!scrim.isConnected) return;
+    scrim.remove();
+    gone();
+    if (onClose) onClose();
+  };
   scrim.addEventListener('click', (e) => { if (e.target === scrim) close(); });
+  scrim.addEventListener('dismiss', gone);
+  document.addEventListener('keydown', esc);
   document.body.append(scrim);
+  document.body.classList.add('sheet-open');
   build(scrim.querySelector('.in'), close);
   return close;
 }
@@ -111,6 +153,13 @@ export const closeSheet = () => {
   const s = document.querySelector('.scrim');
   if (s) { s.dispatchEvent(new Event('dismiss')); s.remove(); }
 };
+// Share a page's own link: the phone's share sheet, or the link copied.
+export function share() {
+  const url = location.href;
+  if (navigator.share) { navigator.share({ title: document.title, url }).catch(() => {}); return; }
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast('Link ready to copy'));
+  else toast('Link ready to copy');
+}
 
 // "60, 70" <-> [60, 70]; empty = not known (null); "none" = []
 export const feetText = (a) => (a == null ? '' : a.length ? a.join(', ') : 'none');

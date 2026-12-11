@@ -12,6 +12,7 @@ const runs = [
   ['sign-in.test.mjs', 'hosted'], ['sign-in.test.mjs', 'plain'],
   ['board.test.mjs', 'hosted'], ['board.test.mjs', 'plain'],
   ['board-pass.test.mjs', 'hosted'], ['board-pass.test.mjs', 'plain'],
+  ['divisions.test.mjs', 'hosted'], ['divisions.test.mjs', 'plain'],
   ['import.test.mjs', 'hosted'], ['import.test.mjs', 'plain'],
   ['copy.test.mjs'],
   ['router.test.mjs', 'hosted'], ['router.test.mjs', 'plain'],

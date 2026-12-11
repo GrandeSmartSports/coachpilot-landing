@@ -1,0 +1,12 @@
+{
+  "about": "Made-up test file in the divisions file's shape.",
+  "made": "2026-12-11",
+  "season": "Spring 2027",
+  "source": "Test sizes",
+  "divisions": [
+    { "sport": "baseball", "name": "Tee Ball", "base_feet": 60, "rubber_feet": null },
+    { "sport": "baseball", "name": "AAA", "also": "Minors", "base_feet": 60, "rubber_feet": 46 },
+    { "sport": "baseball", "name": "Juniors", "base_feet": 90, "rubber_feet": 60, "rubber_inches": 6 },
+    { "sport": "softball", "name": "AAA", "also": "Minors", "base_feet": 60, "rubber_feet": 35 }
+  ]
+}

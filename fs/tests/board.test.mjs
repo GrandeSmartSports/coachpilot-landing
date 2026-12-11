@@ -239,12 +239,25 @@ const attempt = (fn, tok, args) => {
   const ps = [tok, U(), ...args.map((a) => (typeof a === 'object' && a !== null ? JSON.stringify(a) : a))];
   return err(`select fs_api.${fn}(${ps.map((_, i) => '$' + (i + 1)).join(',')})`, ps);
 };
-for (const who of ['stranger', 'coach', 'ump', 'viewer', 'umplead']) {
+for (const who of ['stranger', 'coach', 'ump']) {
   let refused = 0;
   for (const [fn, args] of Object.entries(tries)) if ((await attempt(fn, T[who], args))?.match(/not_allowed|sign_in/)) refused++;
   refused += (await err(`select fs_api.add_certificate($1,$2,$3,'2027-01-01','2028-01-01')`, [T[who], U(), O.city]))?.includes('not_allowed') ? 1 : 0;
   refused += (await err(`select fs_api.work_need($1,$2,$3,'doing')`, [T[who], U(), NE.gear]))?.includes('not_allowed') ? 1 : 0;
   ok(`${who}: every edit refused (10)`, refused === 10, String(refused));
+}
+// Board members who only read until Dec 11 (a viewer, the umpire lead) may now fill in a field's facts and its gear
+// (owner, Dec 11; fs/db/207, checked in divisions.test.mjs). Every other edit stays refused, and so does a field fact
+// that is not one of them (notes).
+for (const who of ['viewer', 'umplead']) {
+  let refused = 0;
+  for (const [fn, args] of Object.entries(tries)) {
+    const a = fn === 'edit_field' ? [F.nw, { notes: 'Gate code changed' }] : args;
+    if (fn !== 'edit_gear' && (await attempt(fn, T[who], a))?.match(/not_allowed/)) refused++;
+  }
+  refused += (await err(`select fs_api.add_certificate($1,$2,$3,'2027-01-01','2028-01-01')`, [T[who], U(), O.city]))?.includes('not_allowed') ? 1 : 0;
+  refused += (await err(`select fs_api.work_need($1,$2,$3,'doing')`, [T[who], U(), NE.gear]))?.includes('not_allowed') ? 1 : 0;
+  ok(`${who}: every edit but a field's facts and gear refused (9)`, refused === 9, String(refused));
 }
 const crewOk = [];
 for (const fn of ['edit_field', 'edit_site', 'edit_gear', 'add_need']) crewOk.push(await attempt(fn, T.crew, tries[fn]));

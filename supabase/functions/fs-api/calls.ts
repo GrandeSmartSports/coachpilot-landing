@@ -37,6 +37,10 @@ export const CALLS: Record<string, Call> = {
   league_policies: { fn: "league_policies", args: [token] },
   site_problems: { fn: "site_problems", args: [token, a("site", "uuid")] },
   cert_dates: { fn: "cert_dates", args: [token] },
+  // divisions on fields (fs/db/207): every field in use with its facts and each division's recommendation and any
+  // person's choice; one field's divisions with its change list
+  field_views: { fn: "field_views", args: [token] },
+  field_divisions: { fn: "field_divisions", args: [token, a("field", "uuid")] },
 
   // the board side: edits (each with a request number, so a repeated tap changes nothing twice)
   edit_field: { fn: "edit_field", args: [token, rq, a("field", "uuid"), a("changes", "jsonb")], write: true },
@@ -58,6 +62,9 @@ export const CALLS: Record<string, Call> = {
   work_need: { fn: "work_need", args: [token, rq, a("need", "uuid"), a("action"), a("note"), a("changes", "jsonb")], write: true },
   add_owner_contact: { fn: "add_owner_contact", args: [token, rq, a("owner", "uuid"), a("contact", "jsonb")], write: true },
   edit_owner_contact: { fn: "edit_owner_contact", args: [token, rq, a("contact", "uuid"), a("changes", "jsonb")], write: true },
+  // one division on one field (no, p, g, both, or rec: back to recommended), and a whole field back to recommended
+  set_fit: { fn: "set_fit", args: [token, rq, a("field", "uuid"), a("division", "uuid"), a("choice")], write: true },
+  clear_fits: { fn: "clear_fits", args: [token, rq, a("field", "uuid")], write: true },
 
   // the Scheduler's people tools
   sign_out_person: { fn: "sign_out_person", args: [token, rq, a("person", "uuid")], write: true },

@@ -1,7 +1,7 @@
 // The fields import: one master file, the district's request and date exports, the Little League Data Center
-// insurance read, the site locations file and an import map (design section 7 as data) become owners, sites (with
-// their address, map pin and parking line), fields, gear, requests, owner rules, certificates, policies, additional
-// insureds, supplies and needs.
+// insurance read, the site locations file, the season's divisions file and an import map (design section 7 as data)
+// become owners, sites (with their address, map pin and parking line), fields, gear, the season's divisions (with their
+// field sizes), requests, owner rules, certificates, policies, additional insureds, supplies and needs.
 //
 // Rules (design section 7, preseason plan P1 task 13):
 // - Every row matches on a stable key, so a second run adds nothing.
@@ -109,6 +109,9 @@ export const OPS_SOURCES = {
   contacts: join(OPS, 'bls-fields/owner-contacts.json'),
   // Each site's address, map pin and parking line, researched and checked against an aerial picture (Dec 11).
   locations: join(OPS, 'bls-fields/site-views-2026-12-11/site-locations.json'),
+  // The season's divisions as families see them, with Little League's field sizes (Dec 11). Which divisions fit which
+  // field is worked out from these and each field's sizes when the board reads it; nothing about fits is imported.
+  divisions: join(OPS, 'bls-fields/divisions-2027.json'),
   map: join(OPS, 'bls-field-command/plan-2026-12-05/preseason-import-map.json'),
 };
 
@@ -129,10 +132,12 @@ export function loadSources(paths) {
     laterReads: [],
     contacts: null,
     locations: null,
+    divisions: null,
   };
   if (paths.insuranceAfter) src.insuranceAfter = parseInsuranceAddRun(JSON.parse(need('insuranceAfter')));
   if (paths.contacts) src.contacts = JSON.parse(need('contacts'));
   if (paths.locations) src.locations = JSON.parse(need('locations'));
+  if (paths.divisions) src.divisions = JSON.parse(need('divisions'));
   // Any later "add" run next to the read, so a newer state of the Data Center is never missed silently.
   const dir = dirname(paths.insurance);
   const readTime = statSync(paths.insurance).mtimeMs;
@@ -552,8 +557,36 @@ export function buildModel(src) {
     if (n.site && !siteByKey.has(n.site)) throw new Error(`need ${n.key}: site ${n.site} not in sites`);
   }
 
+  // The season's divisions (sport and name as families see them, base and rubber distances, the other name). One per
+  // sport and name; the file must be for the season this import makes.
+  let divisions = null;
+  if (src.divisions) {
+    const dv = src.divisions;
+    if (dv.season !== map.season.name) throw new Error(`divisions: the file is for "${dv.season}", the import makes "${map.season.name}"`);
+    const feet = (v, what) => {
+      if (v === null || v === undefined) return null;
+      if (!Number.isInteger(v) || v < 20 || v > 120) throw new Error(`divisions: ${what} is not a distance in feet`);
+      return v;
+    };
+    const seen = new Set();
+    divisions = (dv.divisions || []).map((d, i) => {
+      if (!['baseball', 'softball', 'challenger'].includes(d.sport)) throw new Error(`divisions: row ${i + 1} has no sport we know`);
+      const name = clean(String(d.name || '').trim());
+      if (!name) throw new Error(`divisions: row ${i + 1} has no name`);
+      const k = `${d.sport} ${name}`.toLowerCase();
+      if (seen.has(k)) throw new Error(`divisions: ${d.sport} ${name} is listed twice`);
+      seen.add(k);
+      if (d.base_feet == null) throw new Error(`divisions: ${d.sport} ${name} has no base distance`);
+      const inches = d.rubber_inches ?? null;
+      if (inches !== null && (!Number.isInteger(inches) || inches < 1 || inches > 11 || d.rubber_feet == null)) throw new Error(`divisions: ${d.sport} ${name} has rubber inches that do not fit`);
+      return { sport: d.sport, name, also_called: clean(d.also) || null, base_feet: feet(d.base_feet, `${d.sport} ${name} base`),
+               rubber_feet: feet(d.rubber_feet, `${d.sport} ${name} rubber`), rubber_inches: inches, sort: i + 1 };
+    });
+    if (!divisions.length) throw new Error('divisions: the file lists no division');
+  }
+
   return {
-    built: master.built, league: map.league, season: map.season, person: map.entered_by,
+    built: master.built, league: map.league, season: map.season, person: map.entered_by, divisions,
     owners, sites, fields, gear, permits, rules, policies, certs, names, supplies, needs, contacts: src.contacts ? contacts : null,
     conflicts, corrections, unknowns: (map.unknowns || []).map(clean), notImported: (map.not_imported || []).map(clean),
     checks: map.checks || null,
@@ -677,6 +710,22 @@ export async function syncImport(db, model, { write = false } = {}) {
     } else {
       seasonId = ex.id;
       await settle('seasons', s.name, ex, s, { compare: ['first_day', 'last_day'] });
+    }
+  }
+  // the season's divisions, by sport and name: sizes and the other name fill only while empty (no pitcher is an empty
+  // rubber distance, so a rubber set in the tool stays)
+  for (const d of model.divisions || []) {
+    const ex = isNew(seasonId) ? null
+      : await one('select to_jsonb(d) as r from fs.divisions d where season_id = $1 and sport = $2 and name = $3', [seasonId, d.sport, d.name]);
+    const row = { season_id: seasonId, sport: d.sport, name: d.name, sort: d.sort, base_feet: d.base_feet, rubber_feet: d.rubber_feet,
+                  rubber_inches: d.rubber_inches, also_called: d.also_called };
+    const label = divisionLabel(d);
+    if (!ex) {
+      rep.add('divisions', { label, d });
+      if (write) await insert('fs.divisions', row);
+    } else {
+      await settle('divisions', label, ex, row, { fill: ['base_feet', 'rubber_feet', 'rubber_inches', 'also_called'],
+        where: 'id = $1', whereVals: [ex.id] });
     }
   }
   // the person who enters the certificate (the league's Scheduler mailbox)
@@ -938,13 +987,18 @@ const NEED_KIND = { insurance: 'Insurance', paperwork: 'Paperwork', access: 'Acc
 const GEAR_WORD = { drag: 'Drag', chalker: 'Chalker', chalk: 'Chalk', dig_out_tool: 'Dig out tool', bases: 'Bases', pitching_rubber: 'Pitching rubber', home_plate: 'Home plate', job_box: 'Job box' };
 const GEAR_ORDER = ['bases', 'pitching_rubber', 'home_plate', 'drag', 'chalker', 'chalk', 'dig_out_tool', 'job_box'];
 const TABLES = [
-  ['league', 'League row'], ['seasons', 'Season'], ['people', 'People'], ['owners', 'Owners'], ['sites', 'Sites'],
+  ['league', 'League row'], ['seasons', 'Season'], ['divisions', 'Divisions'], ['people', 'People'], ['owners', 'Owners'], ['sites', 'Sites'],
   ['fields', 'Fields'], ['field_gear', 'Gear rows'], ['permits', 'Requests'], ['permit_fields', 'Request fields'],
   ['owner_rules', 'Owner rules'], ['insurance_policies', 'League policies'], ['insurance_certs', 'Certificates'],
   ['insured_names', 'Additional insureds'], ['owner_contacts', 'Owner contacts'], ['supplies', 'Supplies'], ['needs', 'Needs'],
   ['need_fields', 'Need fields'], ['need_events', 'Need history lines'],
 ];
 const dateWords = (d) => (d ? `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)} ${d.slice(0, 4)}` : '');
+const SPORT_WORD = { baseball: 'Baseball', softball: 'Softball', challenger: 'Challenger' };
+// 'Baseball AAA (Minors)', 'Challenger'
+export const divisionLabel = (d) => `${d.sport === 'challenger' ? '' : `${SPORT_WORD[d.sport]} `}${d.name}${d.also_called ? ` (${d.also_called})` : ''}`;
+// '60 ft bases, 46 ft rubber'; '90 ft bases, 60 ft 6 in rubber'; '60 ft bases, no pitcher'
+export const divisionSizes = (d) => `${d.base_feet} ft bases, ${d.rubber_feet == null ? 'no pitcher' : `${d.rubber_feet} ft${d.rubber_inches ? ` ${d.rubber_inches} in` : ''} rubber`}`;
 
 export function factsWords(f) {
   const base = f.base_feet === null ? 'base size unknown' : f.base_feet.length === 0 ? 'no base pegs' : `${f.base_feet.join(', ')} ft bases`;
@@ -1026,6 +1080,10 @@ export function formatList(model, rep, meta = {}) {
   const openNeeds = model.needs.length;
   L.push('', 'IN WORDS');
   L.push(`  1 season: ${model.season.name}, ${dayWords(model.season.first_day)} to ${dayWords(model.season.last_day)} (stand-ins), in setup.`);
+  if (model.divisions) {
+    const n = (s) => model.divisions.filter((d) => d.sport === s).length;
+    L.push(`  ${plural(model.divisions.length, 'division', 'divisions')} for ${model.season.name} (${n('baseball')} baseball, ${n('softball')} softball${n('challenger') ? `, ${n('challenger')} Challenger` : ''}), each with its base and rubber distances; which fit each field is worked out from the sizes, not imported.`);
+  }
   L.push(`  ${model.owners.length} owners. ${model.sites.length} sites (${sa} active). ${model.fields.length} fields (${fa} active).`);
   {
     const on = model.sites.filter((s) => s.address);
@@ -1062,6 +1120,13 @@ export function formatList(model, rep, meta = {}) {
     for (const e of T(t).fill) L.push(`  ~ ${e.label}: fill ${Object.entries(e.cols).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join('; ')}`);
     for (const e of T(t).kept) L.push(`  = ${e.label}: kept as the tool has it (${Object.entries(e.cols).map(([k, v]) => `${k}: tool ${JSON.stringify(v.tool)}, file ${JSON.stringify(v.file)}`).join('; ')})`);
   };
+
+  if (model.divisions) {
+    const dAdd = added('divisions');
+    L.push('', `DIVISIONS (${model.divisions.length}, ${model.season.name}, as families see them; sizes from Little League's field specifications)`);
+    for (const d of model.divisions) L.push(`  ${mark(dAdd, divisionLabel(d))} ${divisionLabel(d)}: ${divisionSizes(d)}.`);
+    fillLines('divisions');
+  }
 
   const oAdd = added('owners');
   L.push('', `OWNERS (${model.owners.length})`);

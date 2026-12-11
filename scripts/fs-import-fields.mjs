@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Fields import: owners, sites (address, map pin, parking), fields, gear, requests, owner rules, insurance, supplies and
-// needs from one master file, the district's Dec 6 exports, the Data Center insurance read and the site locations file
-// (design section 7; preseason plan P1 task 13; site locations Dec 11).
+// Fields import: owners, sites (address, map pin, parking), fields, gear, the season's divisions, requests, owner rules,
+// insurance, supplies and needs from one master file, the district's Dec 6 exports, the Data Center insurance read, the
+// site locations file and the divisions file (design section 7; preseason plan P1 task 13; site locations and
+// divisions Dec 11).
 //
 //   node scripts/fs-import-fields.mjs                       dry run on a fresh in-memory database built from fs/db
 //   node scripts/fs-import-fields.mjs --preview --out F     dry run, saved to F, then (in memory only) apply it, prove a
@@ -12,7 +13,8 @@
 // Sources (fs/lib/import-fields.mjs OPS_SOURCES, all in ~/Workspace/ops; each can be given by flag): --master,
 // --requests, --occurrences, --insurance (the Dec 9 read), --insurance-after (the Dec 9 add run: all 13 names for
 // 2027 Approved; "none" to leave it out), --contacts (owner-contacts.json; "none" to leave it out), --locations
-// (site-locations.json, Dec 11: address, map pin, parking line; "none" to leave it out), --map.
+// (site-locations.json, Dec 11: address, map pin, parking line; "none" to leave it out), --divisions (divisions-2027.json,
+// Dec 11: the season's divisions with their base and rubber distances; "none" to leave it out), --map.
 //
 // Always prints the list first. Writes only with --write (or --apply, the same). Matches on stable keys, only adds rows and fills empty
 // columns, never overwrites a value edited in the tool, never deletes, never touches held time.
@@ -37,6 +39,7 @@ const paths = {
   insuranceAfter: orNone(opt('insurance-after', OPS_SOURCES.insuranceAfter)),
   contacts: orNone(opt('contacts', OPS_SOURCES.contacts)),
   locations: orNone(opt('locations', OPS_SOURCES.locations)),
+  divisions: orNone(opt('divisions', OPS_SOURCES.divisions)),
   map: opt('map', OPS_SOURCES.map),
 };
 const write = has('write') || has('apply');
@@ -72,6 +75,7 @@ function sourceLines(src) {
   if (paths.insuranceAfter) out['insurance, later run'] = `${at(paths.insuranceAfter)} (run ${src.insuranceAfter?.at ? pacific(src.insuranceAfter.at) : 'date not on file'})`;
   if (paths.contacts) out['owner contacts'] = `${at(paths.contacts)} (${(src.contacts?.owners || []).length} owner groups)`;
   if (paths.locations) out['site locations'] = `${at(paths.locations)} (${(src.locations?.sites || []).length} sites, made ${src.locations?.made || 'date not on file'})`;
+  if (paths.divisions) out['divisions'] = `${at(paths.divisions)} (${(src.divisions?.divisions || []).length} divisions for ${src.divisions?.season || 'no season'}, made ${src.divisions?.made || 'date not on file'})`;
   return out;
 }
 
@@ -83,6 +87,15 @@ async function statusPreview(pg, model, asOf) {
   const needs = (await pg.query(`select fs_api.needs_list($1, 'open', $2::timestamp) as s`, [token, asOf])).rows[0].s;
   const lines = st.lines.map((l) => `  ${l.level === 'info' ? '     ' : l.level.padEnd(5)} ${l.text}`);
   return { lines, needs: needs.counts };
+}
+
+// Each division's recommended fields, as the board counts them (fields in use; games are games and practice).
+async function recommended(pg) {
+  return (await pg.query(`select fs.division_name(d.id) as name, count(*) filter (where c.fit in ('g','both'))::int as games,
+      count(*) filter (where c.fit = 'p')::int as prac
+    from fs.divisions d join fs.fit_cells(fs.current_season()) c on c.division_id = d.id
+    join fs.fields f on f.id = c.field_id join fs.sites s on s.id = f.site_id
+    where f.active and s.active group by d.id, d.sport, d.sort, d.name order by fs.division_order(d.sport, d.sort, d.name)`)).rows;
 }
 
 async function main() {
@@ -116,6 +129,14 @@ async function main() {
       const pv = await statusPreview(pg, model, asOf);
       extra.push('', `STATUS BOARD PREVIEW (as the Scheduler would read it on ${asOf.replace(/ .*/, '')}, from this import alone, in memory)`, ...pv.lines);
       extra.push(`  Needs list: ${pv.needs.open} open, ${pv.needs.overdue} overdue.`);
+      const recs = await recommended(pg);
+      if (recs.length) {
+        extra.push('', 'DIVISIONS ON FIELDS (recommended from the sizes when the board reads them; nothing stored; fields in use)');
+        for (const r of recs) extra.push(`  ${r.name.padEnd(28)} games ${String(r.games).padStart(2)}, practice only ${String(r.prac).padStart(2)}, practice in all ${String(r.games + r.prac).padStart(2)}`);
+        const w = (await pg.query(`select count(*) filter (where fs.fit_why(f) = 'sizes')::int as sizes, count(*) filter (where fs.fit_why(f) = 'pegs')::int as pegs,
+          count(*) filter (where fs.fit_why(f) = 'nail')::int as nail from fs.fields f join fs.sites s on s.id = f.site_id where f.active and s.active`)).rows[0];
+        extra.push(`  Sizes needed first: ${w.sizes} fields. No base pegs, set by hand: ${w.pegs}. Nail down rubber with no distance, games set by hand: ${w.nail}.`);
+      }
     }
     const text = formatList(model, rep, { ...meta, extra });
     say(text);

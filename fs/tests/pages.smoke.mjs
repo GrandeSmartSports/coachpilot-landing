@@ -11,7 +11,12 @@
 // its address as text with Directions ("Not checked" beside it for people who may edit while nobody has checked it),
 // and the gate and restrooms only when known (or Add). To do never asks for the gate or the restrooms; it lists each
 // address to check, as many as Season setup's "Missing facts" counts.
-// At 360 and 390 wide (phones), light and dark, with no sideways scroll.
+// The fields card (approved Dec 11): six closed rows, Divisions first, one open at a time with its heading in view;
+// tiles open lists (chips, Share, Add a field, Not this, Add on every Not known row); each division's page; the grid;
+// a field's Change links, its Divisions card and Change sheet; nail down and no pegs fields set by hand. A board
+// viewer adds a rubber from a list (with Undo), takes a field off a division and puts it back, sets a division on a
+// field and goes back to recommended, fills a base size from Sizes needed, and every change is saved with who and when.
+// At 360 and 390 wide (phones), light and dark, with no sideways scroll; the new screens at 1300 wide too.
 // Pictures go to the ops folder (FS_SHOTS), never the repo. Runs only where the ops files and the browser are (this
 // Mac); elsewhere it is pending.
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -109,6 +114,12 @@ const [{ nopic }] = (await q(`select s.id as nopic, s.key from fs.sites s where 
 // a field with a fact nobody has filled in (lights not known), for the viewer's "Not on file"
 const [{ vfid }] = await q(`select f.id as vfid from fs.fields f join fs.sites s on s.id = f.site_id
   where f.active and s.active and not f.has_lights and not f.lights_confirmed order by s.sort, s.name, f.sort, f.name limit 1`);
+// divisions and fields the new screens open, by their keys in the import
+const DIV = Object.fromEntries((await q(`select id, sport, name from fs.divisions`)).map((r) => [{ softball: 's', baseball: 'b', challenger: 'c' }[r.sport]
+  + r.name.toLowerCase().replace(/[^a-z0-9]/g, '').replace('majors', 'maj').replace('juniors', 'jr'), r.id]));
+const FK = Object.fromEntries((await q(`select key, id from fs.fields`)).map((r) => [r.key, r.id]));
+Object.assign(FK, { ay1: FK['allen-yorke-1'], ay4: FK['allen-yorke-4'], bleNorth: FK['bonney-lake-elementary-north'], lakeJane: FK['lake-jane-park-lake-jane-estates-hoa'],
+  gratzer1: FK['gratzer-park-1'], mv60: FK['mountain-view-middle-school-60-north'] });
 const [{ oid, oname }] = await q(`select o.id as oid, o.name as oname from fs.owners o
   where exists (select 1 from fs.owner_contacts c where c.owner_id = o.id) and exists (select 1 from fs.permits p where p.owner_id = o.id)
     and exists (select 1 from fs.owner_rules r where r.owner_id = o.id)
@@ -129,14 +140,19 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   ok(`${tag}: Overview: next season worked out from its dates (today is before its first day)`, /^Next season/i.test(await p.innerText('.hero .k')));
   ok(`${tag}: Overview: no diamond block, no hero drawing, no act-now or watch lines, no big count tiles`,
     (await p.locator('.diamonds, .legend, .tiles, .field-art, .hero svg, .line.amber[data-key], .line.red[data-key]').count()) === 0 && !/Act now|Watch/.test(ovText));
-  ok(`${tag}: Overview: the base path tiles sit on one row, look tappable, and say when a field fits more than one size`,
-    await p.$$eval('.stat', (ts) => ts.length === 4 && ts.every((t) => Math.abs(t.getBoundingClientRect().top - ts[0].getBoundingClientRect().top) < 1))
-    && /\d+ fields fit more than one size/.test(ovText));
+  ok(`${tag}: Overview: the fields card: six closed rows, Divisions first, then base paths, rubber, games or practice, lights, surface`,
+    JSON.stringify(await p.$$eval('#thefields .acc-row', (rs) => rs.map((r) => r.id))) === JSON.stringify(['row-divisions', 'row-bases', 'row-rubber', 'row-use', 'row-lights', 'row-surface'])
+    && (await p.locator('#thefields .acc-row.open').count()) === 0);
+  ok(`${tag}: Overview: Divisions reads "Recommended from field sizes" and how many need sizes; nothing to propose or confirm`,
+    (await p.innerText('#row-divisions .acc-h .m')).replace(/\s+/g, ' ').trim() === 'Recommended from field sizes · 6 need sizes'
+    && !/propos|confirm|checked/i.test(ovText), await p.innerText('#row-divisions .acc-h .m'));
+  ok(`${tag}: Overview: each fact row says in amber how many are not known`, /6 not known/.test(await p.innerText('#row-bases .m'))
+    && /not known/.test(await p.innerText('#row-lights .m')) && (await p.locator('#row-bases .m .gap').count()) === 1);
   ok(`${tag}: Overview: the sites by name`, await p.$$eval('.srow[data-go^="#/site/"] .t', (ts) => ts.map((t) => t.textContent)
     .every((n, i, a) => !i || a[i - 1].localeCompare(n) <= 0)));
   ok(`${tag}: Overview: "Closed now" and "Open problems" only when there are any (none in the import)`, !/Closed now|Open problems/.test(ovText));
-  ok(`${tag}: Overview: the league picture, the sites, To do and the quiet Season setup row`,
-    /60 ft/.test(ovText) && /Pitching rubber/.test(ovText) && /Lights/.test(ovText) && /Practice only/.test(ovText)
+  ok(`${tag}: Overview: the fields card, the sites, To do and the quiet Season setup row`,
+    /60, 70, 80, 90 ft/.test(ovText) && /Pitching rubber/.test(ovText) && /Lights/.test(ovText) && /practice only/.test(ovText)
     && (await p.locator('.srow[data-go^="#/site/"]').count()) === 21 && /To do/.test(ovText) && /\d+ facts? to fill in/.test(ovText)
     && (await p.locator('#setup').count()) === 1);
   const ovRows = await p.$$eval('.srow[data-go^="#/site/"]', (rs) => rs.map((r) => ({ id: r.dataset.go.split('/').pop(),
@@ -147,6 +163,96 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   ok(`${tag}: Overview: no paperwork status up front`, !STALE.test(ovText), (ovText.match(STALE) || [])[0]);
   ok(`${tag}: Overview words: no dashes, no "BLS" alone, no old tool name`, textOk(ovText));
   ok(`${tag}: Overview fits the phone (no sideways scroll)`, await noSideways(p));
+
+  // ---------- the fields card opens: Divisions, then one fact at a time ----------
+  await p.click('[data-toggle="divisions"]');
+  await p.waitForSelector('#row-divisions.open .dtile');
+  await p.waitForTimeout(250);
+  await shot(p, tag, '30-divisions-open');
+  if (wide) await shot(p, tag, '30-divisions-open-whole', true);
+  const dvText = await p.innerText('#row-divisions');
+  ok(`${tag}: Divisions opens into a tile per division by sport, with sizes and games and practice counts`,
+    (await p.locator('.dtile').count()) === 13 && /BASEBALL/i.test(dvText) && /Games 1, practice 26/.test((await p.innerText(`.dtile[data-go="#/division/${DIV.smaj}"]`)).replace(/\s+/g, ' '))
+    && (await p.locator(`.dtile[data-go="#/division/${DIV.sjr}"] .gap`).count()) === 1, (await p.innerText(`.dtile[data-go="#/division/${DIV.smaj}"]`)));
+  ok(`${tag}: Divisions: the grid, "Sizes needed, 6 fields to fill in", and the 3 fields with no base pegs as their own group, set by hand`,
+    (await p.locator('.linkrow[data-go="#/grid"]').count()) === 1 && (await p.innerText('.unkrow[data-go="#/list/divisions/sizes"] .m')) === '6 fields to fill in'
+    && /3 fields with no base pegs\s*Set by hand/.test(await p.innerText('.linkrow.pegs')) && (await p.evaluate(() => location.hash)) === '#/overview?open=divisions');
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.click('[data-toggle="bases"]');
+  await p.waitForSelector('#row-bases.open .stat');
+  await p.waitForTimeout(250);
+  await shot(p, tag, '31-base-paths-open');
+  ok(`${tag}: one row open at a time: base paths opens, Divisions closes; its heading in view under the top bar`,
+    (await p.locator('#thefields .acc-row.open').count()) === 1 && (await p.locator('#row-bases.open').count()) === 1
+    && await p.evaluate(() => { const h = document.querySelector('#row-bases .acc-h').getBoundingClientRect(); return h.top >= document.querySelector('header.top').getBoundingClientRect().bottom - 1 && h.bottom < innerHeight; }));
+  ok(`${tag}: base paths: a tile per distance and one for no base pegs, with counts, "fit more than one size", then "Not known, 6 fields to fill in"`,
+    (await p.locator('#row-bases .stat').count()) === 5 && /No base pegs\s*3 fields/.test(await p.innerText('#row-bases')) && /fields? fits? more than one size/.test(await p.innerText('#row-bases'))
+    && (await p.innerText('#row-bases .unkrow .m')) === '6 fields to fill in' && (await p.evaluate(() => location.hash)) === '#/overview?open=bases');
+  ok(`${tag}: the open card fits the phone`, await noSideways(p));
+
+  // ---------- a list: chips, Share, Add a field, Not this ----------
+  await go(p, '#/list/rubber/40', '.lhead');
+  await shot(p, tag, '32-list-rubber-40');
+  ok(`${tag}: a list: its title and count, Share, Add a field above it, Not this on every row, every distance a chip (43 ft at 0)`,
+    (await p.innerText('.lhead h1')) === '40 ft rubber' && (await p.innerText('.lhead .sub')) === '1 field at 1 site' && (await p.locator('.share').count()) === 1
+    && (await p.locator('.addbar .addf').count()) === 1 && (await p.locator('.lrow .notthis').count()) === 1
+    && (await p.locator('.chip.zero[data-swap="#/list/rubber/43"]').count()) === 1);
+  ok(`${tag}: the list fits the phone (chips scroll inside their row)`, await noSideways(p));
+  await go(p, '#/list/lights/unknown', '.lhead');
+  await shot(p, tag, '33-list-lights-not-known');
+  ok(`${tag}: a Not known list: Add on every row, no Add a field`, (await p.locator('.lrow .addlink').count()) === (await p.locator('.lrow').count())
+    && (await p.locator('.lrow').count()) > 20 && (await p.locator('.addf').count()) === 0);
+  await go(p, '#/list/divisions/sizes', '.lhead');
+  await shot(p, tag, '34-list-sizes-needed');
+  ok(`${tag}: Sizes needed: 6 fields, each with Add; No base pegs is its own chip (3)`, (await p.locator('.lrow .addlink[data-fact="base"]').count()) === 6
+    && /No base pegs\s*3/.test(await p.innerText('.chips')) && /Sizes needed\s*6/.test(await p.innerText('.chips')));
+
+  // ---------- a division's page ----------
+  await go(p, `#/division/${DIV.smaj}`, '.divlists');
+  await shot(p, tag, '35-division-softball-majors');
+  if (wide) await shot(p, tag, '35-division-softball-majors-whole', true);
+  ok(`${tag}: a division's page: sport, name, sizes, plays on and games on (the two lists added up), Games here then Practice only here`,
+    (await p.innerText('.hero .k')).toLowerCase() === 'softball' && (await p.innerText('.hero .fitby')) === 'Plays on 26 fields, games on 1'
+    && JSON.stringify(await p.$$eval('.divlists h2.sec', (h) => h.map((x) => x.firstChild.textContent))) === '["Games here","Practice only here"]'
+    && (await p.locator('.addf').count()) === 2 && (await p.locator('.lrow .notthis').count()) === 26);
+  ok(`${tag}: a nail down field reads "nail down rubber", never "rubber not known"`, /nail down rubber/.test(await p.innerText(`.lrow:has([data-go="#/field/${FK.bleNorth}"]) .facts`)));
+  ok(`${tag}: the division's page fits the phone`, await noSideways(p));
+  await go(p, `#/division/${DIV.sjr}`, '.divlists');
+  ok(`${tag}: softball Juniors (no games field yet) links to the 43 ft rubber list`, (await p.locator('.linkrow[data-go="#/list/rubber/43"]').count()) === 1);
+  await go(p, '#/grid?sport=softball', '.gridwrap');
+  await shot(p, tag, '36-grid-softball');
+  ok(`${tag}: the grid: every field by every softball division, read only; the no pegs fields set by hand`, (await p.locator('table.dg tbody th.fc').count()) === 36
+    && (await p.locator('table.dg .gc.hand').count()) === 3 * 5 && (await p.locator('table.dg .gc.need').count()) === 6 * 5 && await noSideways(p));
+
+  // ---------- a field's page: Change links, Divisions ----------
+  await go(p, `#/field/${FK.ay1}`, '#divcard');
+  await shot(p, tag, '37-field-divisions');
+  if (wide) await shot(p, tag, '37-field-divisions-whole', true);
+  ok(`${tag}: field page: each known fact has Change, its Divisions card with Games and Practice only chips and Change`,
+    (await p.locator('#facts .editlink').count()) === 6 && /Recommended from field sizes/.test(await p.innerText('#divcard'))
+    && (await p.locator('#divcard .dline .pill').count()) === 11 && (await p.locator('#divcard [data-act="field-divs"]').count()) === 1);
+  ok(`${tag}: field page: Getting in still opens with the address and Directions, its picture under them`,
+    await p.$eval('.getin > :first-child', (e) => e.matches('dl.kv')) && (await p.locator('.getin figure.aerial').count()) === 1);
+  await p.click('[data-act="field-divs"]');
+  await p.waitForSelector('.sheet .drow');
+  await p.waitForTimeout(200);
+  await shot(p, tag, '38-field-change-sheet');
+  ok(`${tag}: the Change sheet: every division with No, Practice, Games, Both, the recommended one labelled`, (await p.locator('.sheet .drow').count()) === 13
+    && (await p.locator('.sheet .recrow').count()) === 13 && (await p.getAttribute(`.sheet [data-d="${DIV.smaj}"][data-set="p"]`, 'aria-label')) === 'Practice, recommended');
+  await p.click('.sheet [data-close]');
+  await go(p, `#/field/${FK.bleNorth}`, '#divcard');
+  await shot(p, tag, '39-field-nail-down');
+  ok(`${tag}: a nail down field with no distance says games there are set by hand; pitched divisions are practice only`,
+    /Nail down rubber: games set by hand/.test(await p.innerText('#divcard')) && /Practice only\s*Baseball\s*AA/.test(await p.innerText('#divcard .dline')));
+  await go(p, `#/field/${FK.lakeJane}`, '#divcard');
+  await shot(p, tag, '40-field-no-pegs');
+  ok(`${tag}: a field with no base pegs: divisions set by hand, no ask for a base size`, /No base pegs: divisions set by hand/.test(await p.innerText('#divcard'))
+    && (await p.locator('#divcard .warn').count()) === 0);
+  await go(p, `#/field/${FK.gratzer1}`, '#divcard');
+  ok(`${tag}: a field with no base size asks for it, with Add`, /Add the base path size to see divisions/.test(await p.innerText('#divcard .warn'))
+    && (await p.locator('#divcard .warn [data-fact="base"]').count()) === 1);
+  const newText = [dvText, await p.innerText('main')].join('\n');
+  ok(`${tag}: the new screens' words: no dashes, no "BLS" alone, no old tool name, no emoji`, textOk(newText) && !/\p{Extended_Pictographic}/u.test(newText));
 
   await go(p, '#/fields', '.site');
   await shot(p, tag, '04-fields');
@@ -185,7 +291,7 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
     && (await p.innerText('.getin .addr')) === saddr && (await p.getAttribute('.getin a.dirs', 'href')) === dirUrl(saddr)
     && (await p.getAttribute('.getin a.dirs', 'target')) === '_blank' && (await p.innerText('.getin a.dirs')).trim() === 'Directions');
   ok(`${tag}: Field page: no requests, no open needs, no warning lines`, !/Requests|Open needs|Need \d/.test(fText) && !STALE.test(fText)
-    && (await p.locator('main .warn, main .pill').count()) === 0, (fText.match(STALE) || [])[0]);
+    && (await p.locator('main .warn, main .pill').count()) === (await p.locator('#divcard .warn, #divcard .pill').count()), (fText.match(STALE) || [])[0]);
   ok(`${tag}: Field page: a blank fact says Add (Scheduler), quiet and about 44px tall to tap`, (await p.locator('main .addlink').count()) > 0
     && await p.$$eval('main .addlink', (bs) => bs.every((b) => b.getBoundingClientRect().height >= 40)));
   const notes = (await q(`select notes from fs.fields where id = $1`, [fid]))[0].notes;
@@ -370,7 +476,7 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
     where l.action = 'field_edited' and l.subject = $1 and lower(p.email::text) = 'scheduler@blslittleleague.org'`, [fid]);
   ok('Edit field: the change is saved', after === !before);
   ok('Edit field: logged with who, before and after', logged.length === 1 && logged[0].detail.before.lights_confirmed === before && logged[0].detail.after.lights_confirmed === !before);
-  ok('Edit field: the page says when it last changed and by whom', /Last changed [A-Z][a-z]{2} \d{1,2}, \d{4} by Scheduler/.test(await p.innerText('#lastchg')), await p.innerText('#lastchg'));
+  ok('Edit field: the page says when it last changed, by whom and what', /^Changed today by Scheduler\s+Lights (not )?checked/.test((await p.innerText('#lastchg')).trim()), await p.innerText('#lastchg'));
   await shot(p, '390-light', '14-field-after-edit');
 
   // gear: one item
@@ -530,9 +636,9 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   await p.waitForSelector('.hero');
   await go(p, `#/field/${vfid}`, '#facts');
   await shot(p, '390-light', '23-viewer-field');
-  ok('a viewer sees no Edit on a field, and "Not on file" where a fact is blank',
-    !(await p.isVisible('#edit')) && !(await p.isVisible('#gear')) && (await p.locator('main .addlink').count()) === 0
-    && (await p.locator('main .nof').count()) > 0);
+  ok('a viewer (a board member, owner Dec 11) may fill in and fix a field\'s facts and gear: Change on each known fact, Add on a blank one, Edit gear; no Edit field',
+    !(await p.isVisible('#edit')) && await p.isVisible('#gear') && (await p.locator('#facts .editlink').count()) > 0
+    && (await p.locator('#facts .addlink[data-fact="lights"]').count()) === 1 && (await p.locator('#facts .nof').count()) === 0);
   await go(p, `#/site/${sid}`, '.sitecard');
   const vsText = await p.innerText('main');
   ok('a viewer: the gate and restrooms nobody knows are left out (no "Add", no "Not on file" for them); Directions and the picture show',
@@ -545,7 +651,8 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   ok('a viewer sees no Edit on an owner and cannot add or change a contact', (await p.locator('[data-edit-owner]').count()) === 0
     && (await p.locator('[data-add-contact], [data-contact]').count()) === 0 && (await p.locator('.contacts .contact').count()) > 0);
   await go(p, '#/todo', '.trow');
-  ok('a viewer reads To do; its items open the page, not an edit sheet', (await p.locator('.trow .go').count()) > 0 && (await p.locator('.trow .add').count()) === 0
+  ok('a viewer reads To do: a field\'s facts and gear have Add (board members fill them in); getting in opens the site page',
+    (await p.locator('.trow[data-open="field"] .add').count()) > 0 && (await p.locator('.trow[data-open="site"] .add').count()) === 0
     && await (async () => { await p.click('.trow[data-open="site"]'); await p.waitForSelector('.kv'); return (await p.evaluate(() => location.hash)).startsWith('#/site/'); })());
   await go(p, '#/more', '#me');
   ok('a viewer\'s More says who they are, with no rule text', /Board viewer/.test(await p.innerText('#me')) && !/You can/.test(await p.innerText('main')));
@@ -564,6 +671,131 @@ for (const [width, scheme] of [[360, 'light'], [360, 'dark'], [390, 'light'], [3
   await p.click('#paperwork > summary');
   ok('the crew reads Paperwork but cannot change a request', (await p.locator('#paperwork [data-permit]').count()) === 0
     && (await p.locator('#paperwork .listrow[disabled]').count()) > 0);
+  await ctx.close();
+}
+
+// ---------- a board viewer changes things: who and when on every change ----------
+{
+  const { ctx, p } = await page(390, 'light');
+  await signIn(p, 'viewer.test@example.org');
+  await p.waitForSelector('.hero');
+  const VIEWER = pv.people.viewer.id;
+  const logOf = async (action, subject) => q(`select person_id, at, detail from fs.log where action = $1 and subject = $2 and person_id = $3 order by id`, [action, subject, VIEWER]);
+  // Add a field to the 40 ft rubber list, then Undo, then again
+  await go(p, '#/list/rubber/40', '.addf');
+  await p.click('.addf');
+  await p.waitForSelector('.sheet.tall .pick');
+  ok('Add a field: the fields not on the list, by site, with a search', (await p.locator('.sheet .pick').count()) === 35 && (await p.locator('.sheet .grp-h').count()) > 10);
+  await p.fill('.sheet .search input', 'allan');
+  ok('Add a field: the search narrows to the 5 Allan Yorke fields', (await p.locator('.sheet .pick').count()) === 5);
+  await p.click(`.sheet .pick[data-pick="${FK.ay1}"]`);
+  await p.waitForSelector('.sheet .chg');
+  await shot(p, '390-light', '41-add-a-field-confirm');
+  ok('Add a field: one plain confirm saying what changes', (await p.innerText('.sheet h2')) === 'Add 40 ft to Allan Yorke 1?'
+    && (await p.innerText('.sheet .chg .t')) === '35, 46 ft becomes 35, 40, 46 ft');
+  await p.click('.sheet [data-do]');
+  await p.waitForSelector('.toast .undo');
+  await shot(p, '390-light', '42-added-with-undo');
+  const r1 = (await q(`select rubber_feet from fs.fields where id = $1`, [FK.ay1]))[0].rubber_feet;
+  ok('Add a field: saved through the database, the list one longer, the row flashing, a toast with Undo', JSON.stringify(r1) === '[35,40,46]'
+    && (await p.innerText('.lhead .sub')) === '2 fields at 2 sites' && /Allan Yorke 1 added to 40 ft rubber/.test(await p.innerText('.toast')), JSON.stringify(r1));
+  const l1 = await logOf('field_edited', FK.ay1);
+  ok('Add a field: saved with who and when', l1.length === 1 && l1[0].person_id === VIEWER && !!l1[0].at);
+  await p.click('.toast .undo');
+  await p.waitForFunction(() => document.querySelector('.lhead .sub')?.textContent === '1 field at 1 site');
+  ok('Undo: takes it back through the database, itself saved with who and when', JSON.stringify((await q(`select rubber_feet from fs.fields where id = $1`, [FK.ay1]))[0].rubber_feet) === '[35,46]'
+    && (await logOf('field_edited', FK.ay1)).length === 2);
+  await p.click('.addf');
+  await p.fill('.sheet .search input', 'allan');
+  await p.click(`.sheet .pick[data-pick="${FK.ay1}"]`);
+  await p.click('.sheet [data-do]');
+  await p.waitForSelector('.toast');
+  // Softball Majors now plays games there, by itself
+  await go(p, `#/division/${DIV.smaj}`, '.divlists');
+  const gamesHere = await p.$$eval('.divlists .group', (g) => [...g[0].querySelectorAll('.frow')].map((b) => b.dataset.go.split('/').pop()));
+  ok('the 40 ft rubber brings softball Majors games to Allan Yorke 1, with no one setting it', gamesHere.includes(FK.ay1)
+    && (await p.innerText('.hero .fitby')) === 'Plays on 26 fields, games on 2' && +(await q(`select count(*)::int n from fs.field_fits`))[0].n === 0);
+  // Not this on a Games row asks No or Practice only; No takes it off, with Put back
+  await p.click(`.notthis[data-v="games"][data-f="${FK.mv60}"]`);
+  await p.waitForSelector('.sheet .opts');
+  ok('Not this on a Games row asks No or Practice only', (await p.$$eval('.sheet .opts button', (b) => b.map((x) => x.textContent))).join('|') === 'No|Practice only');
+  await p.click('.sheet .opts button:has-text("No")');
+  await p.waitForSelector('[data-act="put-back"]');
+  await shot(p, '390-light', '43-division-taken-off');
+  const fit = (await q(`select practice, games, set_by, set_at from fs.field_fits where field_id = $1 and division_id = $2`, [FK.mv60, DIV.smaj]))[0];
+  ok('Not this: saved as a person\'s No with who and when; it shows under Taken off, marked as a change', fit && !fit.practice && !fit.games && fit.set_by === VIEWER && !!fit.set_at
+    && /Changed by Viewer Test/.test(await p.innerText(`.lrow:has([data-act="put-back"])`)) && /1 field changed/.test(await p.innerText('.hero .pl')));
+  await p.click(`[data-act="put-back"][data-f="${FK.mv60}"]`);
+  await p.waitForFunction(() => !document.querySelector('[data-act="put-back"]'));
+  ok('Put back is Back to recommended: the row goes', +(await q(`select count(*)::int n from fs.field_fits`))[0].n === 0);
+  // a field's page: Change a division, Back to recommended, the change line and list
+  await go(p, `#/field/${FK.ay4}`, '#divcard');
+  await p.click('[data-act="field-divs"]');
+  await p.waitForSelector('.sheet .drow');
+  await p.click(`.sheet [data-d="${DIV.bmaj}"][data-set="no"]`);
+  await p.waitForSelector(`.sheet .drow.changed [data-d="${DIV.bmaj}"]`);
+  await shot(p, '390-light', '44-field-change-sheet-changed');
+  ok('the Change sheet: a tap saves at once, marked "Changed by" the person, with Back to recommended', /Changed by Viewer Test/.test(await p.innerText('.sheet .drow.changed'))
+    && (await p.locator('.sheet .backrec').count()) === 1 && (await q(`select set_by from fs.field_fits where field_id = $1`, [FK.ay4]))[0]?.set_by === VIEWER);
+  await p.click('.sheet [data-close]');
+  await p.waitForTimeout(300);
+  ok('the field page: the change shows on the chips and on the card, and "Changed today by" the person', /Taken off\s*Baseball Majors/.test(await p.innerText('#divcard'))
+    && /1 change by Viewer Test/.test(await p.innerText('#divcard')) && /^Changed today by Viewer Test\s+Baseball Majors: practice only to no/.test((await p.innerText('#lastchg')).trim()), await p.innerText('#lastchg'));
+  await shot(p, '390-light', '45-field-changed');
+  await p.click('#lastchg');
+  await p.waitForSelector('.sheet .chlist .listrow');
+  await shot(p, '390-light', '46-change-list');
+  ok('the change list comes from the stored history, with when and who', /Today at \d{1,2}:\d\d (AM|PM) by Viewer Test/.test(await p.innerText('.sheet .chlist')));
+  await p.click('.sheet [data-close]');
+  await p.click('[data-act="field-divs"]');
+  await p.waitForSelector('.sheet .backrec');
+  await p.click('.sheet .backrec');
+  await p.waitForFunction(() => !document.querySelector('.sheet .backrec'));
+  await p.click('.sheet [data-close]');
+  ok('Back to recommended from the sheet: no choice left, logged', +(await q(`select count(*)::int n from fs.field_fits`))[0].n === 0
+    && (await logOf('fit_set', FK.ay4)).length === 2 && (await logOf('fit_set', FK.ay4)).every((l) => l.person_id === VIEWER));
+  // a fact changed from the field page moves the divisions, and the toast says so
+  await go(p, `#/field/${FK.ay4}`, '#facts');
+  await p.click('#facts [data-fact="rubber"]');
+  await p.waitForSelector('.sheet #save-fact');
+  ok('Change opens the fact with the field\'s answer picked', (await p.$$eval('.sheet .seg button.on', (b) => b.map((x) => x.textContent))).join('|') === '35 ft');
+  await p.click('.sheet .seg button:has-text("40 ft")');
+  await p.click('.sheet #save-fact');
+  await p.waitForSelector('.toast');
+  ok('a rubber changed on the field page: the toast says what moved', (await p.innerText('.toast span')) === 'Saved. Softball Majors now games and practice.', await p.innerText('.toast span'));
+  // Sizes needed: Add a base size, the list gets shorter
+  await go(p, '#/list/divisions/sizes', '.lhead');
+  await p.click(`.lrow .addlink[data-f="${FK.gratzer1}"]`);
+  await p.waitForSelector('.sheet #save-fact');
+  await p.click('.sheet .seg button:has-text("60 ft")');
+  await p.click('.sheet #save-fact');
+  await p.waitForSelector('.toast');
+  await shot(p, '390-light', '47-sizes-needed-filled');
+  ok('Sizes needed: a base size filled in from the list; the list gets shorter; Gratzer 1 now has divisions', /Saved\. 5 left\./.test(await p.innerText('.toast'))
+    && (await p.innerText('.lhead .sub')).startsWith('5 fields') && (await logOf('field_edited', FK.gratzer1))[0]?.person_id === VIEWER);
+  await go(p, '#/overview?open=divisions', '#row-divisions.open');
+  ok('Overview: Divisions now needs sizes on 5', /5 need sizes/.test(await p.innerText('#row-divisions .acc-h .m')));
+  ok('the viewer\'s walk: no page error', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
+  await ctx.close();
+}
+// ---------- the new screens at 1300 wide ----------
+{
+  const { ctx, p } = await page(1300, 'light');
+  await signIn(p, 'crew.test@example.org');                  // the Scheduler has asked for enough codes this hour
+  await p.waitForSelector('.hero');
+  await go(p, '#/overview?open=divisions', '#row-divisions.open');
+  await shot(p, '1300-light', '30-divisions-open', true);
+  ok('1300: the fields card opens beside the sites, four tiles across', await p.$eval('.dtiles', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length === 4) && await noSideways(p));
+  for (const [h, sel, name] of [[`#/division/${DIV.smaj}`, '.divlists', '35-division-softball-majors'], ['#/list/rubber/40', '.lhead', '32-list-rubber-40'],
+    ['#/grid?sport=baseball', '.gridwrap', '36-grid-baseball'], [`#/field/${FK.ay1}`, '#divcard', '37-field-divisions']]) {
+    await go(p, h, sel);
+    await shot(p, '1300-light', name, true);
+    ok(`1300: ${name} fits with no sideways scroll`, await noSideways(p));
+  }
+  await go(p, `#/field/${FK.ay1}`, '#divcard');
+  await p.click('[data-act="field-divs"]');
+  await p.waitForSelector('.sheet .drow');
+  await shot(p, '1300-light', '38-field-change-sheet');
   await ctx.close();
 }
 

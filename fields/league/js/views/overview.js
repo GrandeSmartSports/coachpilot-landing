@@ -1,8 +1,11 @@
 // Overview: the league's fields in five seconds. The season and its first and last day, fields and sites in use;
-// "Closed now" and "Open problems" only when there are any (the board keeps those current); a picture of the
-// fields that does not go stale; the sites; To do; and one quiet Season setup row for the paperwork.
+// "Closed now" and "Open problems" only when there are any (the board keeps those current); the fields card (six
+// closed rows, Divisions first, each opening into tiles and its lists: views/thefields.js); the sites; To do; and one
+// quiet Season setup row for the paperwork.
 import { esc, icon, plural, dayWords, agoWords } from '../ui.js';
 import { aerialThumb } from '../aerial.js';
+import { fieldsCard, wireFieldsCard, seen } from './thefields.js';
+import { model, ORDER } from '../fieldviews.js';
 
 export const closedWords = (k) => (k.to_day ? `Through ${dayWords(k.to_day)}` : 'Until reopened');
 
@@ -19,30 +22,14 @@ export const problemRow = (p, today) => `<button class="line amber" data-go="${p
 // Next, this or last season, worked out from today and the season's own first and last day.
 const seasonWord = (s, today) => (today < s.first_day ? 'Next season' : today > s.last_day ? 'Last season' : 'This season');
 
-function picture(pic) {
-  const bases = pic.bases.map((b) => `<button class="stat" data-go="#/fields?f=${esc(b.feet)}"><b>${esc(b.feet)} ft</b><span>${esc(plural(b.fields, 'field', 'fields'))}</span></button>`).join('');
-  const multi = Number(pic.multi_bases) ? `<p class="sub multi">${esc(plural(pic.multi_bases, 'field fits', 'fields fit'))} more than one size</p>` : '';
-  const rows = [
-    ['Pitching rubber', pic.rubber ? `${plural(pic.rubber, 'field', 'fields')}: ${pic.rubber_feet.join(', ')} ft` : '', null],
-    ['Nail down rubber', pic.nail_down ? plural(pic.nail_down, 'field', 'fields') : '', null],
-    ['No base pegs', pic.no_pegs ? plural(pic.no_pegs, 'field', 'fields') : '', null],
-    ['Lights', pic.lights ? plural(pic.lights, 'field', 'fields') : 'None on file', pic.lights ? '#/fields?f=lights' : null],
-    ['Turf', pic.turf ? plural(pic.turf, 'field', 'fields') : '', null],
-    ['Games and practice', plural(pic.games, 'field', 'fields'), null],
-    ['Practice only', plural(pic.practice, 'field', 'fields'), pic.practice ? '#/fields?f=practice' : null],
-  ].filter(([, v]) => v);
-  return `<section class="card picture" aria-label="The league's fields">
-    <h3>Base paths</h3>
-    <div class="stats">${bases || '<span class="sub">Not on file yet.</span>'}</div>${multi}
-    <dl class="kv tight">${rows.map(([k, v, to]) => `<dt>${esc(k)}</dt><dd>${to ? `<button class="inlink" data-go="${esc(to)}">${esc(v)}</button>` : esc(v)}</dd>`).join('')}</dl>
-  </section>`;
-}
-
 // What To do holds, in the same words on Overview and on To do: every blank fact counted once.
 export const todoWords = (c) => (Number(c.items) ? `${plural(Number(c.items), 'fact', 'facts')} to fill in` : 'Every field is filled in');
 
-export async function renderOverview(page, _p, ctx) {
-  const d = await ctx.read('league_overview');
+export async function renderOverview(page, { q }, ctx) {
+  const [d, fv] = await Promise.all([ctx.read('league_overview'), ctx.read('field_views')]);
+  const m = model(fv);
+  seen.model = m;
+  const open = ORDER.includes(q.open) ? q.open : null;
   const s = d.season;
   const todo = d.todo || { items: 0 };
   page.innerHTML = `
@@ -59,8 +46,8 @@ export async function renderOverview(page, _p, ctx) {
     ${d.problems.length ? `<h2 class="sec">Open problems<span class="n">${d.problems.length}</span></h2>
       <div class="group">${d.problems.map((p) => problemRow(p, d.today)).join('')}</div>` : ''}
     <div class="cols"><div>
-      <h2 class="sec">The fields</h2>
-      ${picture(d.picture)}
+      <h2 class="sec" id="the-fields">The fields</h2>
+      ${fieldsCard(m, open)}
       <button class="card rowcard todo" data-go="#/todo">
         <span class="ic">${icon('todo')}</span>
         <span class="body"><span class="t">To do</span><span class="m">${esc(todoWords(todo))}</span></span>
@@ -75,6 +62,7 @@ export async function renderOverview(page, _p, ctx) {
       <span class="ic">${icon('paper')}</span>
       <span class="body"><span class="t">Season setup</span><span class="m">Requests and insurance</span></span>
       <span class="go">${icon('go')}</span></button>`;
+  wireFieldsCard(page, m, open, ctx);
   page.addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
     if (b) ctx.go(b.dataset.go);

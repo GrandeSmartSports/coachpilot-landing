@@ -142,6 +142,33 @@ ok('the new reads refuse a coach', (await Promise.all(NEW_READS.map((c) => callA
   .every((r) => r.error === 'not_allowed'));
 ok('the new reads are not marked as writes (no request number)', NEW_READS.every((c) => CALLS[c] && !CALLS[c].write));
 
+// ---------- divisions on fields (fs/db/207): two reads, two writes; any board member may change them ----------
+const div = await val(`insert into fs.divisions (season_id, sport, name, base_feet, rubber_feet) select id, 'baseball', 'Majors', 60, 46 from fs.seasons returning id`);
+await q(`update fs.fields set base_feet = '{60}', rubber_feet = '{35}' where id = $1`, [field]);
+const fvr = await callAs(T.viewer, 'field_views');
+ok('Field views: a viewer reads them through the router (no time argument from the page), the recommendation from the sizes',
+  fvr.ok && fvr.data.fields.length === 1 && fvr.data.fields[0].rec[div] === 'p' && fvr.data.divisions[0].id === div && fvr.data.can_change === true);
+const fdr = await callAs(T.viewer, 'field_divisions', { field });
+ok('Field divisions: read by field, with its change list', fdr.ok && fdr.data.divisions[0].fit === 'p' && Array.isArray(fdr.data.changes));
+const DIV_READS = ['field_views', 'field_divisions'];
+ok('the division reads refuse a coach and are not writes', (await Promise.all(DIV_READS.map((c) => callAs(T.coach, c, c === 'field_divisions' ? { field } : {}))))
+  .every((r) => r.error === 'not_allowed') && DIV_READS.every((c) => CALLS[c] && !CALLS[c].write));
+ok('the division writes take a request number', CALLS.set_fit?.write === true && CALLS.clear_fits?.write === true
+  && (await callAs(T.viewer, 'set_fit', { field, division: div, choice: 'no' })).error === 'bad_value');
+const sq = U();
+const fit1 = await callAs(T.viewer, 'set_fit', { field, division: div, choice: 'no' }, { rq: sq });
+const fit2 = await callAs(T.viewer, 'set_fit', { field, division: div, choice: 'no' }, { rq: sq });
+ok('a viewer sets one division on one field; a repeated tap returns the first answer and changes it once', fit1.ok && fit1.data.fit === 'no'
+  && JSON.stringify(fit2.data) === JSON.stringify(fit1.data) && (await val(`select count(*)::int from fs.log where action = 'fit_set'`)) === 1);
+ok('set_fit: a coach is refused; a word it does not know is a bad value', (await callAs(T.coach, 'set_fit', { field, division: div, choice: 'no' }, { rq: U() })).error === 'not_allowed'
+  && (await callAs(T.viewer, 'set_fit', { field, division: div, choice: 'sometimes' }, { rq: U() })).error === 'bad_value');
+const cl = await callAs(T.viewer, 'clear_fits', { field }, { rq: U() });
+ok('clear_fits: back to recommended for the whole field, through the router', cl.ok && cl.data.cleared.length === 1 && cl.data.cleared[0].was === 'no');
+ok('a viewer may now fill in a field fact through the router (base paths), and still not its notes',
+  (await callAs(T.viewer, 'edit_field', { field, changes: { base_feet: [60, 70] } }, { rq: U() })).ok
+  && (await callAs(T.viewer, 'edit_field', { field, changes: { notes: 'x' } }, { rq: U() })).error === 'not_allowed');
+ok('me: a viewer may change field facts ("facts")', (await callAs(T.viewer, 'me')).data.facts === true);
+
 // ---------- one retry on a lost race ----------
 logs.length = 0;
 failNext = ['40001'];

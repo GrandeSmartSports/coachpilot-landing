@@ -17,7 +17,9 @@ node scripts/fs-preview.mjs      # then open http://127.0.0.1:8787/fields/league
   `viewer.test@example.org` (board viewer). The code prints in the terminal; a fake mailbox keeps it. No email is sent.
 - `node fs/tests/pages.smoke.mjs` walks the page in headless Chromium at 360 and 390 wide, light and dark, and saves
   pictures to `~/Workspace/ops/bls-field-command/board-pass-2026-12-11/shots/` (never the repo; `FS_SHOTS` sets
-  another folder outside it; `FS_PLAYWRIGHT` points at a playwright-core whose browser is installed).
+  another folder outside it, the divisions pass used `.../shots-divisions/`; `FS_PLAYWRIGHT` points at a
+  playwright-core whose browser is installed). It walks the fields card, lists, division pages and the grid at 1300
+  wide too, and a viewer's changes (Add a field with Undo, Not this and Put back, a division on a field, a base size).
 
 ## The screens (board pass, Dec 11)
 
@@ -28,15 +30,54 @@ Paperwork, every item with its date (or "Date not on file") and a link to where 
 
 | Tab or page | Route | Reads |
 |---|---|---|
-| Overview | `#/overview` | `league_overview` (206: each site row with its key, for its picture) |
+| Overview | `#/overview` (`?open=divisions`, `bases`, `rubber`, `use`, `lights`, `surface`: the row open) | `league_overview` (206: each site row with its key, for its picture), `field_views` (207) |
+| A list | `#/list/<fact>/<value>`: `bases/60`, `rubber/43`, `rubber/nail`, `use/practice`, `lights/unknown`, `surface/turf`, `divisions/sizes`, `divisions/pegs` | `field_views` |
+| A division | `#/division/<id>` | `field_views` |
+| Every division by every field | `#/grid?sport=baseball` (`softball`, `challenger`) | `field_views` |
 | Fields | `#/fields?f=60` (filters: base distance, `lights`, `practice`, `off`) | `fields_page` |
-| Field page | `#/field/<id>` | `field_board`, then `site_page` (site in use) or `edit_form(kind site)`, and `site_problems` |
+| Field page | `#/field/<id>` | `field_board`, then `site_page` (site in use) or `edit_form(kind site)`, `site_problems` and `field_divisions(field)` (207) |
 | Site page | `#/site/<id>` | `fields_page`, `owner_contacts`, `site_problems`, then `site_page` or `edit_form(kind site)` |
 | Owners | `#/owners` | `owners_board` |
 | Owner page | `#/owner/<id>` (`?paperwork=open` opens the fold) | `owners_board`, `owner_contacts`, `fields_page`, `cert_dates` |
 | To do | `#/todo` | `todo_list` (206: a site's blanks are address, an address to check, parking and storage) |
 | Season setup | `#/setup` | `board_status`, `owners_board`, `league_policies`, `needs_list(chip all)`, `owner_contacts`, `cert_dates` |
 | More | `#/more` | `league_policies` |
+
+## The fields card and divisions (approved preview and the owner's decisions, Dec 11)
+
+The approved "Field Views and Divisions" preview (`~/Workspace/ops/bls-field-command/field-views-2026-12-11/`) ported
+into the board: `js/fieldviews.js` (the model, no page in it, so the tests read the same code), `js/views/thefields.js`
+(the Overview card, the lists, the sheets), `js/views/division.js` (a division's page, the grid, a field's Divisions),
+styles from the preview's `final.css` at the end of `app.css`. Database: `fs/db/207_divisions.sql`.
+
+- **Overview, "The fields":** six closed rows, Divisions first, then base paths, pitching rubber, games or practice,
+  lights and surface; one open at a time, its heading kept under the top bar, the open row in the link. A fact row
+  opens into tiles with counts and "Not known, N fields to fill in"; Divisions opens into a tile per division by sport
+  ("Games 1, practice 26"), "See all in one grid", "Sizes needed" (base distance not known) and, as its own group, the
+  fields with no base pegs ("3 fields with no base pegs: set by hand").
+- **Lists:** chips with counts (every distance has one, 43 ft at 0 dimmed), Share, "Add a field" (search by site, one
+  plain confirm saying what changes, Undo) and "Not this" on every row of a one value list; Add on every row of a Not
+  known list (and of Sizes needed). Surface and games or practice are always on file (the database keeps one), so
+  their Not known lists say "Known on all 36 fields" and have no "Not known" answer.
+- **Divisions:** recommended from the sizes on every read by the database (`fs.fit_rec`), never stored, never
+  confirmed. A person's No, Practice, Games or Both for one field and one division is stored with who and when and
+  stays through size changes; picking the recommended answer, Put back and Back to recommended clear it. A nail down
+  rubber is its own category: it matches no division's rubber, so with no distance on file a division with a pitcher
+  is practice only there and the field's card says "Nail down rubber: games set by hand"; a field with distances too
+  uses them. No base pegs: nothing recommended, "No base pegs: divisions set by hand".
+- **Division page:** sizes, "Plays on N fields, games on M" (its two lists added up), Games here and Practice only
+  here, each with Add a field and Not this (on Games it asks No or Practice only), Taken off with Put back, a link to
+  the size's list when no field has the division's rubber (softball Juniors, 43 ft), Sizes needed.
+- **Field page:** each fact with Change (Add when blank), opening that fact's sheet; the toast says what moved
+  ("Saved. Softball Majors now games and practice."); "Changed today by <name>" and a tap for the change list (from the
+  stored history); the Divisions card (Games and Practice only chips, Taken off, "N changes by <name>", Change: every
+  division with No, Practice, Games, Both, the recommended answer labelled, a tap saves at once, Back to recommended
+  for one or the whole field). Getting in still opens with the address and Directions. Edit field (all the facts,
+  notes and the rest) stays with the Scheduler and the crew; Edit gear is for every board member.
+- **Who may change:** every board member (Scheduler, crew, viewer, umpire lead) may change division fits, a field's
+  facts and its gear; To do offers them Add on field and gear items. Owners, requests, insurance and contacts as
+  before; a site's getting in stays with the crew and the Scheduler.
+- **Undo:** a change of its own through the same call, saved with who and when; a later change takes an Undo away.
 
 ## Site locations and pictures (Dec 11)
 
