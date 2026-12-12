@@ -84,14 +84,22 @@ export function evCheck(body: any): { name: string; data: EvData } | { error: st
   return { name, data };
 }
 
-// A new send from the same name updates the saved answers event by event: an event in this send replaces the saved one,
-// an event left out keeps what was saved (so answering one event from another phone does not wipe the rest). "None" is
-// how someone takes back a number. The general note is kept unless this send has a new one.
+// A new send from the same name updates the saved answers answer by answer: an answer in this send replaces the saved
+// one, and a blank answer or an event left out keeps what was saved (so a few taps from another phone do not wipe the
+// rest). "None" is how someone takes back a number; the other ask style replaces the first. A choice cleared on the page
+// is not cleared here. The general note is kept unless this send has a new one.
 export function evMerge(prev: any, next: EvData): EvData {
   if (!prev || typeof prev !== "object" || prev.who !== next.who) return next;
   const old = evClean(prev, next.who);
   const events: Record<string, EvAnswer> = {};
-  for (const ev of evEventsFor(next.who)) { const a = next.events[ev.key] || old.events[ev.key]; if (a) events[ev.key] = a; }
+  for (const ev of evEventsFor(next.who)) {
+    const n = next.events[ev.key], o = old.events[ev.key];
+    if (!n || !o) { const a = n || o; if (a) events[ev.key] = a; continue; }
+    const a: EvAnswer = { ask: n.ask || o.ask, coaches: n.coaches || o.coaches, table: n.table || o.table };
+    const note = n.note || o.note;
+    if (note) a.note = note;
+    events[ev.key] = a;
+  }
   return { who: next.who, events, general: next.general || old.general };
 }
 
@@ -141,8 +149,9 @@ ${data.general ? `<p style="margin:16px 0 0;font:700 13px/1.3 ${F};letter-spacin
 
 // For review_report on this key, per event: each person's answers, listed by person (ask style, coaches, table and admin
 // help, notes). Numbers are not added up: a VP's number and Ramey's or Someone else's number for the same event can cover
-// the same people, so a sum would not be a head count. A row saved by an earlier build (number and roles, or a pick no
-// longer on the list) reads as "Earlier page"; its old fields are not shown. None should exist; nothing was live.
+// the same people, so a sum would not be a head count. An answer saved by an earlier build with only the old number and
+// roles is not listed. A pick no longer on the list (with a note or a new-shape answer) is listed as "Earlier page"; its
+// old fields are not shown. None should exist; nothing was live.
 type EvBy = { name: string; title: string; ask: string; coaches: string; table: string; note?: string };
 const byTitle = (who: string) => evPerson(who)?.title || (who === EV_OTHER ? "Someone else" : `Earlier page (${who || "no pick"})`);
 export function evTotals(rows: { name: string; data: any }[]) {

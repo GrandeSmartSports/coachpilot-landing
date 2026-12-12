@@ -1,7 +1,7 @@
 // The event volunteer ask through the real bls-gateway index.ts, with every outside call faked: a tiny in-memory
 // bls_review_responses table (the PostgREST calls supabase-js makes), a fake Google token and Gmail send. Checks the
 // send.js probes save and send nothing, an old player agent pick and an old number-and-roles answer are refused, Ramey
-// answers both sports, the merge (another device does not wipe saved events; an earlier build's scope, number and roles are
+// answers both sports, the merge (another device does not wipe saved events or answers; an earlier build's scope, number and roles are
 // dropped), a failed read never overwrites, and both notice caps. Nothing leaves this machine.
 // Run: deno run --no-lock --node-modules-dir=none --allow-env --allow-read --allow-net tests/bls-event-volunteers-gateway.deno.ts
 const realFetch = globalThis.fetch;
@@ -65,7 +65,7 @@ ok(r.status === 200 && rows.size === 0 && mails.length === 0, "honeypot: quiet o
 
 // Jeremy answers all three from the laptop (over a row saved by an earlier build, with its scope, number and roles), then only the evaluations from his phone
 rows.set(R + "|jeremy olsen", { review: R, name_key: "jeremy olsen", data: { who: "jeremy-olsen", scope: "event", general: "laptop", events: { "bb-warmup": { count: "1", roles: ["setup"] } } }, updated_at: "2026-12-01T00:00:00Z" });
-r = await post({ review: R, name: "Jeremy Olsen", data: { who: "jeremy-olsen", general: "laptop", events: { "bb-warmup": { ask: "positions", coaches: "3", table: "1" }, "bb-evals": { coaches: "4" }, "bb-makeup": { ask: "general", coaches: "2", table: "0" } } } });
+r = await post({ review: R, name: "Jeremy Olsen", data: { who: "jeremy-olsen", general: "laptop", events: { "bb-warmup": { ask: "positions", coaches: "3", table: "1" }, "bb-evals": { coaches: "4", note: "need a scorer" }, "bb-makeup": { ask: "general", coaches: "2", table: "0" } } } });
 const g0 = rows.get(R + "|jeremy olsen").data;
 ok(r.status === 200 && r.j.ok && r.j.emailed === true && mails.length === 1 && !("scope" in g0) && JSON.stringify(g0.events["bb-warmup"]) === JSON.stringify({ ask: "positions", coaches: "3", table: "1" }), "Jeremy's first send saved in the new shape and emailed; the earlier build's scope, number and roles are gone", g0);
 r = await post({ review: R, name: "Jeremy Olsen", data: { who: "jeremy-olsen", scope: "division", events: { "bb-evals": { ask: "positions", coaches: "6", table: "2" } } } });
@@ -74,7 +74,11 @@ ok(g.events["bb-warmup"].coaches === "3" && g.events["bb-makeup"].coaches === "2
 const m2 = decodeURIComponent(escape(atob(mails[1].split("Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")[1].split("\r\n--")[0].replace(/\r\n/g, ""))));
 ok(m2.startsWith("Event volunteers from Jeremy Olsen (VP of Baseball)\n\nBaseball Winter Warm Up") && /Baseball Winter Warm Up\n.*\n  Ask for help: Specific positions\n  Coaches: 3\n  Table and admin help: 1\n/.test(m2) && /Baseball Evaluations\n.*\n  Ask for help: Specific positions\n  Coaches: 6\n  Table and admin help: 2\n/.test(m2) && !/roles?\b|division|whole event|Softball/i.test(m2) && mails[1].includes("To: website@blslittleleague.org"), "notice shows the merged answers (ask style, coaches, table and admin help), baseball only, to website@", m2);
 r = await post({ review: R, name: "Jeremy Olsen", data: { who: "jeremy-olsen", events: { "bb-makeup": { coaches: "0", table: "0" } } } });
-ok(rows.get(R + "|jeremy olsen").data.events["bb-makeup"].coaches === "0", "None takes back a number");
+ok(rows.get(R + "|jeremy olsen").data.events["bb-makeup"].coaches === "0" && rows.get(R + "|jeremy olsen").data.events["bb-makeup"].ask === "general", "None takes back a number; the saved ask style is kept");
+r = await post({ review: R, name: "Jeremy Olsen", data: { who: "jeremy-olsen", events: { "bb-evals": { ask: "", coaches: "8", table: "", note: "" } } } }); // another phone, only Coaches tapped
+const gp = rows.get(R + "|jeremy olsen").data.events["bb-evals"];
+const mp = decodeURIComponent(escape(atob(mails[mails.length - 1].split("Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")[1].split("\r\n--")[0].replace(/\r\n/g, ""))));
+ok(r.status === 200 && JSON.stringify(gp) === JSON.stringify({ ask: "positions", coaches: "8", table: "2", note: "need a scorer" }) && mp.includes("  Ask for help: Specific positions\n  Coaches: 8\n  Table and admin help: 2\n  Notes: need a scorer\n"), "second phone with only Coaches tapped: ask style, table count and note kept, and the notice shows them", { gp, mp });
 r = await post({ review: R, name: "", data: { who: "ramey-harguess", events: { "sb-evals": { ask: "general", coaches: "4" }, "bb-warmup": { table: "2" } } } });
 const rg = rows.get(R + "|ramey harguess");
 ok(r.status === 200 && rg && rg.reviewer_name === "Ramey Harguess" && rg.data.who === "ramey-harguess" && JSON.stringify(Object.keys(rg.data.events)) === JSON.stringify(["bb-warmup", "sb-evals"]), "Ramey taps her own name and answers both sports", rg);
@@ -95,10 +99,10 @@ for (let i = 0; i < 40; i++) rows.set(R + "|filler " + i, { review: R, name_key:
 let before = mails.length;
 r = await post({ review: R, name: "Late Person", data: { who: "other", events: { "bb-warmup": { coaches: "1" } } } });
 ok(r.status === 200 && r.j.ok && r.j.emailed === false && rows.has(R + "|late person") && mails.length === before, "row cap: 40 names this hour, the next is saved, no notice", r);
-// cap by notices from this worker: 5 sent so far (Jeremy 3, Ramey 1, Pat 1), so 35 more then stop
+// cap by notices from this worker: 6 sent so far (Jeremy 4, Ramey 1, Pat 1), so 34 more then stop
 rows.clear(); before = mails.length;
 for (let i = 0; i < 45; i++) await post({ review: R, name: "Bot Name " + i, data: { who: "other", events: { "bb-warmup": { coaches: "1" } } } });
-ok(rows.size === 45 && mails.length - before === 35, `new names: all 45 saved, notices stop at 40 for this worker (${mails.length - before} more)`, { rows: rows.size, mails: mails.length - before });
+ok(rows.size === 45 && mails.length - before === 34, `new names: all 45 saved, notices stop at 40 for this worker (${mails.length - before} more)`, { rows: rows.size, mails: mails.length - before });
 // cap 2: one name resent over and over (one row), fresh table
 rows.clear();
 const sentBefore = mails.length;

@@ -301,7 +301,7 @@ Deno.serve(async (req) => {
         const c = evCheck(body);
         if ("error" in c) return json({ error: c.error }, 400);
         const name_key = c.name.toLowerCase(), since = new Date(Date.now() - 3600_000).toISOString();
-        const [prev, recent] = await Promise.all([ // saved answers for this name (merged event by event), and sends in the last hour
+        const [prev, recent] = await Promise.all([ // saved answers for this name (merged answer by answer), and sends in the last hour
           db.from("bls_review_responses").select("data").eq("review", review).eq("name_key", name_key).maybeSingle(),
           db.from("bls_review_responses").select("name_key", { count: "exact", head: true }).eq("review", review).gte("updated_at", since),
         ]);

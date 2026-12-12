@@ -87,15 +87,20 @@ ok(eq(M.evCheck({ data: { who: "luke-kress", events: { "sb-warmup": { note: "ask
 ok(eq(M.evCheck({ data: { who: "luke-kress", events: { "sb-warmup": { ask: "positions" } } } }).data?.events?.["sb-warmup"], A({ ask: "positions" })), "an ask style alone is an answer");
 ok(M.evCheck({ data: { who: "luke-kress", general: "will call", events: "nope" } }).data?.general === "will call", "events that are not an object are ignored");
 
-// ---- a new send merges into the saved answers, event by event ----
+// ---- a new send merges into the saved answers, answer by answer ----
 const jer1 = M.evCheck({ data: { who: "jeremy-olsen", general: "from the laptop", events: { "bb-warmup": { ask: "positions", coaches: "3", table: "1" }, "bb-evals": { coaches: "4" }, "bb-makeup": { ask: "general", coaches: "2", note: "short day" } } } }).data;
 const jer2 = M.evCheck({ data: { who: "jeremy-olsen", events: { "bb-evals": { ask: "positions", coaches: "6", table: "2" } } } }).data; // the phone, blank form
 const gm = M.evMerge(jer1, jer2);
-ok(eq(gm.events["bb-evals"], { ask: "positions", coaches: "6", table: "2" }), "merge: the event in the new send replaces the saved one", gm.events["bb-evals"]);
+ok(eq(gm.events["bb-evals"], { ask: "positions", coaches: "6", table: "2" }), "merge: the answers in the new send replace the saved ones", gm.events["bb-evals"]);
 ok(eq(gm.events["bb-warmup"], jer1.events["bb-warmup"]) && eq(gm.events["bb-makeup"], jer1.events["bb-makeup"]), "merge: events left out keep what was saved (answering one event from another phone does not wipe the rest)");
 ok(eq(Object.keys(gm.events), ["bb-warmup", "bb-evals", "bb-makeup"]) && gm.general === "from the laptop" && gm.who === "jeremy-olsen", "merge: event order kept; general note kept when the new send has none");
 const gm2 = M.evMerge(gm, M.evCheck({ data: { who: "jeremy-olsen", general: "new note", events: { "bb-makeup": { coaches: "0", table: "0" } } } }).data);
 ok(gm2.events["bb-makeup"].coaches === "0" && gm2.events["bb-makeup"].table === "0" && gm2.general === "new note", "merge: None takes back a number; a new general note replaces the old");
+const jp1 = M.evCheck({ data: { who: "jeremy-olsen", events: { "bb-warmup": { ask: "positions", coaches: "4", table: "2", note: "hitting stations" } } } }).data;
+const jp2 = M.evMerge(jp1, M.evCheck({ data: { who: "jeremy-olsen", events: { "bb-warmup": { coaches: "6" } } } }).data); // second phone, only Coaches 6 tapped
+ok(eq(jp2.events["bb-warmup"], { ask: "positions", coaches: "6", table: "2", note: "hitting stations" }), "merge: a second phone with only Coaches tapped keeps the saved ask style, table count and note", jp2.events["bb-warmup"]);
+const jp3 = M.evMerge(jp2, M.evCheck({ data: { who: "jeremy-olsen", events: { "bb-warmup": { ask: "general", table: "0", note: "changed" } } } }).data);
+ok(eq(jp3.events["bb-warmup"], { ask: "general", coaches: "6", table: "0", note: "changed" }), "merge: the other ask style, None and a new note replace the saved ones", jp3.events["bb-warmup"]);
 ok(eq(M.evMerge(null, jer2), jer2) && eq(M.evMerge("junk", jer2), jer2) && eq(M.evMerge({ who: "other", events: { "bb-warmup": { coaches: "8" } } }, jer2), jer2), "merge: nothing saved, junk, or a different person's row is not merged in");
 const ram1 = M.evCheck({ data: { who: "ramey-harguess", events: { "sb-warmup": { coaches: "2" }, "bb-makeup": { table: "1" } } } }).data;
 const ram2 = M.evMerge(ram1, M.evCheck({ data: { who: "ramey-harguess", events: { "bb-warmup": { ask: "general" } } } }).data);
@@ -146,7 +151,7 @@ const evPart = sub.slice(sub.indexOf("review === EV_REVIEW"), sub.indexOf("if (!
 ok(/String\(body\.website \|\| ""\)\.trim\(\)\) return json\(\{ ok: true \}\)/.test(evPart), "honeypot: a filled website field gets a quiet ok");
 ok(evPart.indexOf("body.website") < evPart.indexOf("evCheck(body)") && evPart.indexOf("evCheck(body)") < evPart.indexOf("upsert"), "honeypot, then the check, then the save");
 ok(/const name_key = c\.name\.toLowerCase\(\)/.test(evPart) && /from\("bls_review_responses"\)\.upsert\(\{ review, name_key, reviewer_name: c\.name, data,/.test(evPart) && /onConflict: "review,name_key"/.test(evPart), "saved in bls_review_responses keyed by review and name");
-ok(/select\("data"\)\.eq\("review", review\)\.eq\("name_key", name_key\)\.maybeSingle\(\)/.test(evPart) && /const data = evMerge\(prev\.data\?\.data, c\.data\);/.test(evPart), "the saved row is read and merged event by event before the save");
+ok(/select\("data"\)\.eq\("review", review\)\.eq\("name_key", name_key\)\.maybeSingle\(\)/.test(evPart) && /const data = evMerge\(prev\.data\?\.data, c\.data\);/.test(evPart), "the saved row is read and merged answer by answer before the save");
 ok(/if \(prev\.error\) return json\(\{ error: "Could not send\. Please try again\." \}, 500\);/.test(evPart) && evPart.indexOf("prev.error") < evPart.indexOf(".upsert("), "if the saved row cannot be read, nothing is overwritten");
 ok(/select\("name_key", \{ count: "exact", head: true \}\)\.eq\("review", review\)\.gte\("updated_at", since\)/.test(evPart) && /since = new Date\(Date\.now\(\) - 3600_000\)/.test(evPart), "counts this key's saves in the last hour");
 ok(/if \(\(recent\.count \|\| 0\) >= EV_NOTICE_HOURLY \|\| evNoticeTimes\.length >= EV_NOTICE_HOURLY\) return json\(\{ ok: true, emailed: false \}\);/.test(evPart) && evPart.indexOf(".upsert(") < evPart.indexOf("EV_NOTICE_HOURLY") && evPart.indexOf("EV_NOTICE_HOURLY") < evPart.indexOf("leagueSend("), "over the cap (names saved, or notices sent, in the last hour): answers still saved, notice email skipped");
