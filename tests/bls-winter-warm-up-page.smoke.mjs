@@ -2,8 +2,9 @@
 // light and dark, offline: outside requests are blocked and the gateway is faked, so nothing is ever sent. Checks: the
 // top (name, date, free, open to all, the two places with Directions and "Time to come"), headline in the first 150 px,
 // no sideways scroll, the RSVP steps and their messages, the payload (run through the gateway's own wwuCheck), the
-// thank-you with Register for spring only for "Not registered yet", Change my RSVP, a failed send, the saved RSVP on
-// return, and the Remove your RSVP step from the email link.
+// thank-you with Register for spring only for "Not registered yet", the RSVP buttons pointing at the card on screen,
+// Change my RSVP, a failed send, nothing kept on the device, tap targets of at least 44 px, a missing division shown on
+// screen at 360 x 640, and the Remove your RSVP step from the email link (removed, not found, kept).
 // Run: node tests/bls-winter-warm-up-page.smoke.mjs
 import { chromium } from "@playwright/test";
 import { createServer } from "node:http";
@@ -30,13 +31,13 @@ let browser;
 
 async function setup(width, height, scheme) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 1 });
-  const net = { posts: [], unsubs: [], blocked: [], reply: { status: 200, body: { ok: true, emailed: false } } };
+  const net = { posts: [], unsubs: [], blocked: [], reply: { status: 200, body: { ok: true, emailed: false } }, unsubReply: { ok: true, removed: true } };
   await ctx.route("**/*", (r) => {
     const u = r.request().url();
     if (u.startsWith(`http://127.0.0.1:${PORT}/`)) return r.continue();
     const hdr = { "access-control-allow-origin": "*" };
     if (u === `${GW}?action=wwu_rsvp`) { net.posts.push(JSON.parse(r.request().postData() || "{}")); return r.fulfill({ status: net.reply.status, contentType: "application/json", headers: hdr, body: JSON.stringify(net.reply.body) }); }
-    if (u.startsWith(`${GW}?action=wwu_unsub`)) { net.unsubs.push({ url: u, body: JSON.parse(r.request().postData() || "{}") }); return r.fulfill({ status: 200, contentType: "application/json", headers: hdr, body: JSON.stringify({ ok: true, removed: true }) }); }
+    if (u.startsWith(`${GW}?action=wwu_unsub`)) { net.unsubs.push({ url: u, body: JSON.parse(r.request().postData() || "{}") }); return r.fulfill({ status: 200, contentType: "application/json", headers: hdr, body: JSON.stringify(net.unsubReply) }); }
     net.blocked.push(u); return r.abort();
   });
   const page = await ctx.newPage();
@@ -54,8 +55,11 @@ const state = (page) => page.evaluate(() => {
     status: t("status"), emailErr: t("email-err"), sportErr: t("sport-err"), countErr: t("count-err"), kid2Err: t("kid-err-2"),
     sum: t("sum"), send: t("send"), rmH: t("rm-h"), rmP: t("rm-p"), rmStatus: t("rm-status"),
     email: document.getElementById("email").value,
+    links: [...document.querySelectorAll(".toprsvp, .cta")].map((a) => a.getAttribute("href") + " " + a.textContent),
+    stored: localStorage.length,
   };
 });
+const box = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, w: r.width, h: r.height, vh: innerHeight }; }, sel);
 
 try {
   browser = await chromium.launch({ headless: true }).catch(() => chromium.launch({ headless: true, channel: "chrome" }));
@@ -101,34 +105,53 @@ try {
     ok(bbChips.map((x) => x.replace(/\n+/g, " ")).join("|") === "Tee Ball|Coach Pitch|AA|AAA Minors|Majors|50/70 Intermediate|Juniors|Challenger|Not registered yet or not sure", `${at}: baseball division chips`, bbChips);
     await page.locator('label:has(input[name="sport"][value="both"])').click();
     s = await state(page);
-    ok(s.kids.join() === "14,14" && s.groups.join("|") === "Baseball|Softball|Other", `${at}: Both: 14 choices per kid under Baseball, Softball and Other headings`, s);
-    ok(await page.locator('#kid-1 input[value="sb-aa"]').getAttribute("aria-label") === "Softball AA", `${at}: Both: chips read with their sport to a screen reader`);
+    ok(s.kids.join() === "15,15" && s.groups.join("|") === "Baseball|Softball|Other", `${at}: Both: 15 choices per kid under Baseball, Softball and Other headings`, s);
+    const grpKeys = await page.evaluate(() => [...document.querySelectorAll("#kid-1 .divs")].map((g) => [...g.querySelectorAll("input")].map((i) => i.value).join(",")));
+    ok(grpKeys.join("|") === "bb-tee,bb-cp,bb-aa,bb-aaa,bb-majors,bb-5070,bb-juniors,bb-unsure|sb-cp,sb-aa,sb-aaa,sb-majors,sb-juniors,sb-unsure|challenger", `${at}: Both: Not registered yet under Baseball and under Softball, Challenger under Other`, grpKeys);
+    ok(await page.locator('#kid-1 input[value="sb-aa"]').getAttribute("aria-label") === "Softball AA" && await page.locator('#kid-1 input[value="sb-unsure"]').getAttribute("aria-label") === "Softball Not registered yet or not sure", `${at}: Both: chips read with their sport to a screen reader`);
+    ok((await page.locator("#kid-q-1").textContent()) === "Division for kid 1", `${at}: kid heading reads "Division for kid 1"`);
     await page.locator('#kid-1 label:has(input[value="bb-aa"])').click();
     await page.locator("#send").click();
+    await page.waitForTimeout(150);
     s = await state(page);
     ok(s.kid2Err === "Please pick a division for kid 2." && net.posts.length === 0, `${at}: kid 2 with no division is caught`, s);
-    await page.locator('#kid-2 label:has(input[value="unsure"])').click();
+    const eb = await box(page, "#kid-err-2"), hb = await box(page, "#kid-q-2");
+    ok(hb.top >= 52 && eb.top > hb.top && eb.bottom <= eb.vh, `${at}: the heading and "Please pick a division for kid 2." are on screen, below the top bar`, { heading: hb, err: eb });
+    await page.locator('#kid-2 label:has(input[value="sb-unsure"])').click();
     await page.locator("#note").fill("First time for our youngest.");
     ok(!(await state(page)).overflow, `${at}: filled form, no sideways scroll`);
     await page.locator("#send").click();
     await page.waitForSelector("#done:not([hidden])");
     s = await state(page);
     const p0 = net.posts[0];
-    ok(net.posts.length === 1 && JSON.stringify(p0) === JSON.stringify({ email: "parent@example.com", sport: "both", kids: ["bb-aa", "unsure"], note: "First time for our youngest.", website: "" }), `${at}: one send with email, sport, kids' divisions, note, empty spam trap`, p0);
+    ok(net.posts.length === 1 && JSON.stringify(p0) === JSON.stringify({ email: "parent@example.com", sport: "both", kids: ["bb-aa", "sb-unsure"], note: "First time for our youngest.", website: "" }), `${at}: one send with email, sport, kids' divisions (the softball kid not registered yet), note, empty spam trap`, p0);
     const chk = M.wwuCheck(p0);
     ok(!chk.error && chk.kids.length === 2, `${at}: the gateway's own check accepts the page's payload`, chk);
-    ok(s.done && !s.form && s.sum === "Your RSVP: Baseball and Softball, 2 kids: Baseball AA, Not registered yet or not sure", `${at}: thank-you with the RSVP summary`, s);
+    ok(s.done && !s.form && s.sum === "Your RSVP: Baseball and Softball, 2 kids: Baseball AA, Softball (not registered yet or not sure)", `${at}: thank-you with the RSVP summary, sport named for the kid not registered yet`, s);
+    ok(s.sum === "Your RSVP: " + M.sportLabel("both") + ", 2 kids: " + ["bb-aa", "sb-unsure"].map((k) => M.kidLabel(k, "both")).join(", "), `${at}: page summary uses the same words as the email`);
+    ok(s.stored === 0, `${at}: nothing saved on the device after Send`, s.stored);
     ok(await page.locator("#done p").first().innerText() === "Thanks for your RSVP. We will email you the time once it is set.", `${at}: thank-you says we will email the time`);
     const reg = await page.evaluate(() => { const a = document.getElementById("regbtn"); return { text: a.textContent, href: a.getAttribute("href"), target: a.target }; });
     ok(s.reg && reg.text === "Register for spring" && reg.href === "https://registration.bluesombrero.com/50558/available-programs" && reg.target === "_blank", `${at}: Register for spring shown (a kid is not registered yet), goes to the program picker`, reg);
+    ok((await page.locator("#reg p").textContent()) === "Not registered for spring yet? Spring 2027 registration is open.", `${at}: register line is a question`);
     ok(!s.overflow, `${at}: thank-you, no sideways scroll`);
+    ok(s.links.join("|") === "#done Your RSVP|#done Your RSVP", `${at}: top bar and hero buttons now read Your RSVP and go to the thank-you card`, s.links);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator(".toprsvp").click(); await page.waitForTimeout(300);
+    const db = await box(page, "#done");
+    ok(db.top >= 52 && (db.top < 120 || db.bottom <= db.vh), `${at}: tapping the top bar button brings the thank-you card into view, below the bar`, db);
+    for (const sel of [".toprsvp", "#again", "#regbtn", "#send"]) {
+      const b = await box(page, sel);
+      ok(sel === "#send" || b.h >= 44, `${at}: ${sel} tap target at least 44 px tall (${Math.round(b.h)})`, b);
+    }
 
     await page.locator("#again").click();
     s = await state(page);
     ok(s.form && !s.done && s.send === "Update my RSVP" && s.email === "parent@example.com" && (await page.locator('#kid-1 input[value="bb-aa"]').isChecked()), `${at}: Change my RSVP brings the form back filled in`, s);
+    ok(s.links.join("|") === "#rsvp RSVP|#rsvp RSVP", `${at}: RSVP buttons point at the form again`, s.links);
     await page.locator('label:has(input[name="sport"][value="baseball"])').click();
     s = await state(page);
-    ok(s.kids.join() === "9,9" && (await page.locator('#kid-1 input[value="bb-aa"]').isChecked()) && (await page.locator('#kid-2 input[value="unsure"]').isChecked()), `${at}: switching to Baseball keeps the picks that still fit`, s);
+    ok(s.kids.join() === "9,9" && (await page.locator('#kid-1 input[value="bb-aa"]').isChecked()) && (await page.locator("#kid-2 input:checked").count()) === 0, `${at}: switching to Baseball keeps the picks that still fit (the softball pick is cleared)`, s);
     await page.locator('#kid-2 label:has(input[value="bb-tee"])').click();
     await page.locator("#send").click();
     await page.waitForSelector("#done:not([hidden])");
@@ -145,7 +168,7 @@ try {
 
     await page.reload({ waitUntil: "load" });
     s = await state(page);
-    ok(s.email === "parent@example.com" && s.kids.join() === "9,9" && s.send === "Update my RSVP", `${at}: coming back, the last RSVP is filled in`, s);
+    ok(s.email === "" && s.kids.length === 0 && s.send === "Send" && s.stored === 0, `${at}: coming back (or the next family on a shared phone): an empty form, nothing kept on the device`, s);
 
     await page.goto(URL_ + "?remove=tok0000000000000001", { waitUntil: "load" });
     s = await state(page);
@@ -156,8 +179,24 @@ try {
     await page.waitForFunction(() => document.getElementById("rm-h").textContent !== "Remove your RSVP?");
     s = await state(page);
     ok(net.unsubs.length === 1 && net.unsubs[0].url === `${GW}?action=wwu_unsub&t=tok0000000000000001` && net.unsubs[0].body.t === "tok0000000000000001", `${at}: Remove my RSVP posts the token once`, net.unsubs);
-    ok(s.rmP === "Your RSVP and email have been removed." && !(await page.evaluate(() => localStorage.getItem("bls-wwu-2027"))), `${at}: removed message, saved RSVP cleared on this phone`, s);
+    ok(s.rmH === "Your RSVP was removed" && s.rmP === "Your RSVP and email have been removed.", `${at}: removed message`, s);
     ok(new URL(page.url()).search === "", `${at}: token taken out of the address bar`);
+    ok(s.links.join("|") === "#rm Your RSVP|#rm Your RSVP", `${at}: on the remove step the RSVP buttons go to that card`, s.links);
+
+    net.unsubReply = { ok: true, removed: false };
+    await page.goto(URL_ + "?remove=tok0000000000000002", { waitUntil: "load" });
+    await page.locator("#rm-go").click();
+    await page.waitForFunction(() => document.getElementById("rm-h").textContent !== "Remove your RSVP?");
+    s = await state(page);
+    ok(s.rmH === "We could not find that RSVP" && s.rmP === "It may already be removed.", `${at}: a link that matches nothing says so (no false "removed")`, s);
+
+    await page.goto(URL_ + "?remove=tok0000000000000003", { waitUntil: "load" });
+    const kb = await box(page, "#rm-keep");
+    ok(kb.h >= 44, `${at}: Keep my RSVP tap target at least 44 px tall (${Math.round(kb.h)})`, kb);
+    const before = net.unsubs.length;
+    await page.locator("#rm-keep").click();
+    s = await state(page);
+    ok(s.rm && !s.form && s.rmH === "Your RSVP is kept" && s.rmP === "See you Sat, Jan 30." && net.unsubs.length === before && new URL(page.url()).search === "", `${at}: Keep my RSVP says it is kept (no empty form to send again), removes nothing`, s);
 
     ok(net.blocked.length === 0, `${at}: no outside requests (fonts, trackers)`, net.blocked);
     ok(errors.length === 0, `${at}: no page errors`, errors);

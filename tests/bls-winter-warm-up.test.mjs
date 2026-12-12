@@ -1,6 +1,8 @@
 // Winter Warm Up RSVP: the gateway module (supabase/functions/bls-gateway/rsvp.ts) run in Node with a fake store, so
 // nothing touches the database or sends mail. Checks: what an RSVP may hold, one RSVP per email, the spam trap, the
-// hourly caps, the confirmation email switch (OFF unless the setting says "on"), the remove link, the admin count, the
+// hourly caps, the confirmation email switch (OFF unless the setting says "on"), one confirmation per email even when
+// posts arrive in parallel, the remove link, the admin count (counts only, wrong-code cap), review_report kept off the
+// RSVP rows, the
 // confirmation email gates (no dashes, never "BLS" alone, no banned names, league addresses only), the page's own copy
 // of the lists, the page text gates, the /warmup short link, and the three lines that route "wwu_" in index.ts.
 // Run: node tests/bls-winter-warm-up.test.mjs
@@ -29,9 +31,9 @@ function gates(label, ...parts) {
 }
 
 // ---------- wwuCheck ----------
-const good = { email: " Parent@Example.com ", sport: "baseball", kids: ["bb-aa", "unsure"], note: " see you there " };
+const good = { email: " Parent@Example.com ", sport: "baseball", kids: ["bb-aa", "bb-unsure"], note: " see you there " };
 let c = M.wwuCheck(good);
-ok(!c.error && c.email === "parent@example.com" && c.sport === "baseball" && c.kids.join() === "bb-aa,unsure" && c.note === "see you there", "a good RSVP passes, email lower case, note trimmed", c);
+ok(!c.error && c.email === "parent@example.com" && c.sport === "baseball" && c.kids.join() === "bb-aa,bb-unsure" && c.note === "see you there", "a good RSVP passes, email lower case, note trimmed", c);
 ok(M.wwuCheck({ ...good, email: "nope" }).error === "Please enter a valid email address.", "bad email refused");
 ok(M.wwuCheck({ ...good, sport: "hockey" }).error === "Please pick a sport.", "unknown sport refused");
 ok(M.wwuCheck({ ...good, kids: [] }).error === "Please pick how many kids are coming.", "zero kids refused");
@@ -39,7 +41,10 @@ ok(M.wwuCheck({ ...good, kids: Array(6).fill("bb-aa") }).error === "Please pick 
 ok(M.wwuCheck({ ...good, kids: ["bb-aa", "sb-aa"] }).error === "Please pick a division for kid 2.", "a softball division on a baseball RSVP is refused, naming the kid");
 ok(M.wwuCheck({ ...good, kids: ["bb-aa", ""] }).error === "Please pick a division for kid 2.", "a kid with no division is refused");
 ok(!M.wwuCheck({ ...good, sport: "both", kids: ["bb-aa", "sb-majors", "challenger"] }).error, "both: baseball, softball and Challenger divisions allowed");
-ok(!M.wwuCheck({ ...good, sport: "softball", kids: ["sb-cp", "unsure"] }).error, "softball: softball divisions and Not registered yet allowed");
+ok(!M.wwuCheck({ ...good, sport: "softball", kids: ["sb-cp", "sb-unsure"] }).error, "softball: softball divisions and Not registered yet allowed");
+ok(M.wwuCheck({ ...good, kids: ["sb-unsure"] }).error === "Please pick a division for kid 1.", "baseball RSVP: the softball Not registered yet is refused");
+ok(!M.wwuCheck({ ...good, sport: "both", kids: ["bb-aa", "sb-unsure", "bb-unsure"] }).error, "both: Not registered yet for either sport allowed");
+ok(M.wwuCheck({ ...good, kids: ["unsure"] }).error === "Please pick a division for kid 1.", "the old sportless 'unsure' key is gone");
 ok(M.wwuCheck({ ...good, note: "x".repeat(900) }).note.length === M.NOTE_MAX, "note capped at 500 characters");
 const stored = Object.keys(M.wwuCheck({ ...good, name: "Kid Name", phone: "555", kidNames: ["A"] })).sort().join();
 ok(stored === "email,kids,note,sport", "only email, sport, kids (divisions) and note are kept; names or anything extra are dropped", stored);
@@ -48,21 +53,27 @@ ok(stored === "email,kids,note,sport", "only email, sport, kids (divisions) and 
 const lab = (s) => M.divisionsFor(s).map((d) => d[2]).join("|");
 ok(lab("baseball") === "Tee Ball|Coach Pitch|AA|AAA (Minors)|Majors|50/70 (Intermediate)|Juniors|Challenger|Not registered yet or not sure", "baseball list", lab("baseball"));
 ok(lab("softball") === "Coach Pitch|AA|AAA (Minors)|Majors|Juniors|Challenger|Not registered yet or not sure", "softball list", lab("softball"));
-ok(M.divisionsFor("both").length === 14, "both: all 14 choices");
-ok(M.divLabel("bb-aa") === "Baseball AA" && M.kidLabel("bb-aa", "baseball") === "AA" && M.kidLabel("bb-aa", "both") === "Baseball AA" && M.kidLabel("unsure", "both") === "Not registered yet or not sure", "kid labels: short in a one-sport RSVP, sport named in a both RSVP");
+ok(M.divisionsFor("both").length === 15, "both: all 15 choices (each sport has its own Not registered yet)");
+ok(M.divLabel("bb-aa") === "Baseball AA" && M.kidLabel("bb-aa", "baseball") === "AA" && M.kidLabel("bb-aa", "both") === "Baseball AA" && M.kidLabel("challenger", "both") === "Challenger", "kid labels: short in a one-sport RSVP, sport named in a both RSVP");
+ok(M.kidLabel("sb-unsure", "both") === "Softball (not registered yet or not sure)" && M.kidLabel("bb-unsure", "baseball") === "Not registered yet or not sure", "Not registered yet names its sport in a both RSVP");
 
 // ---------- the handler, with a fake store ----------
-function fakeStore() {
-  const rows = new Map(); const puts = [];
+// lag: milliseconds each call waits before it runs (as a database would), so parallel posts really interleave.
+// claimConfirm acts like the table's primary key: the first insert for an email wins, later ones fail.
+function fakeStore(lag = 0) {
+  const rows = new Map(); const sent = new Map(); const puts = [];
+  const wait = () => (lag ? new Promise((r) => setTimeout(r, lag)) : Promise.resolve());
   return {
-    rows, puts,
-    async get(k) { const r = rows.get(k); return r ? JSON.parse(JSON.stringify(r)) : null; },
-    async put(k, data) { const prev = rows.get(k); rows.set(k, { email: k, data: JSON.parse(JSON.stringify(data)), created_at: prev?.created_at || new Date(T).toISOString(), updated_at: new Date(T).toISOString() }); puts.push(k); return true; },
-    async byToken(t) { for (const [k, r] of rows) if (r.data.t === t) return k; return null; },
-    async remove(k) { rows.delete(k); return true; },
-    async ipCount(h, since) { return [...rows.values()].filter((r) => r.data.ip === h && r.updated_at >= since).length; },
-    async confirmCount(since) { return [...rows.values()].filter((r) => (r.data.confirm_at || "") >= since).length; },
-    async all() { return [...rows.values()]; },
+    rows, sent, puts,
+    async get(k) { await wait(); const r = rows.get(k); return r ? JSON.parse(JSON.stringify(r)) : null; },
+    async put(k, data) { await wait(); const prev = rows.get(k); rows.set(k, { email: k, data: JSON.parse(JSON.stringify(data)), created_at: prev?.created_at || new Date(T).toISOString(), updated_at: new Date(T).toISOString() }); puts.push(k); return true; },
+    async byToken(t) { await wait(); for (const [k, r] of rows) if (r.data.t === t) return k; return null; },
+    async remove(k) { await wait(); rows.delete(k); sent.delete(k); return true; },
+    async ipCount(h, since) { await wait(); return [...rows.values()].filter((r) => r.data.ip === h && r.updated_at >= since).length; },
+    async claimConfirm(k) { await wait(); if (sent.has(k)) return false; sent.set(k, new Date(T).toISOString()); return true; },
+    async unclaimConfirm(k) { await wait(); sent.delete(k); return true; },
+    async confirmCount(since) { await wait(); return [...sent.values()].filter((at) => at >= since).length; },
+    async all() { await wait(); return [...rows.values()]; },
   };
 }
 let T = Date.parse("2026-12-12T18:00:00Z");
@@ -70,7 +81,7 @@ let tokN = 0;
 function deps(over = {}) {
   const sent = [];
   const d = { store: fakeStore(), ipHash: async (req) => req.headers.get("x-test-ip") || "ip-a", adminCode: async () => "4321", setting: async () => "",
-    send: async (m) => { sent.push(m); return { ok: true, id: "g1" }; }, now: () => T, token: () => "tok" + String(++tokN).padStart(16, "0"), log: () => {}, ...over };
+    send: async (m) => { sent.push(m); return { ok: true, id: "g1" }; }, now: () => T, token: () => "tok" + String(++tokN).padStart(16, "0"), log: () => {}, mem: M.wwuMem(), ...over };
   d.sent = sent; return d;
 }
 const GW = "https://example.test/bls-gateway";
@@ -105,16 +116,31 @@ d = deps({ setting: async () => " ON " });
 r = await call(d, "wwu_rsvp", { body: good });
 const m = d.sent[0];
 ok(r.j.emailed === true && d.sent.length === 1 && m.to.join() === "parent@example.com", 'setting "on": one confirmation to the family', r.j);
-ok(!!d.store.rows.get("parent@example.com").data.confirm_at, "confirm_at kept on the row");
+ok(d.store.sent.has("parent@example.com") && !("confirm_at" in d.store.rows.get("parent@example.com").data), "the send is recorded as its own claim row (one per email)");
 await call(d, "wwu_rsvp", { body: { ...good, kids: ["bb-tee"] } });
 ok(d.sent.length === 1, "updating the RSVP does not send a second confirmation");
 d = deps({ setting: async () => "on", send: async () => ({ ok: false, status: 401 }) });
 r = await call(d, "wwu_rsvp", { body: good });
-ok(r.j.ok && r.j.emailed === false && !d.store.rows.get("parent@example.com").data.confirm_at, "Gmail did not take it: RSVP still saved, no confirm_at (no other sender is tried)");
+ok(r.j.ok && r.j.emailed === false && !d.store.sent.has("parent@example.com") && d.sent.length === 0, "Gmail did not take it: RSVP still saved, claim taken back (no other sender is tried)");
+d.send = async (m) => { d.sent.push(m); return { ok: true, id: "g2" }; };
+r = await call(d, "wwu_rsvp", { body: good });
+ok(r.j.emailed === true && d.sent.length === 1, "after a Gmail miss, the next send from that family gets its confirmation");
 d = deps({ setting: async () => "on" });
-for (let i = 0; i < M.WWU_CONFIRM_HOURLY; i++) d.store.rows.set("x" + i + "@ex.com", { email: "x" + i + "@ex.com", data: { sport: "baseball", kids: ["bb-aa"], note: "", t: "t" + i, ip: "ip-z" + i, confirm_at: new Date(T - 60_000).toISOString() }, updated_at: new Date(T - 60_000).toISOString() });
+for (let i = 0; i < M.WWU_CONFIRM_HOURLY; i++) d.store.sent.set("x" + i + "@ex.com", new Date(T - 60_000).toISOString());
 await call(d, "wwu_rsvp", { body: good });
-ok(d.sent.length === 0 && d.store.rows.has("parent@example.com"), `confirmation hourly cap (${M.WWU_CONFIRM_HOURLY}): saved, not emailed`);
+ok(d.sent.length === 0 && d.store.rows.has("parent@example.com") && !d.store.sent.has("parent@example.com"), `confirmation hourly cap (${M.WWU_CONFIRM_HOURLY}): saved, not emailed, no claim left behind`);
+
+// parallel posts (a script hammering the form) with the email switched on
+d = deps({ setting: async () => "on", store: fakeStore(5) });
+let rs = await Promise.all(Array.from({ length: 20 }, () => call(d, "wwu_rsvp", { body: { ...good, email: "victim@x.org" } })));
+ok(d.sent.length === 1 && d.store.rows.size === 1 && d.store.sent.size === 1 && rs.every((x) => x.status === 200 || x.status === 429), "20 parallel posts for one new email: one row, exactly one confirmation (the burst past the IP cap gets 429)", { sent: d.sent.length, rows: d.store.rows.size, claims: d.store.sent.size, st: rs.map((x) => x.status) });
+ok(d.sent[0].text.includes(`?remove=${d.store.rows.get("victim@x.org").data.t}`), "that one email carries the removal token the row kept");
+d = deps({ setting: async () => "on", store: fakeStore(5) });
+rs = await Promise.all(Array.from({ length: 20 }, (_, i) => call(d, "wwu_rsvp", { body: { ...good, email: `p${i}@x.org` } })));
+ok(d.store.rows.size === M.WWU_IP_HOURLY && d.sent.length === M.WWU_IP_HOURLY && rs.filter((x) => x.status === 429).length === 20 - M.WWU_IP_HOURLY, `20 parallel new emails from one IP: only ${M.WWU_IP_HOURLY} saved and emailed`, { rows: d.store.rows.size, sent: d.sent.length });
+d = deps({ setting: async () => "on", store: fakeStore(5) });
+rs = await Promise.all(Array.from({ length: M.WWU_CONFIRM_HOURLY + 20 }, (_, i) => call(d, "wwu_rsvp", { body: { ...good, email: `q${i}@x.org` }, headers: { "x-test-ip": "ip" + i } })));
+ok(d.sent.length === M.WWU_CONFIRM_HOURLY && d.store.rows.size === M.WWU_CONFIRM_HOURLY + 20, `${M.WWU_CONFIRM_HOURLY + 20} parallel families from different IPs: all saved, only ${M.WWU_CONFIRM_HOURLY} confirmations this hour`, { sent: d.sent.length });
 
 d = deps();
 for (let i = 0; i < M.WWU_IP_HOURLY; i++) await call(d, "wwu_rsvp", { body: { ...good, email: `fam${i}@ex.com` } });
@@ -139,7 +165,7 @@ ok(r.status === 400 && d.store.rows.size === 1, "bad token refused");
 r = await call(d, "wwu_unsub", { body: { t: "zzzzzzzzzzzzzzzzzzzz" } });
 ok(r.status === 200 && r.j.removed === false && d.store.rows.size === 1, "unknown token: ok, nothing removed");
 r = await call(d, "wwu_unsub", { body: { t: tok } });
-ok(r.status === 200 && r.j.removed === true && d.store.rows.size === 0, "Remove button (POST): the RSVP and email are deleted");
+ok(r.status === 200 && r.j.removed === true && d.store.rows.size === 0 && d.store.sent.size === 0, "Remove button (POST): the RSVP, its email and its sent row are deleted");
 await call(d, "wwu_rsvp", { body: good });
 const tok2 = d.store.rows.get("parent@example.com").data.t;
 r = await call(d, "wwu_unsub", { body: "List-Unsubscribe=One-Click", headers: { "content-type": "application/x-www-form-urlencoded" }, query: `&t=${tok2}` });
@@ -148,10 +174,11 @@ ok(r.status === 200 && r.j.removed === true && d.store.rows.size === 0 && tok2 !
 // admin
 d = deps();
 const fams = [
-  { email: "a@ex.com", sport: "baseball", kids: ["bb-aa", "unsure"] },
+  { email: "a@ex.com", sport: "baseball", kids: ["bb-aa", "bb-unsure"] },
   { email: "b@ex.com", sport: "softball", kids: ["sb-majors"], note: "Two sisters, one is new." },
-  { email: "c@ex.com", sport: "both", kids: ["bb-tee", "sb-cp", "unsure"] },
+  { email: "c@ex.com", sport: "both", kids: ["bb-tee", "sb-cp", "sb-unsure"] },
   { email: "d@ex.com", sport: "baseball", kids: ["challenger"] },
+  { email: "e@ex.com", sport: "both", kids: ["challenger"] },
 ];
 for (const f of fams) await call(d, "wwu_rsvp", { body: f, headers: { "x-test-ip": f.email } });
 r = await call(d, "wwu_report", { method: "GET" });
@@ -160,22 +187,44 @@ r = await call(d, "wwu_report", { method: "GET", headers: { "x-admin-pin": "nope
 ok(r.status === 401, "report with a wrong code: 401");
 r = await call(d, "wwu_report", { method: "GET", headers: { "x-admin-pin": "4321" } });
 const t = r.j, by = Object.fromEntries(t.kids_by_division.map((x) => [x.key, x.kids]));
-ok(t.families === 4 && t.kids === 7, "report: 4 families, 7 kids", t);
-ok(JSON.stringify(t.families_by_sport) === '{"baseball":2,"softball":1,"both":1}', "families by sport", t.families_by_sport);
-ok(JSON.stringify(t.kids_by_sport) === '{"baseball":4,"softball":2,"either":1}', "kids by sport (Challenger and not sure count under the family's sport, or either for both)", t.kids_by_sport);
-ok(by["bb-aa"] === 1 && by["sb-majors"] === 1 && by["bb-tee"] === 1 && by["sb-cp"] === 1 && by.challenger === 1 && by.unsure === 2 && t.kids_by_division.length === 14, "kids by division, all 14 listed", by);
+ok(t.families === 5 && t.kids === 8, "report: 5 families, 8 kids", t);
+ok(JSON.stringify(t.families_by_sport) === '{"baseball":2,"softball":1,"both":2}', "families by sport", t.families_by_sport);
+ok(JSON.stringify(t.kids_by_sport) === '{"baseball":4,"softball":3,"either":1}', "kids by sport: Not registered yet counts under its own sport (a both family's softball kid is softball); only a both family's Challenger kid is either", t.kids_by_sport);
+ok(by["bb-aa"] === 1 && by["sb-majors"] === 1 && by["bb-tee"] === 1 && by["sb-cp"] === 1 && by.challenger === 2 && by["bb-unsure"] === 1 && by["sb-unsure"] === 1 && t.kids_by_division.length === 15, "kids by division, all 15 listed", by);
+ok(t.kids_by_division.find((x) => x.key === "sb-unsure").label === "Softball (not registered yet or not sure)", "report label names the sport for Not registered yet");
 ok(t.not_registered.kids === 2 && t.not_registered.families === 2, "not registered: 2 kids in 2 families", t.not_registered);
-ok(t.notes.length === 1 && t.notes[0].note === "Two sisters, one is new.", "notes listed for the admin");
+const rep = JSON.stringify(t);
+ok(!rep.includes("@") && !rep.includes("Two sisters") && !("notes" in t) && t.families_with_note === 1 && t.confirmations_sent === 0, "report is counts only: no emails, no note text (just how many families left a note)", t);
 r = await call(d, "wwu_delete", { body: { email: "a@ex.com" } });
-ok(r.status === 401 && d.store.rows.size === 4, "admin delete needs the code");
+ok(r.status === 401 && d.store.rows.size === 5, "admin delete needs the code");
 r = await call(d, "wwu_delete", { body: { email: "A@ex.com" }, headers: { "x-admin-pin": "4321" } });
-ok(r.j.ok && !d.store.rows.has("a@ex.com") && d.store.rows.size === 3, "admin delete by email (clears a test row or honors a removal request)");
+ok(r.j.ok && !d.store.rows.has("a@ex.com") && d.store.rows.size === 4, "admin delete by email (clears a test row or honors a removal request)");
+
+// wrong admin codes: capped per IP
+d = deps();
+for (let i = 0; i < M.WWU_ADMIN_TRIES; i++) await call(d, "wwu_report", { method: "GET", headers: { "x-admin-pin": "00000" + i, "x-test-ip": "guesser" } });
+r = await call(d, "wwu_report", { method: "GET", headers: { "x-admin-pin": "4321", "x-test-ip": "guesser" } });
+ok(r.status === 429 && r.j.error === "Too many tries. Please try again in an hour.", `after ${M.WWU_ADMIN_TRIES} wrong codes from one IP, even the right code gets no answer for an hour`, r);
+r = await call(d, "wwu_delete", { body: { email: "x@ex.com" }, headers: { "x-admin-pin": "4321", "x-test-ip": "guesser" } });
+ok(r.status === 429, "the cap covers wwu_delete too");
+r = await call(d, "wwu_report", { method: "GET", headers: { "x-admin-pin": "4321", "x-test-ip": "board" } });
+ok(r.status === 200 && r.j.families === 0, "another IP with the right code still gets the count");
+T += 3600_001;
+r = await call(d, "wwu_report", { method: "GET", headers: { "x-admin-pin": "4321", "x-test-ip": "guesser" } });
+ok(r.status === 200, "an hour later that IP can try again");
+
+// the older review_report never shows RSVP rows (emails, removal tokens, IP hashes)
+for (const rv of [M.WWU_REVIEW, M.WWU_SENT]) {
+  r = await call(d, "review_report", { method: "GET", query: `&review=${rv}`, headers: { "x-admin-pin": "4321" } });
+  ok(r && r.status === 400 && r.j.error === "Use wwu_report for Winter Warm Up.", `review_report refuses ${rv}`, r);
+}
+ok((await call(d, "review_report", { method: "GET", query: "&review=website-updates-2026", headers: { "x-admin-pin": "4321" } })) === null && (await call(d, "review_report", { method: "GET" })) === null, "review_report for other reviews is left to index.ts");
 r = await call(d, "wwu_nope");
 ok(r.status === 400 && r.j.error === "Unknown action", "unknown wwu_ action: 400");
 
 // ---------- the confirmation email ----------
 const variants = [
-  ["baseball", ["bb-aa"]], ["softball", ["sb-majors", "sb-cp"]], ["both", ["bb-tee", "sb-aa", "unsure"]], ["baseball", ["unsure"]], ["softball", ["challenger"]],
+  ["baseball", ["bb-aa"]], ["softball", ["sb-majors", "sb-cp"]], ["both", ["bb-tee", "sb-aa", "sb-unsure"]], ["baseball", ["bb-unsure"]], ["softball", ["challenger"]],
 ];
 for (const [sport, kids] of variants) {
   const mail = M.wwuConfirmMsg("family@example.com", "tok0000000000000001", { sport, kids });
@@ -190,16 +239,18 @@ for (const [sport, kids] of variants) {
   const bb = /Allan Yorke Park Field 5/.test(mail.text), sb = /Donald Eismann Elementary turf/.test(mail.text);
   ok(bb === (sport !== "softball") && sb === (sport !== "baseball"), `${tag}: shows only the place(s) for the sport picked`);
   ok(mail.headers["List-Unsubscribe"] === `<${M.WWU_GW}?action=wwu_unsub&t=tok0000000000000001>` && mail.headers["List-Unsubscribe-Post"] === "List-Unsubscribe=One-Click", `${tag}: one-click unsubscribe headers`);
-  ok(/Plans changed, or didn't sign up for this\? Remove your RSVP: https:\/\/\S+wwu_unsub&t=tok0000000000000001$/.test(mail.text) && mail.html.includes("Remove your RSVP</a>"), `${tag}: remove line last`);
+  ok(mail.text.endsWith("Plans changed, or didn't sign up for this? Remove your RSVP: https://go.blslittleleague.org/bls/winter-warm-up/?remove=tok0000000000000001") && mail.html.includes('href="https://go.blslittleleague.org/bls/winter-warm-up/?remove=tok0000000000000001"') && mail.html.includes("Remove your RSVP</a>"), `${tag}: remove line last, a league page link (go.blslittleleague.org)`);
+  ok(!/supabase/i.test(mail.text + mail.html), `${tag}: no gateway address in what families see (it stays in the List-Unsubscribe header)`);
   const reg = mail.html.includes(`href="${M.PICKER_URL}"`) && mail.text.includes(M.PICKER_URL);
-  ok(reg === kids.includes("unsure"), `${tag}: Register for spring (program picker) only when a kid is not registered yet`);
+  ok(reg === kids.some(M.isUnsure), `${tag}: Register for spring (program picker) only when a kid is not registered yet`);
+  ok(!reg || (mail.text.includes("Not registered for spring yet? Spring 2027 registration is open. Register for spring: ") && visible(mail.html).includes("Not registered for spring yet? Spring 2027 registration is open.")), `${tag}: the register line is a question, so a registered family is not pushed to register again`);
   ok(/^[\x20-\x7e]+$/.test(mail.subject) && !/BLS/.test(mail.subject), `${tag}: subject plain text`);
   ok(!/Open to all|ages/i.test(mail.text), `${tag}: says nothing about ages (still to confirm)`);
 }
 ok(M.WWU_FROM === "BLS Little League <website@blslittleleague.org>", "From: BLS Little League <website@blslittleleague.org>");
 ok(/send: gmailSend \}/.test(indexTs) && !/send: (leagueSend|resendSend|cpSend)/.test(indexTs), "index.ts sends the confirmation through league Gmail only (website@), never the backup sender");
-const both = M.wwuConfirmMsg("f@example.com", "tok0000000000000001", { sport: "both", kids: ["bb-aa", "unsure"] });
-ok(both.text.includes("Your RSVP: Baseball and Softball, 2 kids: Baseball AA, Not registered yet or not sure"), "both RSVP line names the sport per kid");
+const both = M.wwuConfirmMsg("f@example.com", "tok0000000000000001", { sport: "both", kids: ["bb-aa", "sb-unsure"] });
+ok(both.text.includes("Your RSVP: Baseball and Softball, 2 kids: Baseball AA, Softball (not registered yet or not sure)"), "both RSVP line names the sport per kid, Not registered yet included");
 ok(both.text.includes("Directions to the Field 5 lot: https://www.google.com/maps/dir/?api=1&destination=7405%20West%20Tapps%20Hwy%20E%2C%20Bonney%20Lake%2C%20WA%2098391"), "baseball directions go to the Field 5 lot");
 ok(both.text.includes("Directions: https://www.google.com/maps/dir/?api=1&destination=13802%20Canyon%20View%20Blvd%20E%2C%20Bonney%20Lake%2C%20WA%2098391"), "softball directions go to Donald Eismann Elementary");
 

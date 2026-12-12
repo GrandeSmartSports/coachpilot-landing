@@ -38,7 +38,7 @@ a{color:var(--blue)}
 .logo{flex:0 0 36px;height:36px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.2)}
 .logo img{width:30px;height:30px}
 .wm{flex:1;color:#fff;font-weight:800;font-size:15px;letter-spacing:.01em}
-.toprsvp{color:#fff;font-weight:800;font-size:15px;text-decoration:none;padding:8px 14px;border-radius:999px;background:#c8102e}
+.toprsvp{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-weight:800;font-size:15px;text-decoration:none;padding:0 16px;border-radius:999px;background:#c8102e;white-space:nowrap}
 
 .hero{background:var(--head);background-image:radial-gradient(120% 90% at 0% 0%,rgba(156,188,240,.22),rgba(156,188,240,0) 60%);color:#fff;padding:18px 16px 74px;border-bottom:3px solid #c8102e}
 .kick{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#c9d6ee}
@@ -70,7 +70,7 @@ h1 span{display:block}
 .card .sub{margin:4px 0 0;font-size:16px;color:var(--mute)}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 legend{float:left;width:100%;padding:0}
-legend+*{clear:both}
+legend~*{clear:both}
 .q{display:block;margin:18px 0 8px;font-size:17px;font-weight:800;color:var(--ink)}
 .q small{font-size:14px;font-weight:600;color:var(--mute)}
 input[type=email],textarea{display:block;width:100%;font:400 17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:12px 14px;border:2px solid var(--chip-line);border-radius:10px;background:var(--card);color:var(--ink);-webkit-appearance:none;appearance:none}
@@ -103,7 +103,7 @@ input[type=email]:focus,textarea:focus{outline:3px solid var(--red);outline-offs
 .status:empty{display:none}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 
-.done{border-top:5px solid #c8102e;box-shadow:var(--sh-lift);scroll-margin-top:68px}
+.done{border-top:5px solid #c8102e;box-shadow:var(--sh-lift)}
 .ok{width:52px;height:52px;border-radius:50%;background:var(--sel-bg);display:flex;align-items:center;justify-content:center;margin-bottom:10px}
 .ok path{stroke:var(--sel-fg)}
 .done p{margin:10px 0 0;font-size:17px}
@@ -112,9 +112,10 @@ input[type=email]:focus,textarea:focus{outline:3px solid var(--red);outline-offs
 .reg p{margin:0;font-size:16px;font-weight:700}
 .regbtn{display:flex;align-items:center;justify-content:center;margin-top:10px;min-height:52px;border-radius:12px;background:#c8102e;color:#fff;font-weight:900;font-size:18px;text-decoration:none;box-shadow:0 1px 1px rgba(0,0,0,.2),0 6px 16px rgba(200,16,46,.3)}
 .regbtn:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
-.linkbtn{background:none;border:0;padding:10px 2px 2px;font:700 16px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--navy);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.linkbtn{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;background:none;border:0;padding:0 4px;font:700 16px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--navy);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .rm .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 .rm .send{width:auto;padding:0 24px;margin:0}
+.rm .linkbtn{margin-top:0}
 .foot{margin:22px 2px 0;font-size:13.5px;color:var(--mute)}
 .foot a{color:var(--mute);font-weight:700}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -185,7 +186,7 @@ input[type=email]:focus,textarea:focus{outline:3px solid var(--red);outline-offs
     <p>Thanks for your RSVP. We will email you the time once it is set.</p>
     <p class="sum" id="sum"></p>
     <div class="reg" id="reg" hidden>
-      <p>Spring 2027 registration is open.</p>
+      <p>Not registered for spring yet? Spring 2027 registration is open.</p>
       <a class="regbtn" id="regbtn" href="https://registration.bluesombrero.com/50558/available-programs" target="_blank" rel="noopener">Register for spring</a>
     </div>
     <button type="button" class="linkbtn" id="again">Change my RSVP</button>
@@ -199,7 +200,7 @@ input[type=email]:focus,textarea:focus{outline:3px solid var(--red);outline-offs
 "maxKids":5,
 "divisions":[["bb-tee","baseball","Tee Ball"],["bb-cp","baseball","Coach Pitch"],["bb-aa","baseball","AA"],["bb-aaa","baseball","AAA (Minors)"],["bb-majors","baseball","Majors"],["bb-5070","baseball","50/70 (Intermediate)"],["bb-juniors","baseball","Juniors"],
   ["sb-cp","softball","Coach Pitch"],["sb-aa","softball","AA"],["sb-aaa","softball","AAA (Minors)"],["sb-majors","softball","Majors"],["sb-juniors","softball","Juniors"],
-  ["challenger","any","Challenger"],["unsure","any","Not registered yet or not sure"]],
+  ["challenger","any","Challenger"],["bb-unsure","baseball","Not registered yet or not sure"],["sb-unsure","softball","Not registered yet or not sure"]],
 "events":[
   {"sport":"baseball","label":"Baseball","place":"Allan Yorke Park Field 5","address":"7203 West Tapps Hwy E, Bonney Lake, WA 98391","extra":"Field 5 has its own lot at 7405 West Tapps Hwy E.","dest":"7405 West Tapps Hwy E, Bonney Lake, WA 98391","dirText":"Directions to the Field 5 lot"},
   {"sport":"softball","label":"Softball","place":"Donald Eismann Elementary turf","address":"13802 Canyon View Blvd E, Bonney Lake, WA 98391","extra":"","dest":"13802 Canyon View Blvd E, Bonney Lake, WA 98391","dirText":"Directions"}]}
@@ -209,20 +210,21 @@ input[type=email]:focus,textarea:focus{outline:3px solid var(--red);outline-offs
   'use strict';
   var API = 'https://geigvuysptjvvqanumld.supabase.co/functions/v1/bls-gateway';
   var CFG = JSON.parse(document.getElementById('wwu-config').textContent);
-  var KEY = 'bls-wwu-2027', UNSURE = 'unsure';
+  var UNSURE = ['bb-unsure', 'sb-unsure'];
   var form = document.getElementById('rsvp');
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
-  var S = { email: '', sport: '', count: 0, kids: [], note: '', sentAt: null };
-  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && typeof saved === 'object') for (var p in S) if (p in saved) S[p] = saved[p]; } catch (e) {}
-  if (!Array.isArray(S.kids)) S.kids = [];
-  S.count = Math.max(0, Math.min(CFG.maxKids, parseInt(S.count, 10) || 0));
-  function keep() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  // Nothing is saved on the device (a shared phone or tablet must not show the last family's email or picks).
+  var S = { sport: '', count: 0, kids: [], sentAt: null };
+  function isUnsure(k) { return UNSURE.indexOf(k) >= 0; }
 
   function div(k) { for (var i = 0; i < CFG.divisions.length; i++) if (CFG.divisions[i][0] === k) return CFG.divisions[i]; return null; }
   function allowed(sport) { return CFG.divisions.filter(function (d) { return d[1] === 'any' || sport === 'both' || d[1] === sport; }); }
-  function kidLabel(k, sport) { var d = div(k); if (!d) return ''; return sport === 'both' && d[1] !== 'any' ? (d[1] === 'baseball' ? 'Baseball ' : 'Softball ') + d[2] : d[2]; }
+  function kidLabel(k, sport) { // same words as the gateway's kidLabel
+    var d = div(k); if (!d) return ''; if (sport !== 'both' || d[1] === 'any') return d[2];
+    var sp = d[1] === 'baseball' ? 'Baseball' : 'Softball'; return isUnsure(k) ? sp + ' (not registered yet or not sure)' : sp + ' ' + d[2];
+  }
   function sportLabel(s) { return s === 'both' ? 'Baseball and Softball' : s === 'baseball' ? 'Baseball' : s === 'softball' ? 'Softball' : ''; }
   function maps(a) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(a); }
 
@@ -258,8 +260,10 @@ input[type=email]:focus,textarea:focus{outline:3px solid var(--red);outline-offs
     for (var i = 0; i < S.count; i++) {
       if (ok.indexOf(S.kids[i]) < 0) S.kids[i] = '';
       var fs = el('fieldset', 'kid'); fs.id = 'kid-' + (i + 1);
-      var lg = el('legend', 'q', 'Kid ' + (i + 1) + ' division'); lg.id = 'kid-q-' + (i + 1); fs.appendChild(lg);
-      // one sport: one grid (its divisions, then Challenger and Not registered yet). Both: Baseball, Softball, Other.
+      var lg = el('legend', 'q', 'Division for kid ' + (i + 1)); lg.id = 'kid-q-' + (i + 1); fs.appendChild(lg);
+      var er = el('p', 'ferr'); er.id = 'kid-err-' + (i + 1); er.setAttribute('role', 'alert'); fs.appendChild(er); // under the heading, seen first
+      // one sport: one grid (its divisions, then Challenger and Not registered yet). Both: Baseball and Softball (each with
+      // its own Not registered yet), then Other (Challenger).
       var groups = S.sport === 'both' ? [[['baseball'], 'Baseball'], [['softball'], 'Softball'], [['any'], 'Other']] : [[[S.sport, 'any'], '']];
       groups.forEach(function (g) {
         var rows = list.filter(function (d) { return g[0].indexOf(d[1]) >= 0; }); if (!rows.length) return;
@@ -267,43 +271,41 @@ input[type=email]:focus,textarea:focus{outline:3px solid var(--red);outline-offs
         var grid = el('div', 'divs'); grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-labelledby', lg.id);
         rows.forEach(function (d) {
           var t = chipText(d), c = chip('kid-' + i, d[0], t[0], t[1], S.kids[i] === d[0]);
-          if (d[0] === UNSURE) c.className += ' wide';
+          if (isUnsure(d[0])) c.className += ' wide';
           if (g[1] && d[1] !== 'any') c.firstChild.setAttribute('aria-label', g[1] + ' ' + d[2]);
           grid.appendChild(c);
         });
         fs.appendChild(grid);
       });
-      fs.appendChild(el('p', 'ferr')).id = 'kid-err-' + (i + 1);
       box.appendChild(fs);
     }
     S.kids.length = S.count;
   }
 
-  // ---- fill from a saved RSVP ----
-  $('email').value = S.email || ''; $('note').value = S.note || '';
-  drawKids();
-  $('send').textContent = S.sentAt ? 'Update my RSVP' : 'Send';
+  // ---- the two RSVP buttons (top bar and hero) always go to the card on screen ----
+  var rsvpLinks = [document.querySelector('.toprsvp'), document.querySelector('.cta')];
+  function point(id, label) { rsvpLinks.forEach(function (a) { a.setAttribute('href', '#' + id); a.textContent = label; }); }
 
   form.addEventListener('change', function (e) {
     var t = e.target; if (!t || t.type !== 'radio') return;
     if (t.name === 'sport') { S.sport = t.value; $('sport-err').textContent = ''; drawKids(); }
     else if (t.name === 'count') { S.count = parseInt(t.value, 10); $('count-err').textContent = ''; drawKids(); }
     else if (t.name.indexOf('kid-') === 0) { var i = parseInt(t.name.slice(4), 10); S.kids[i] = t.value; var er = $('kid-err-' + (i + 1)); if (er) er.textContent = ''; }
-    $('status').textContent = ''; keep();
+    $('status').textContent = '';
   });
-  $('email').addEventListener('input', function () { S.email = this.value; $('email-err').textContent = ''; keep(); });
-  $('note').addEventListener('input', function () { S.note = this.value; keep(); });
+  $('email').addEventListener('input', function () { $('email-err').textContent = ''; });
 
   // ---- send ----
   var btn = $('send'), sending = false;
-  function stop(errId, text, focusEl) { $(errId).textContent = text; $('status').textContent = 'Please check the form.'; var f = focusEl || $(errId); try { f.scrollIntoView({ block: 'center' }); } catch (x) {} if (focusEl && focusEl.focus) focusEl.focus({ preventScroll: true }); }
+  // scrollEl: a kid's section goes to the top of the screen (below the bar), so its heading and message show first
+  function stop(errId, text, focusEl, scrollEl) { $(errId).textContent = text; $('status').textContent = 'Please check the form.'; var f = scrollEl || focusEl || $(errId); try { f.scrollIntoView({ block: scrollEl ? 'start' : 'center' }); } catch (x) {} if (focusEl && focusEl.focus) focusEl.focus({ preventScroll: true }); }
   form.addEventListener('submit', function (e) {
     e.preventDefault(); if (sending) return;
     var email = String($('email').value || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return stop('email-err', 'Please enter a valid email address.', $('email'));
     if (!S.sport) return stop('sport-err', 'Please pick a sport.', form.querySelector('input[name="sport"]'));
     if (!S.count) return stop('count-err', 'Please pick how many kids are coming.', form.querySelector('input[name="count"]'));
-    for (var i = 0; i < S.count; i++) if (!S.kids[i]) return stop('kid-err-' + (i + 1), 'Please pick a division for kid ' + (i + 1) + '.', form.querySelector('input[name="kid-' + i + '"]'));
+    for (var i = 0; i < S.count; i++) if (!S.kids[i]) return stop('kid-err-' + (i + 1), 'Please pick a division for kid ' + (i + 1) + '.', form.querySelector('input[name="kid-' + i + '"]'), $('kid-' + (i + 1)));
     var kids = S.kids.slice(0, S.count), note = String($('note').value || '').trim();
     sending = true; btn.disabled = true; btn.textContent = 'Sending'; $('status').textContent = '';
     fetch(API + '?action=wwu_rsvp', { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -313,31 +315,32 @@ input[type=email]:focus,textarea:focus{outline:3px solid var(--red);outline-offs
       .then(function (r) {
         sending = false; btn.disabled = false;
         if (!r.ok) { btn.textContent = S.sentAt ? 'Update my RSVP' : 'Send'; $('status').textContent = r.j.error || 'Could not send. Please try again.'; return; }
-        S.email = email; S.note = note; S.sentAt = new Date().toISOString(); keep();
+        S.sentAt = new Date().toISOString();
         $('sum').textContent = 'Your RSVP: ' + sportLabel(S.sport) + ', ' + kids.length + (kids.length === 1 ? ' kid: ' : ' kids: ') + kids.map(function (k) { return kidLabel(k, S.sport); }).join(', ');
-        $('reg').hidden = kids.indexOf(UNSURE) < 0;
-        form.hidden = true; $('done').hidden = false;
+        $('reg').hidden = !kids.some(isUnsure);
+        form.hidden = true; $('done').hidden = false; point('done', 'Your RSVP');
         try { $('done').scrollIntoView({ block: 'start' }); $('done').focus({ preventScroll: true }); } catch (x) {}
       });
   });
-  $('again').addEventListener('click', function () { $('done').hidden = true; form.hidden = false; btn.textContent = 'Update my RSVP'; try { form.scrollIntoView({ block: 'start' }); } catch (x) {} });
+  $('again').addEventListener('click', function () { $('done').hidden = true; form.hidden = false; point('rsvp', 'RSVP'); btn.textContent = 'Update my RSVP'; try { form.scrollIntoView({ block: 'start' }); } catch (x) {} });
 
   // ---- "Remove your RSVP" from the link in the email ----
   var q = new URLSearchParams(location.search), rmTok = q.get('remove') || '';
   if (rmTok) {
-    $('rm').hidden = false; form.hidden = true;
+    $('rm').hidden = false; form.hidden = true; point('rm', 'Your RSVP');
     try { $('rm').scrollIntoView({ block: 'center' }); } catch (x) {} // the step they came for, on the first screen
-    $('rm-keep').addEventListener('click', function () { $('rm').hidden = true; form.hidden = false; history.replaceState(null, '', location.pathname); });
+    function rmDone(h, p) { $('rm-h').textContent = h; $('rm-p').textContent = p; $('rm-row').hidden = true; history.replaceState(null, '', location.pathname); }
+    // Keep: the RSVP stays as it is on the list; no empty form that looks like it has to be sent again.
+    $('rm-keep').addEventListener('click', function () { rmDone('Your RSVP is kept', 'See you Sat, Jan 30.'); });
     $('rm-go').addEventListener('click', function () {
       var b = $('rm-go'); b.disabled = true; $('rm-status').textContent = '';
       fetch(API + '?action=wwu_unsub&t=' + encodeURIComponent(rmTok), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t: rmTok }) })
-        .then(function (r) { return r.json().then(function (j) { return r.ok && j && j.ok; }, function () { return false; }); }, function () { return false; })
-        .then(function (ok) {
+        .then(function (r) { return r.json().then(function (j) { return r.ok && j && j.ok ? j : null; }, function () { return null; }); }, function () { return null; })
+        .then(function (j) {
           b.disabled = false;
-          if (!ok) { $('rm-status').textContent = 'Could not remove it. Please try again.'; return; }
-          try { localStorage.removeItem(KEY); } catch (x) {}
-          $('rm-h').textContent = 'Your RSVP was removed'; $('rm-p').textContent = 'Your RSVP and email have been removed.'; $('rm-row').hidden = true;
-          history.replaceState(null, '', location.pathname);
+          if (!j) { $('rm-status').textContent = 'Could not remove it. Please try again.'; return; }
+          if (j.removed) rmDone('Your RSVP was removed', 'Your RSVP and email have been removed.');
+          else rmDone('We could not find that RSVP', 'It may already be removed.');
         });
     });
   }

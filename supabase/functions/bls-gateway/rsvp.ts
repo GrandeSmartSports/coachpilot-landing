@@ -4,17 +4,22 @@
 //
 // Storage: the existing bls_review_responses table (no schema change). review = "winter-warm-up-2027", one row per email
 // (name_key and reviewer_name = the email in lower case), so a new send from the same email updates its RSVP.
-// data = { sport, kids: [division key per kid], note, t: removal token, ip: IP hash for the hourly cap, confirm_at }.
-// No kids' names, no parent name, nothing else.
+// data = { sport, kids: [division key per kid], note, t: removal token, ip: IP hash for the hourly cap }.
+// No kids' names, no parent name, nothing else. When a confirmation goes out, a second row (review
+// "winter-warm-up-2027-sent", same email, empty data) is inserted first: the table's primary key (review, name_key) makes
+// that insert the one atomic "send once" claim, so parallel posts for one email send at most one email. Removing an RSVP
+// deletes both rows.
 //
 // Confirmation email: OFF until bls_board_settings has key "wwu_confirm_email" with value "on" (Coach approves the exact
 // words first). Sent once per RSVP, from the league Gmail as website@blslittleleague.org only (no backup sender), and at
-// most WWU_CONFIRM_HOURLY an hour so the website@ send quota stays safe.
+// most WWU_CONFIRM_HOURLY an hour (database count plus a per-worker count) so the website@ send quota stays safe.
 //
 // Actions: wwu_rsvp (POST, the page), wwu_unsub (GET from the email opens the page's "Remove your RSVP?" step; POST
-// removes the row; one-click List-Unsubscribe POST works too), wwu_report and wwu_delete (admin code, x-admin-pin).
+// removes the row; one-click List-Unsubscribe POST works too), wwu_report (counts only) and wwu_delete (admin code,
+// x-admin-pin, WWU_ADMIN_TRIES wrong codes an hour per IP). The older review_report action is refused for these rows.
 
 export const WWU_REVIEW = "winter-warm-up-2027";
+export const WWU_SENT = "winter-warm-up-2027-sent"; // one row per email that was sent a confirmation (the send-once claim)
 export const WWU_PAGE = "https://go.blslittleleague.org/bls/winter-warm-up/";
 export const WWU_SHORT = "go.blslittleleague.org/warmup";
 export const WWU_GW = "https://geigvuysptjvvqanumld.supabase.co/functions/v1/bls-gateway";
@@ -24,20 +29,23 @@ export const WWU_FROM = "BLS Little League <website@blslittleleague.org>";
 export const WWU_CONFIRM_SETTING = "wwu_confirm_email";
 export const WWU_IP_HOURLY = 8; // new RSVPs from one IP in an hour (a family updating its own RSVP does not add a row)
 export const WWU_CONFIRM_HOURLY = 60;
+export const WWU_ADMIN_TRIES = 5; // wrong admin codes from one IP in an hour before wwu_report and wwu_delete stop answering
 export const MAX_KIDS = 5;
 export const NOTE_MAX = 500;
 const HOUR = 3600_000;
 
 export const WWU_DATE = "Saturday, January 30, 2027";
 export const SPORTS: [string, string][] = [["baseball", "Baseball"], ["softball", "Softball"], ["both", "Both"]];
-// [key, sport, label]. "any" rows show for every sport choice.
+// [key, sport, label]. "any" rows show for every sport choice. "Not registered yet or not sure" belongs to a sport, so a
+// family that picks Both still says which field that kid is coming to (the two sports are at different places).
 export const DIVISIONS: [string, string, string][] = [
   ["bb-tee", "baseball", "Tee Ball"], ["bb-cp", "baseball", "Coach Pitch"], ["bb-aa", "baseball", "AA"], ["bb-aaa", "baseball", "AAA (Minors)"],
   ["bb-majors", "baseball", "Majors"], ["bb-5070", "baseball", "50/70 (Intermediate)"], ["bb-juniors", "baseball", "Juniors"],
   ["sb-cp", "softball", "Coach Pitch"], ["sb-aa", "softball", "AA"], ["sb-aaa", "softball", "AAA (Minors)"], ["sb-majors", "softball", "Majors"], ["sb-juniors", "softball", "Juniors"],
-  ["challenger", "any", "Challenger"], ["unsure", "any", "Not registered yet or not sure"],
+  ["challenger", "any", "Challenger"], ["bb-unsure", "baseball", "Not registered yet or not sure"], ["sb-unsure", "softball", "Not registered yet or not sure"],
 ];
-export const UNSURE = "unsure";
+export const UNSURE_KEYS = ["bb-unsure", "sb-unsure"];
+export const isUnsure = (k: string) => UNSURE_KEYS.includes(k);
 export const mapsUrl = (address: string) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(address);
 export const WWU_EVENTS = [
   { sport: "baseball", label: "Baseball", place: "Allan Yorke Park Field 5", address: "7203 West Tapps Hwy E, Bonney Lake, WA 98391",
@@ -47,17 +55,25 @@ export const WWU_EVENTS = [
 ];
 
 export type Mail = { to: string[]; subject: string; text: string; html: string; headers: Record<string, string> };
-export type WwuData = { sport: string; kids: string[]; note: string; t: string; ip: string; confirm_at?: string };
+export type WwuData = { sport: string; kids: string[]; note: string; t: string; ip: string };
 export type WwuRow = { email: string; data: WwuData; created_at?: string; updated_at?: string };
 export type WwuStore = {
   get(key: string): Promise<WwuRow | null>;
   put(key: string, data: WwuData): Promise<boolean>;
   byToken(t: string): Promise<string | null>;
-  remove(key: string): Promise<boolean>;
+  remove(key: string): Promise<boolean>; // the RSVP and its "sent" row
   ipCount(hash: string, sinceIso: string): Promise<number>;
-  confirmCount(sinceIso: string): Promise<number>;
+  claimConfirm(key: string): Promise<boolean>; // insert the "sent" row; false if it is already there (one email per RSVP)
+  unclaimConfirm(key: string): Promise<boolean>; // Gmail did not take it: take the claim back
+  confirmCount(sinceIso: string): Promise<number>; // "sent" rows made since then
   all(): Promise<WwuRow[]>;
 };
+// Per-worker counters (a backstop to the database counts, which are read and then acted on): new RSVPs per IP hash,
+// confirmations sent, wrong admin codes per IP hash. Check and add happen with no await in between, so parallel
+// requests in one worker cannot all slip past the same count.
+export type WwuMem = { ipNew: Map<string, number[]>; confirms: number[]; adminMiss: Map<string, number[]> };
+export const wwuMem = (): WwuMem => ({ ipNew: new Map(), confirms: [], adminMiss: new Map() });
+const MEM = wwuMem();
 export type WwuDeps = {
   store: WwuStore;
   ipHash(req: Request): Promise<string>;
@@ -67,6 +83,7 @@ export type WwuDeps = {
   now?: () => number;
   token?: () => string;
   log?: (line: string) => void;
+  mem?: WwuMem;
 };
 
 export const emailOk = (e: string) => e.length <= 254 && /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e);
@@ -74,11 +91,13 @@ export function divisionsFor(sport: string): [string, string, string][] {
   return DIVISIONS.filter((d) => d[1] === "any" || sport === "both" || d[1] === sport);
 }
 const divOf = (k: string) => DIVISIONS.find((d) => d[0] === k);
-// "Baseball AA", "Softball Majors", "Challenger", "Not registered yet or not sure"
+// "Baseball AA", "Softball Majors", "Challenger", "Softball (not registered yet or not sure)"
 export function divLabel(k: string): string {
   const d = divOf(k);
   if (!d) return "";
-  return d[1] === "any" ? d[2] : (d[1] === "baseball" ? "Baseball " : "Softball ") + d[2];
+  if (d[1] === "any") return d[2];
+  const sp = d[1] === "baseball" ? "Baseball" : "Softball";
+  return isUnsure(k) ? `${sp} (not registered yet or not sure)` : `${sp} ${d[2]}`;
 }
 // In a one-sport RSVP the sport is already said, so a kid reads "AA"; in a "both" RSVP it reads "Baseball AA".
 export const kidLabel = (k: string, sport: string) => sport === "both" ? divLabel(k) : (divOf(k) || ["", "", ""])[2];
@@ -99,14 +118,13 @@ export function wwuCheck(b: any): { error: string } | { email: string; sport: st
   return { email, sport, kids, note };
 }
 
-// Admin count: families, kids by sport and by division, not registered. Challenger and "not sure" kids count under the
-// family's sport, or "either" when the family picked both.
-export function wwuTotals(rows: WwuRow[]) {
+// Admin count, counts only (no emails, no notes): families, kids by sport and by division, not registered. A Challenger
+// kid counts under the family's sport, or "either" when the family picked both.
+export function wwuTotals(rows: WwuRow[], confirmed = 0) {
   const fam = { baseball: 0, softball: 0, both: 0 };
   const bySport = { baseball: 0, softball: 0, either: 0 };
   const byDiv: Record<string, number> = Object.fromEntries(DIVISIONS.map((d) => [d[0], 0]));
-  let kids = 0, unsureKids = 0, unsureFamilies = 0, confirmed = 0, last = "";
-  const notes: { email: string; note: string; updated_at: string }[] = [];
+  let kids = 0, unsureKids = 0, unsureFamilies = 0, withNote = 0, last = "";
   for (const r of rows) {
     const d = r.data || ({} as WwuData);
     const sport = String(d.sport || "");
@@ -119,33 +137,33 @@ export function wwuTotals(rows: WwuRow[]) {
       kids++; byDiv[k]++;
       const s = div[1] !== "any" ? div[1] : sport === "baseball" || sport === "softball" ? sport : "either";
       (bySport as any)[s]++;
-      if (k === UNSURE) { unsureKids++; anyUnsure = true; }
+      if (isUnsure(k)) { unsureKids++; anyUnsure = true; }
     }
     if (anyUnsure) unsureFamilies++;
-    if (d.confirm_at) confirmed++;
-    if (d.note) notes.push({ email: r.email, note: d.note, updated_at: r.updated_at || "" });
+    if (d.note) withNote++;
     if ((r.updated_at || "") > last) last = r.updated_at || "";
   }
   return {
     families: rows.length, kids, families_by_sport: fam, kids_by_sport: bySport,
     kids_by_division: DIVISIONS.map((d) => ({ key: d[0], label: divLabel(d[0]), kids: byDiv[d[0]] })),
     not_registered: { kids: unsureKids, families: unsureFamilies },
-    confirmations_sent: confirmed, notes, last_rsvp_at: last,
+    families_with_note: withNote, confirmations_sent: confirmed, last_rsvp_at: last,
   };
 }
 
 // ---------- Family confirmation email (draft words: Coach approves before wwu_confirm_email is switched on) ----------
-export const wwuUnsubUrl = (t: string) => `${WWU_GW}?action=wwu_unsub&t=${encodeURIComponent(t)}`;
+export const wwuUnsubUrl = (t: string) => `${WWU_GW}?action=wwu_unsub&t=${encodeURIComponent(t)}`; // List-Unsubscribe header only
+export const wwuRemoveUrl = (t: string) => `${WWU_PAGE}?remove=${encodeURIComponent(t)}`; // the link families see: the league page's Remove step
 const F = "-apple-system,Helvetica,Arial,sans-serif";
 const NAVY = "#00013a", RED = "#cd163f", BLUE = "#1452a0", INK = "#1f2326", MUTE = "#6b7279", LINE = "#dde3ea";
 const st = (size: number, weight: number, lh: number, color: string) => `font-family:${F};font-size:${size}px;font-weight:${weight};line-height:${lh};color:${color}`;
 const esc = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function wwuConfirmMsg(to: string, token: string, rsvp: { sport: string; kids: string[] }): Mail {
-  const u = wwuUnsubUrl(token);
+  const u = wwuUnsubUrl(token), rm = wwuRemoveUrl(token);
   const events = WWU_EVENTS.filter((e) => rsvp.sport === "both" || e.sport === rsvp.sport);
   const kidsLine = `${rsvp.kids.length} ${rsvp.kids.length === 1 ? "kid" : "kids"}: ${rsvp.kids.map((k) => kidLabel(k, rsvp.sport)).join(", ")}`;
-  const unsure = rsvp.kids.includes(UNSURE);
+  const unsure = rsvp.kids.some(isUnsure);
   const lead = "You sent an RSVP for Winter Warm Up on the BLS Little League website. Here are the details so far.";
   const text = [
     "Thanks for your RSVP", "", lead, "",
@@ -153,9 +171,9 @@ export function wwuConfirmMsg(to: string, token: string, rsvp: { sport: string; 
     ...events.flatMap((e) => [`${e.label}: ${e.place}`, e.address, ...(e.extra ? [e.extra] : []), `${e.dirText}: ${mapsUrl(e.dest)}`, ""]),
     "Check in at the welcome table.", "",
     `Your RSVP: ${sportLabel(rsvp.sport)}, ${kidsLine}`, "",
-    ...(unsure ? [`Spring 2027 registration is open. Register for spring: ${PICKER_URL}`, ""] : []),
+    ...(unsure ? [`Not registered for spring yet? Spring 2027 registration is open. Register for spring: ${PICKER_URL}`, ""] : []),
     "BLS Little League", "blslittleleague.org", "",
-    `Plans changed, or didn't sign up for this? Remove your RSVP: ${u}`,
+    `Plans changed, or didn't sign up for this? Remove your RSVP: ${rm}`,
   ].join("\n");
 
   const row = (k: string, v: string) => `<tr><td style="padding:9px 12px 9px 0;border-top:1px solid ${LINE};vertical-align:top;width:92px;${st(13, 700, 1.4, MUTE)}">${k}</td>` +
@@ -179,10 +197,10 @@ export function wwuConfirmMsg(to: string, token: string, rsvp: { sport: string; 
     row("Check in", "At the welcome table.") +
     `</table>` +
     `<p style="margin:16px 0 0;padding:12px 14px;background:#eef3fa;border-radius:10px;${st(15, 400, 1.45, INK)}"><b style="color:${NAVY}">Your RSVP:</b> ${esc(sportLabel(rsvp.sport))}, ${esc(kidsLine)}</p>` +
-    (unsure ? `<p style="margin:18px 0 0;${st(16, 400, 1.45, INK)}">Spring 2027 registration is open.</p>` +
+    (unsure ? `<p style="margin:18px 0 0;${st(16, 400, 1.45, INK)}">Not registered for spring yet? Spring 2027 registration is open.</p>` +
       `<p style="margin:10px 0 0"><a href="${PICKER_URL}" style="display:inline-block;background:${RED};color:#ffffff;text-decoration:none;${st(16, 700, 1, "#ffffff")};padding:14px 22px;border-radius:999px">Register for spring</a></p>` : "") +
     `<p style="margin:22px 0 0;${st(16, 700, 1.4, NAVY)}">BLS Little League<br><a href="https://www.blslittleleague.org/" style="color:${BLUE};font-weight:400">blslittleleague.org</a></p>` +
-    `<div style="margin-top:22px;padding-top:12px;border-top:1px solid ${LINE};${st(12, 400, 1.45, MUTE)}">Plans changed, or didn't sign up for this? <a href="${esc(u)}" style="color:${BLUE}">Remove your RSVP</a>.</div>` +
+    `<div style="margin-top:22px;padding-top:12px;border-top:1px solid ${LINE};${st(12, 400, 1.45, MUTE)}">Plans changed, or didn't sign up for this? <a href="${esc(rm)}" style="color:${BLUE}">Remove your RSVP</a>.</div>` +
     `</div></body></html>`;
   return {
     to: [to], subject: "Thanks for your Winter Warm Up RSVP", text, html,
@@ -209,15 +227,23 @@ export function wwuStore(db: any): WwuStore {
       return data?.name_key ?? null;
     },
     async remove(key) {
-      const { error } = await T().delete().eq("review", WWU_REVIEW).eq("name_key", key);
+      const { error } = await T().delete().in("review", [WWU_REVIEW, WWU_SENT]).eq("name_key", key);
       return !error;
     },
     async ipCount(hash, since) {
       const { count } = await T().select("name_key", { count: "exact", head: true }).eq("review", WWU_REVIEW).eq("data->>ip", hash).gte("updated_at", since);
       return count || 0;
     },
+    async claimConfirm(key) { // primary key (review, name_key): a second insert for the same email fails, so only one send wins
+      const { error } = await T().insert({ review: WWU_SENT, name_key: key, reviewer_name: key, data: {} });
+      return !error;
+    },
+    async unclaimConfirm(key) {
+      const { error } = await T().delete().eq("review", WWU_SENT).eq("name_key", key);
+      return !error;
+    },
     async confirmCount(since) {
-      const { count } = await T().select("name_key", { count: "exact", head: true }).eq("review", WWU_REVIEW).gte("data->>confirm_at", since);
+      const { count } = await T().select("name_key", { count: "exact", head: true }).eq("review", WWU_SENT).gte("created_at", since);
       return count || 0;
     },
     async all() {
@@ -241,13 +267,31 @@ async function readBody(req: Request): Promise<any> {
   return Object.fromEntries(new URLSearchParams(t).entries());
 }
 const tokenOk = (t: string) => /^[a-z0-9]{16,64}$/i.test(t);
+// Times in the last hour, oldest dropped (the list is kept in time order).
+function lastHour(list: number[], now: number): number[] { while (list.length && list[0] <= now - HOUR) list.shift(); return list; }
+function perIp(map: Map<string, number[]>, hash: string): number[] {
+  if (map.size > 5000) map.clear(); // never grows without end in a long-lived worker
+  let l = map.get(hash); if (!l) { l = []; map.set(hash, l); } return l;
+}
 
 export async function wwuHandle(action: string, req: Request, url: URL, d: WwuDeps): Promise<Response | null> {
+  // The older admin list (review_report) prints whole rows (emails, removal tokens, IP hashes); RSVPs are read only
+  // through wwu_report, which gives counts.
+  if (action === "review_report" && (url.searchParams.get("review") || "").startsWith(WWU_REVIEW)) return json({ error: "Use wwu_report for Winter Warm Up." }, 400);
   if (!action.startsWith("wwu_")) return null;
   const now = d.now || (() => Date.now());
   const log = d.log || ((line: string) => console.log(line));
   const newToken = d.token || (() => crypto.randomUUID().replace(/-/g, ""));
-  const isAdmin = async () => { const code = await d.adminCode(); return !!code && (req.headers.get("x-admin-pin") || "") === code; };
+  const mem = d.mem || MEM;
+  // Admin code check with a cap on wrong tries per IP: null when the code is right, else the reply to send.
+  const adminGate = async (): Promise<Response | null> => {
+    const misses = lastHour(perIp(mem.adminMiss, await d.ipHash(req)), now());
+    if (misses.length >= WWU_ADMIN_TRIES) return json({ error: "Too many tries. Please try again in an hour." }, 429);
+    const code = await d.adminCode();
+    if (code && (req.headers.get("x-admin-pin") || "") === code) return null;
+    misses.push(now());
+    return json({ error: "Wrong PIN" }, 401);
+  };
 
   if (action === "wwu_rsvp" && req.method === "POST") {
     const b = await readBody(req);
@@ -257,17 +301,31 @@ export async function wwuHandle(action: string, req: Request, url: URL, d: WwuDe
     const hash = await d.ipHash(req);
     const since = new Date(now() - HOUR).toISOString();
     const prev = await d.store.get(c.email);
-    if (!prev && (await d.store.ipCount(hash, since)) >= WWU_IP_HOURLY) return json({ error: "Too many RSVPs from here. Please try again in an hour." }, 429);
+    if (!prev) { // a new family: hourly cap per IP (database count, then this worker's own count)
+      const busy = { error: "Too many RSVPs from here. Please try again in an hour." };
+      if ((await d.store.ipCount(hash, since)) >= WWU_IP_HOURLY) return json(busy, 429);
+      const mine = lastHour(perIp(mem.ipNew, hash), now());
+      if (mine.length >= WWU_IP_HOURLY) return json(busy, 429);
+      mine.push(now());
+    }
     const data: WwuData = { sport: c.sport, kids: c.kids, note: c.note, t: tokenOk(String(prev?.data?.t || "")) ? prev!.data.t : newToken(), ip: hash };
-    if (prev?.data?.confirm_at) data.confirm_at = prev.data.confirm_at;
     if (!(await d.store.put(c.email, data))) return json({ error: "Could not save that. Please try again." }, 500);
     let emailed = false;
-    if (!data.confirm_at && (await d.setting(WWU_CONFIRM_SETTING)).trim().toLowerCase() === "on") {
-      if ((await d.store.confirmCount(since)) >= WWU_CONFIRM_HOURLY) log("[bls-mail] wwu confirm skipped: hourly cap");
+    if ((await d.setting(WWU_CONFIRM_SETTING)).trim().toLowerCase() === "on") {
+      const sent = lastHour(mem.confirms, now());
+      if (sent.length >= WWU_CONFIRM_HOURLY) log("[bls-mail] wwu confirm skipped: hourly cap (worker)");
       else {
-        const r = await d.send(wwuConfirmMsg(c.email, data.t, data)).catch(() => ({ ok: false, status: undefined }));
-        log(`[bls-mail] wwu confirm path=${r.ok ? "gmail" : "none"}${r.ok ? "" : ` gmail_status=${(r as any).status ?? "no-token"}`}`);
-        if (r.ok) { data.confirm_at = new Date(now()).toISOString(); await d.store.put(c.email, data); emailed = true; }
+        const stamp = now(); sent.push(stamp); // hold a place before any await; given back below if nothing is sent
+        const giveBack = () => { const i = sent.indexOf(stamp); if (i >= 0) sent.splice(i, 1); };
+        if ((await d.store.confirmCount(since)) >= WWU_CONFIRM_HOURLY) { giveBack(); log("[bls-mail] wwu confirm skipped: hourly cap"); }
+        else if (!(await d.store.claimConfirm(c.email))) giveBack(); // this email already had its confirmation (or one is going out now)
+        else {
+          const cur = (await d.store.get(c.email))?.data || data; // the row as saved last, so the remove link matches it
+          const r = await d.send(wwuConfirmMsg(c.email, cur.t, cur)).catch(() => ({ ok: false, status: undefined }));
+          log(`[bls-mail] wwu confirm path=${r.ok ? "gmail" : "none"}${r.ok ? "" : ` gmail_status=${(r as any).status ?? "no-token"}`}`);
+          if (r.ok) emailed = true;
+          else { giveBack(); await d.store.unclaimConfirm(c.email); }
+        }
       }
     }
     return json({ ok: true, emailed });
@@ -287,13 +345,14 @@ export async function wwuHandle(action: string, req: Request, url: URL, d: WwuDe
     }
   }
 
-  if (action === "wwu_report") {
-    if (!(await isAdmin())) return json({ error: "Wrong PIN" }, 401);
-    return json(wwuTotals(await d.store.all()));
+  if (action === "wwu_report") { // counts only
+    const no = await adminGate(); if (no) return no;
+    const [rows, confirmed] = await Promise.all([d.store.all(), d.store.confirmCount(new Date(0).toISOString())]);
+    return json(wwuTotals(rows, confirmed));
   }
 
   if (action === "wwu_delete" && req.method === "POST") { // admin: honor a removal request by email, or clear a test row
-    if (!(await isAdmin())) return json({ error: "Wrong PIN" }, 401);
+    const no = await adminGate(); if (no) return no;
     const b = await readBody(req);
     const email = String(b?.email ?? "").trim().toLowerCase();
     if (!emailOk(email)) return json({ error: "Bad email" }, 400);

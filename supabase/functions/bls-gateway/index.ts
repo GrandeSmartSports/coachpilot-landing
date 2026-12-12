@@ -195,7 +195,7 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const action = url.searchParams.get("action") || "";
   try {
-    const wwu = await wwuHandle(action, req, url, { store: wwuStore(db), ipHash, adminCode, setting: settingValue, send: gmailSend }); // "wwu_" actions only, else null
+    const wwu = await wwuHandle(action, req, url, { store: wwuStore(db), ipHash, adminCode, setting: settingValue, send: gmailSend }); // "wwu_" actions (and review_report asking for RSVP rows) only, else null
     if (wwu) return wwu;
     if (action === "handoff_submit" && req.method === "POST") {
       const b = await readBody(req);
