@@ -1,6 +1,7 @@
 // bls-gateway: BLS Little League board tools. Website review form: no sign-in, reviewer types a name and clicks Send.
 // Table: bls_review_responses (CoachPilot project, bls_ prefix). Admin report behind the BLS board admin code (stored in the database).
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { wwuHandle, wwuStore } from "./rsvp.ts"; // Winter Warm Up RSVP: all of it lives in rsvp.ts
 import { BATCH_MS, BATCH_SIZE, confirmMsg, LEAGUE_ADDR, LEAGUE_FROM, reminderMsg, SEND_TIMEOUT_MS, sendInBatches, sendLeagueFirst } from "./remind.ts";
 
 const REVIEWS: Record<string, { title: string; items: number; url: string; names: string[] }> = {
@@ -194,6 +195,8 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const action = url.searchParams.get("action") || "";
   try {
+    const wwu = await wwuHandle(action, req, url, { store: wwuStore(db), ipHash, adminCode, setting: settingValue, send: gmailSend }); // "wwu_" actions only, else null
+    if (wwu) return wwu;
     if (action === "handoff_submit" && req.method === "POST") {
       const b = await readBody(req);
       if (String(b.website || "").trim()) return json({ ok: true }); // honeypot

@@ -56,6 +56,22 @@
       "permanent": false
     },
     {
+      "source": "/warmup",
+      "has": [
+        {
+          "type": "host",
+          "value": "go.blslittleleague.org"
+        }
+      ],
+      "destination": "/bls/winter-warm-up/",
+      "permanent": false
+    },
+    {
+      "source": "/bls/winter-warm-up",
+      "destination": "/bls/winter-warm-up/",
+      "permanent": false
+    },
+    {
       "source": "/:path((?!fields|bls/|bls-south-hill/|website-updates/|south-hill/|favicon\\.ico$|robots\\.txt$).*)",
       "has": [
         {
