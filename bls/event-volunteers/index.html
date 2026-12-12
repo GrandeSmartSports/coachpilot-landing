@@ -8,17 +8,17 @@
 :root{color-scheme:light;
   --ground:#e9edf3;--card:#fff;--ink:#14213d;--mute:#5b6577;--line:#dde3ea;--navy:#0b2a5b;--head:#0b2a5b;--red:#c8102e;
   --navy-soft:#e8f0fb;--navy-soft-fg:#123a78;--red-soft:#fbe7ec;--chip-line:#b9c3d3;--chip-hover:#f4f6fa;--sel-bg:#0b2a5b;--sel-fg:#fff;
-  --bb:#0b2a5b;--sb:#c8102e;--tile-bg:#fff;--check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230b2a5b' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --bb:#0b2a5b;--sb:#c8102e;--tile-bg:#fff;
   --sh:0 1px 2px rgba(20,33,61,.10),0 8px 24px rgba(20,33,61,.10);--sh-lift:0 2px 4px rgba(20,33,61,.12),0 14px 34px rgba(20,33,61,.16)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --ground:#0d131d;--card:#18212f;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3547;--navy:#9cbcf0;--head:#08203f;--red:#ff6b7f;
   --navy-soft:#1b2d4d;--navy-soft-fg:#cfe0ff;--red-soft:#3a1a24;--chip-line:#3a4a63;--chip-hover:#1f2a3b;--sel-bg:#9cbcf0;--sel-fg:#0d131d;
-  --bb:#2f5fa8;--sb:#d63a55;--tile-bg:#111926;--check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%239cbcf0' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --bb:#2f5fa8;--sb:#d63a55;--tile-bg:#111926;
   --sh:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(156,188,240,.10);--sh-lift:0 2px 4px rgba(0,0,0,.55),0 16px 36px rgba(0,0,0,.5),0 0 0 1px rgba(156,188,240,.14)}}
 :root[data-theme="dark"]{color-scheme:dark;
   --ground:#0d131d;--card:#18212f;--ink:#e8ecf3;--mute:#a3adbd;--line:#2a3547;--navy:#9cbcf0;--head:#08203f;--red:#ff6b7f;
   --navy-soft:#1b2d4d;--navy-soft-fg:#cfe0ff;--red-soft:#3a1a24;--chip-line:#3a4a63;--chip-hover:#1f2a3b;--sel-bg:#9cbcf0;--sel-fg:#0d131d;
-  --bb:#2f5fa8;--sb:#d63a55;--tile-bg:#111926;--check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%239cbcf0' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --bb:#2f5fa8;--sb:#d63a55;--tile-bg:#111926;
   --sh:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.45),0 0 0 1px rgba(156,188,240,.10);--sh-lift:0 2px 4px rgba(0,0,0,.55),0 16px 36px rgba(0,0,0,.5),0 0 0 1px rgba(156,188,240,.14)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scroll-padding-top:64px}
@@ -77,6 +77,7 @@ h2{margin:0;font-size:24px;line-height:1.15;font-weight:800;color:var(--navy)}
 .pchip input:checked+span small{color:inherit;opacity:.85}
 .pchip.wide{grid-column:1/-1}
 .pchip.wide span{min-height:48px;display:flex;align-items:center}
+.pchip.solo span{display:flex;align-items:center}
 @media (max-width:379px){ /* small phones: one name per row, role beside it */
   .people{grid-template-columns:1fr}
   .pchip span{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px}
@@ -102,16 +103,13 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 .evh h2{font-size:21px}
 .evh .p{margin-top:2px;font-size:14.5px;color:var(--mute);line-height:1.35}
 .evh .tbd{display:inline-block;margin-top:4px;font-size:13px;font-weight:800;color:var(--red)}
-.q{margin:16px 0 8px;font-size:17px;font-weight:800;color:var(--ink)}
-.q small{font-size:14px;font-weight:600;color:var(--mute)}
+.q{margin:14px 0 8px;font-size:17px;font-weight:800;color:var(--ink)}
+label.q{display:block}
+.q .hint{display:block;margin-top:1px;font-size:14px;font-weight:600;color:var(--mute);line-height:1.35}
+.asks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.asks .chip span{justify-content:center;height:100%;text-align:center;padding:10px 4px;font-size:15.5px;letter-spacing:-.005em}
 .counts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .counts .chip span{justify-content:center;padding:10px 2px;font-size:17px}
-.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.roles .chip span{height:100%;min-height:48px;font-size:15px;line-height:1.2;padding:6px 8px;gap:7px}
-.roles .chip span::before{content:"";flex:none;width:18px;height:18px;border:2px solid var(--navy);border-radius:5px;background:var(--card);background-repeat:no-repeat;background-position:center}
-.roles .chip input:checked+span::before{border-color:var(--sel-fg);background-color:var(--sel-fg);background-image:var(--check);background-size:14px}
-.otherrole{margin-top:8px}
-.addnote{margin-top:8px;font-size:15.5px}
 .ferr{margin:8px 0 0;font-size:15.5px;font-weight:700;color:var(--red)}
 .ferr:empty{display:none}
 
@@ -213,19 +211,18 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 
 <script id="ev-config" type="application/json">
 {"review":"event-volunteers-2027",
+"ask":[["positions","Specific positions"],["general","General sign up"]],
 "counts":[["0","None"],["1","1"],["2","2"],["3","3"],["4","4"],["5","5"],["6","6"],["8","8"],["10+","10 or more"]],
-"roles":{
-  "warmup":[["station-coach","Station coach"],["station-helper","Station helper"],["group-leader","Group leader"],["pitch-catch","Pitching and catching"],["equipment","Equipment"],["setup","Setup and cleanup"],["other","Other"]],
-  "eval":[["evaluator","Evaluator"],["pitcher","Pitches to hitters"],["fungo","Hits to fielders"],["catcher","Catcher"],["timer","Base running timer"],["group-leader","Group leader"],["score-sheets","Collects score sheets"],["setup","Setup and cleanup"],["other","Other"]]},
 "events":[
-  {"key":"bb-warmup","sport":"baseball","kind":"warmup","title":"Baseball Winter Warm Up","date":"Sat, Jan 30, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"},
-  {"key":"sb-warmup","sport":"softball","kind":"warmup","title":"Softball Winter Warm Up","date":"Sat, Jan 30, 2027","place":"Donald Eismann Elementary turf (DEE)","time":"Time to come"},
-  {"key":"bb-evals","sport":"baseball","kind":"eval","title":"Baseball Evaluations","date":"Sat, Feb 6, 2027","place":"Diamond Sports Training Center","time":"Time to come"},
-  {"key":"sb-evals","sport":"softball","kind":"eval","title":"Softball Evaluations","date":"Date still being set, likely Sun, Feb 7, 2027","place":"Donald Eismann Elementary turf (DEE)","time":"Time to come"},
-  {"key":"bb-makeup","sport":"baseball","kind":"eval","title":"Baseball Evaluations Makeup","date":"Mon, Feb 8, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"}],
+  {"key":"bb-warmup","sport":"baseball","title":"Baseball Winter Warm Up","date":"Sat, Jan 30, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"},
+  {"key":"sb-warmup","sport":"softball","title":"Softball Winter Warm Up","date":"Sat, Jan 30, 2027","place":"Donald Eismann Elementary turf (DEE)","time":"Time to come"},
+  {"key":"bb-evals","sport":"baseball","title":"Baseball Evaluations","date":"Sat, Feb 6, 2027","place":"Diamond Sports Training Center","time":"Time to come"},
+  {"key":"sb-evals","sport":"softball","title":"Softball Evaluations","date":"Date still being set, likely Sun, Feb 7, 2027","place":"Donald Eismann Elementary turf (DEE)","time":"Time to come"},
+  {"key":"bb-makeup","sport":"baseball","title":"Baseball Evaluations Makeup","date":"Mon, Feb 8, 2027","place":"Allan Yorke Park Field 5 (AY5)","time":"Time to come"}],
 "people":[
   {"key":"jeremy-olsen","name":"Jeremy Olsen","title":"VP of Baseball","sports":["baseball"]},
-  {"key":"luke-kress","name":"Luke Kress","title":"VP of Softball","sports":["softball"]}]}
+  {"key":"luke-kress","name":"Luke Kress","title":"VP of Softball","sports":["softball"]},
+  {"key":"ramey-harguess","name":"Ramey Harguess","title":"President","sports":["baseball","softball"]}]}
 </script>
 <script>
 (function () {
@@ -245,7 +242,9 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
   function person(k) { for (var i = 0; i < CFG.people.length; i++) if (CFG.people[i].key === k) return CFG.people[i]; return null; }
   function sports(k) { var pp = person(k); return pp ? pp.sports : k === OTHER ? BOTH : []; }
   function shown() { var sp = sports(S.who); return CFG.events.filter(function (ev) { return sp.indexOf(ev.sport) >= 0; }); }
-  function ans(k) { var a = S.events[k]; if (!a || typeof a !== 'object') a = S.events[k] = {}; if (!Array.isArray(a.roles)) a.roles = []; a.count = a.count || ''; a.other = a.other || ''; a.note = a.note || ''; return a; }
+  var QS = ['ask', 'coaches', 'table']; // the three tap questions on each event card (radio names are "<q>-<event key>")
+  function ans(k) { var a = S.events[k]; if (!a || typeof a !== 'object') a = S.events[k] = {}; QS.forEach(function (q) { a[q] = a[q] || ''; }); a.note = a.note || ''; return a; }
+  function done(a) { return !!a && !!a.ask && !!a.coaches && !!a.table; } // an event counts as answered once all three are tapped
 
   // Date tile from "Sat, Jan 30, 2027" (or "Date still being set, likely Sun, Feb 7, 2027")
   function parts(ev) { var m = ev.date.match(/(Sun|Mon|Tue|Wed|Thu|Fri|Sat), (Jan|Feb|Mar|Apr) (\d+)/); return { dw: m[1], mo: m[2], dd: m[3], tent: /likely/i.test(ev.date) }; }
@@ -268,15 +267,15 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
 
   // ---- who is answering ----
   function pchip(value, name, title, wide) {
-    var l = el('label', 'chip pchip' + (wide ? ' wide' : ''));
+    var l = el('label', 'chip pchip' + (wide ? ' wide' : '') + (title ? '' : ' solo'));
     var i = document.createElement('input'); i.type = 'radio'; i.name = 'who'; i.value = value; i.checked = S.who === value;
     var s = el('span'); s.appendChild(el('b', null, name)); if (title) s.appendChild(el('small', null, title));
     l.appendChild(i); l.appendChild(s); return l;
   }
-  (function () { // the two VPs (each sees their own sport), then Someone else (types a name, sees all five)
+  (function () { // the two VPs (each sees their own sport), Ramey (sees all five), then Someone else (types a name, sees all five)
     var grid = el('div', 'people'); grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', 'Who is answering');
     CFG.people.forEach(function (pp) { grid.appendChild(pchip(pp.key, pp.name, pp.title)); });
-    grid.appendChild(pchip(OTHER, 'Someone else', '', true));
+    grid.appendChild(pchip(OTHER, 'Someone else', '', CFG.people.length % 2 === 0));
     $('who-pick').appendChild(grid);
   })();
   var otherName = $('other-name'); otherName.value = S.name || '';
@@ -299,32 +298,23 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     h.appendChild(tx); lg.appendChild(h); fs.appendChild(lg);
 
     var body = el('div');
-    var q1 = el('div', 'q qn', 'How many volunteers for this event?'); q1.id = 'q1-' + ev.key; body.appendChild(q1);
-    var counts = el('div', 'counts'); counts.setAttribute('role', 'radiogroup'); counts.setAttribute('aria-labelledby', q1.id);
-    CFG.counts.forEach(function (c) { // "10 or more" shows as 10+ so the numbers fit two rows on a phone
-      var l = chip('radio', 'count-' + ev.key, c[0], c[0] === '10+' ? '10+' : c[1]); l.firstChild.checked = a.count === c[0];
-      if (c[0] === '10+') l.firstChild.setAttribute('aria-label', c[1]); counts.appendChild(l);
-    });
-    body.appendChild(counts);
+    function question(q, label, hint, cls, list) { // a question, an optional hint under it, then one row of tap choices
+      var d = el('div', 'q', label); d.id = q + '-q-' + ev.key; if (hint) d.appendChild(el('span', 'hint', hint)); body.appendChild(d);
+      var g = el('div', cls); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-labelledby', d.id);
+      list.forEach(function (c) { // "10 or more" shows as 10+ so the numbers fit two rows on a phone
+        var l = chip('radio', q + '-' + ev.key, c[0], c[0] === '10+' ? '10+' : c[1]); l.firstChild.checked = a[q] === c[0];
+        if (c[0] === '10+') l.firstChild.setAttribute('aria-label', c[1]); g.appendChild(l);
+      });
+      body.appendChild(g);
+    }
+    question('ask', 'How do you want to ask for help?', '', 'asks', CFG.ask);
+    question('coaches', 'Coaches', 'How many do you think you need?', 'counts', CFG.counts);
+    question('table', 'Table and admin help', "Running the table, paperwork, keeping groups moving. Check-in is Daneen's welcome table.", 'counts', CFG.counts);
 
-    var q2 = el('div', 'q', 'Which roles? '); q2.appendChild(el('small', null, 'Tap all that fit')); q2.id = 'q2-' + ev.key; body.appendChild(q2);
-    var roles = el('div', 'roles'); roles.setAttribute('role', 'group'); roles.setAttribute('aria-labelledby', q2.id);
-    CFG.roles[ev.kind].forEach(function (r) { var l = chip('checkbox', 'roles-' + ev.key, r[0], r[1]); l.firstChild.checked = a.roles.indexOf(r[0]) >= 0; roles.appendChild(l); });
-    body.appendChild(roles);
-    var oth = document.createElement('input'); oth.type = 'text'; oth.className = 'otherrole'; oth.id = 'other-' + ev.key; oth.maxLength = 200;
-    oth.placeholder = 'Which other role?'; oth.setAttribute('aria-label', 'Which other role, ' + ev.title); oth.value = a.other; oth.hidden = a.roles.indexOf('other') < 0;
-    oth.addEventListener('input', function () { ans(ev.key).other = oth.value; keep(); });
-    body.appendChild(oth);
-
-    var nb = el('div', 'notebox'); nb.hidden = !a.note; // notes stay folded until "Add a note" is tapped
-    var add = el('button', 'linkbtn addnote', 'Add a note'); add.type = 'button'; add.hidden = !!a.note;
-    add.setAttribute('aria-controls', 'note-' + ev.key); add.setAttribute('aria-expanded', a.note ? 'true' : 'false');
-    var nl = el('label', 'f', 'Notes'); nl.setAttribute('for', 'note-' + ev.key); nb.appendChild(nl);
+    var nl = el('label', 'q', 'Anything the league should know?'); nl.setAttribute('for', 'note-' + ev.key); body.appendChild(nl);
     var ta = document.createElement('textarea'); ta.id = 'note-' + ev.key; ta.rows = 2; ta.maxLength = 1000; ta.value = a.note;
     ta.addEventListener('input', function () { ans(ev.key).note = ta.value; keep(); });
-    nb.appendChild(ta);
-    add.addEventListener('click', function () { add.hidden = true; add.setAttribute('aria-expanded', 'true'); nb.hidden = false; ta.focus(); });
-    body.appendChild(add); body.appendChild(nb);
+    body.appendChild(ta);
     fs.appendChild(body);
     $('events').appendChild(fs);
   });
@@ -343,32 +333,26 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     progress();
   }
   function progress() {
-    var list = shown(), n = list.filter(function (ev) { return S.events[ev.key] && S.events[ev.key].count; }).length;
+    var list = shown(), n = list.filter(function (ev) { return done(S.events[ev.key]); }).length;
     $('count').textContent = list.length ? n + ' of ' + list.length + ' answered' : '';
     $('barfill').style.width = list.length ? (n / list.length * 100) + '%' : '0';
     $('send').textContent = S.sentAt ? 'Send again' : 'Send';
   }
 
   // ---- taps ----
-  form.addEventListener('click', function (e) { // tap a picked number again to clear it
-    var t = e.target; if (!t || t.type !== 'radio' || t.name.indexOf('count-') !== 0) return;
-    var k = t.name.slice(6);
-    if (t.getAttribute('data-was') === '1') { t.checked = false; t.removeAttribute('data-was'); ans(k).count = ''; keep(); return; }
+  function card(name) { var i = name.indexOf('-'), q = name.slice(0, i); return i > 0 && QS.indexOf(q) >= 0 ? { q: q, k: name.slice(i + 1) } : null; } // "coaches-bb-warmup" to coaches, bb-warmup
+  form.addEventListener('click', function (e) { // tap a picked choice again to clear it
+    var t = e.target, c = t && t.type === 'radio' ? card(t.name) : null; if (!c) return;
+    if (t.getAttribute('data-was') === '1') { t.checked = false; t.removeAttribute('data-was'); ans(c.k)[c.q] = ''; keep(); return; }
     form.querySelectorAll('input[name="' + t.name + '"]').forEach(function (i) { i.removeAttribute('data-was'); });
     t.setAttribute('data-was', '1');
   });
   form.addEventListener('change', function (e) {
     var t = e.target; if (!t) return;
     if (t.name === 'who') { S.who = t.value; $('name-err').textContent = ''; keep(); layout(true); if (S.who === OTHER && !otherName.value) otherName.focus({ preventScroll: true }); return; }
-    if (t.name.indexOf('count-') === 0) { ans(t.name.slice(6)).count = t.checked ? t.value : ''; keep(); return; }
-    if (t.name.indexOf('roles-') === 0) {
-      var k = t.name.slice(6), a = ans(k);
-      a.roles = Array.prototype.slice.call(form.querySelectorAll('input[name="' + t.name + '"]:checked')).map(function (i) { return i.value; });
-      var o = $('other-' + k); o.hidden = a.roles.indexOf('other') < 0; if (t.value === 'other' && t.checked) o.focus();
-      keep();
-    }
+    var c = card(t.name); if (c && t.type === 'radio') { ans(c.k)[c.q] = t.checked ? t.value : ''; keep(); }
   });
-  form.querySelectorAll('input[type=radio]:checked').forEach(function (i) { if (i.name.indexOf('count-') === 0) i.setAttribute('data-was', '1'); });
+  form.querySelectorAll('input[type=radio]:checked').forEach(function (i) { if (card(i.name)) i.setAttribute('data-was', '1'); });
 
   // ---- send ----
   var btn = $('send'), status = $('status'), sending = false;
@@ -385,10 +369,10 @@ input[type=text]:focus,textarea:focus{outline:3px solid var(--red);outline-offse
     shown().forEach(function (ev) {
       var a = S.events[ev.key]; if (!a) return;
       var note = String(a.note || '').trim();
-      if (!a.count && !(a.roles || []).length && !note) return;
-      evs[ev.key] = { count: a.count || '', roles: a.roles || [], other: (a.roles || []).indexOf('other') >= 0 ? String(a.other || '').trim() : '', note: note };
+      if (!a.ask && !a.coaches && !a.table && !note) return;
+      evs[ev.key] = { ask: a.ask || '', coaches: a.coaches || '', table: a.table || '', note: note };
     });
-    if (!Object.keys(evs).length && !String(S.general || '').trim()) { say('Tap a number for at least one event first.'); return; }
+    if (!Object.keys(evs).length && !String(S.general || '').trim()) { say('Tap an answer for at least one event first.'); return; }
     sending = true; btn.disabled = true; btn.textContent = 'Sending'; say('');
     fetch(API + '?action=review_submit', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ review: REVIEW, name: name, website: $('hp').value, data: { who: S.who, events: evs, general: String(S.general || '').trim() } }) })
