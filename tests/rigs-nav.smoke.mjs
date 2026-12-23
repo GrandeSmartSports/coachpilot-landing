@@ -22,7 +22,7 @@ const watchdog = setTimeout(() => {
 }, 60000);
 watchdog.unref?.();
 
-const server = spawn("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"], {
+const server = spawn(process.platform === "win32" ? "python" : "python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"], {
   cwd: ROOT, stdio: "ignore",
 });
 process.on("exit", () => server.kill());
