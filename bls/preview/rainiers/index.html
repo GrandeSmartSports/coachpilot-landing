@@ -6,236 +6,318 @@
 <title>Rainiers Day 2027 | Bonney Lake Sumner Little League</title>
 <meta name="description" content="Rainiers Day, Friday June 11, 2027 at Cheney Stadium. Hosted by Bonney Lake Sumner Little League.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0a0f1e">
+<meta name="theme-color" content="#070b16">
 <link rel="icon" href="https://go.blslittleleague.org/bls/assets/bls-logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{--night:#0a0f1e;--night2:#111a33;--ink:#0e1424;--text:#e9edf6;--soft:#a9b4cc;--line:rgba(255,255,255,.12);--gold:#e8b647;--gold2:#f6d488;--paper:#f6f4ef;--card:#ffffff;--mute:#5b6478;--rule:#e5e1d8;}
-  *{box-sizing:border-box;}
+  :root{--night:#070b16;--panel:#0f1629;--panel2:#141d35;--text:#eef1f8;--soft:#a7b2cb;--line:rgba(255,255,255,.12);--gold:#e8b647;--gold2:#f6d488;--photo:url('https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Cheney_Stadium_during_a_game.jpg/1280px-Cheney_Stadium_during_a_game.jpg');}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html{scroll-behavior:smooth;}
-  html,body{margin:0;padding:0;background:var(--night);color:var(--text);font:16px/1.55 Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
-  a{color:inherit;}
-  .in{max-width:1080px;margin:0 auto;padding:0 22px;}
+  html,body{margin:0;padding:0;background:var(--night);color:var(--text);font:16px/1.5 Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
+  .in{max-width:1080px;margin:0 auto;padding:0 20px;}
   h1,h2,h3{font-family:'Inter Tight',Inter,Arial,sans-serif;margin:0;letter-spacing:-.02em;}
+  button{font:inherit;color:inherit;cursor:pointer;}
 
-  /* top bar */
-  .top{position:sticky;top:0;z-index:20;background:rgba(10,15,30,.82);backdrop-filter:saturate(140%) blur(12px);-webkit-backdrop-filter:saturate(140%) blur(12px);border-bottom:1px solid var(--line);}
-  .top .in{display:flex;align-items:center;justify-content:space-between;height:58px;}
-  .host{display:flex;align-items:center;gap:10px;font:600 12px/1.2 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);}
-  .host b{color:#fff;font-weight:700;}
-  .pill{display:inline-block;padding:9px 16px;border-radius:999px;background:var(--gold);color:#1a1300;font:700 14px/1 Inter,sans-serif;text-decoration:none;white-space:nowrap;}
+  .top{position:fixed;top:0;left:0;right:0;z-index:20;transition:background .25s,border-color .25s;border-bottom:1px solid transparent;}
+  .top.solid{background:rgba(7,11,22,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom-color:var(--line);}
+  .top .in{display:flex;align-items:center;justify-content:space-between;height:60px;}
+  .host{display:flex;align-items:center;gap:10px;font:600 12px/1.2 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;}
+  .host img{width:34px;height:34px;background:#fff;border-radius:8px;padding:3px;display:block;}
+  .pill{display:inline-block;padding:10px 18px;border-radius:999px;background:var(--gold);color:#1a1300;font:700 14px/1 Inter,sans-serif;text-decoration:none;white-space:nowrap;}
 
-  /* hero */
-  .hero{position:relative;overflow:hidden;padding:64px 0 56px;background:
-    radial-gradient(900px 420px at 12% -8%,rgba(246,212,136,.22),transparent 62%),
-    radial-gradient(900px 420px at 88% -8%,rgba(246,212,136,.18),transparent 62%),
-    radial-gradient(1200px 520px at 50% 118%,rgba(31,122,76,.42),transparent 60%),
-    linear-gradient(180deg,#0a0f1e 0%,#0f1830 60%,#0c1a22 100%);}
-  .hero:after{content:"";position:absolute;inset:auto 0 0 0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);}
-  .eyebrow{font:600 12px/1.3 Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--gold2);}
-  .hero h1{margin-top:16px;font-weight:800;font-size:clamp(54px,13.5vw,128px);line-height:.92;color:#fff;}
-  .hero h1 span{display:block;font-weight:600;font-size:.3em;letter-spacing:.01em;color:var(--soft);margin-top:14px;line-height:1.2;}
-  .meta{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:28px;padding:0;list-style:none;}
-  .meta li{font:500 16px/1.3 Inter,sans-serif;color:var(--text);}
-  .meta li small{display:block;font:600 11px/1.3 Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--soft);margin-bottom:4px;}
-  .cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:34px;}
-  .btn{display:inline-flex;align-items:center;justify-content:center;height:58px;padding:0 34px;border-radius:14px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1300;font:700 18px/1 'Inter Tight',Inter,sans-serif;text-decoration:none;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 10px 30px rgba(232,182,71,.28);}
-  .btn:hover{filter:brightness(1.05);}
-  .from{font:500 15px/1.35 Inter,sans-serif;color:var(--soft);}
-  .from b{color:#fff;font-weight:700;}
-  .count{margin-top:26px;display:inline-flex;align-items:baseline;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;font:500 14px/1 Inter,sans-serif;color:var(--soft);}
-  .count b{font:700 16px/1 'Inter Tight',sans-serif;color:#fff;}
+  .hero{position:relative;min-height:100svh;display:flex;align-items:flex-end;padding:96px 0 0;background:#0b1220 var(--photo) center 38%/cover no-repeat;}
+  .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,11,22,.55) 0%,rgba(7,11,22,.12) 30%,rgba(7,11,22,.62) 62%,rgba(7,11,22,.97) 100%);}
+  .hero .in{position:relative;width:100%;padding-bottom:26px;}
+  .eyebrow{font:600 12px/1.3 Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--gold2);text-shadow:0 1px 8px rgba(0,0,0,.6);}
+  .hero h1{margin-top:10px;font-weight:800;font-size:clamp(58px,15vw,140px);line-height:.9;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.55);}
+  .where{margin-top:14px;font:600 17px/1.35 Inter,sans-serif;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.7);}
+  .where span{color:var(--gold2);}
+  .cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin-top:22px;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;height:58px;padding:0 34px;border:0;border-radius:14px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1a1300;font:700 18px/1 'Inter Tight',Inter,sans-serif;text-decoration:none;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 12px 34px rgba(0,0,0,.45);}
+  .btn:active{transform:translateY(1px);}
+  .ghost{display:inline-flex;align-items:center;height:58px;padding:0 20px;border-radius:14px;border:1px solid rgba(255,255,255,.45);background:rgba(7,11,22,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;font:600 16px/1 Inter,sans-serif;text-decoration:none;}
 
-  /* light section */
-  .light{background:var(--paper);color:var(--ink);}
-  .sec{padding:56px 0;}
-  .kicker{font:600 12px/1.3 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#9a7416;}
-  .sec h2{margin-top:10px;font-weight:800;font-size:clamp(30px,6vw,44px);line-height:1.05;}
-  .cards{display:grid;grid-template-columns:1fr;gap:14px;margin-top:28px;}
-  .card{background:var(--card);border:1px solid var(--rule);border-radius:18px;padding:22px 22px 24px;box-shadow:0 1px 2px rgba(14,20,36,.04),0 12px 28px rgba(14,20,36,.06);}
-  .card .n{font:700 13px/1 'Inter Tight',sans-serif;color:#9a7416;letter-spacing:.08em;}
-  .card h3{margin-top:12px;font-weight:700;font-size:21px;line-height:1.2;}
-  .card p{margin:8px 0 0;color:var(--mute);font-size:15.5px;}
+  .live{display:grid;grid-template-columns:repeat(3,1fr);margin-top:26px;border:1px solid var(--line);border-radius:16px;background:rgba(10,15,30,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:hidden;}
+  .live div{padding:14px 10px 13px;text-align:center;border-left:1px solid var(--line);}
+  .live div:first-child{border-left:0;}
+  .live b{display:block;font:800 28px/1 'Inter Tight',sans-serif;color:#fff;font-variant-numeric:tabular-nums;}
+  .live small{display:block;margin-top:6px;font:600 10.5px/1.2 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);}
 
-  /* standings */
-  .dark{background:linear-gradient(180deg,#0c1326,#0a0f1e);}
-  .dark .kicker{color:var(--gold2);}
-  .dark h2{color:#fff;}
-  .board{margin-top:26px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.035);overflow:hidden;}
-  .row{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;padding:15px 18px;border-top:1px solid var(--line);}
+  .race{padding:44px 0 30px;scroll-margin-top:60px;}
+  .kicker{font:600 12px/1.3 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--gold2);}
+  .race h2{margin-top:8px;font-weight:800;font-size:clamp(30px,7vw,46px);line-height:1.04;color:#fff;}
+  .tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;}
+  .seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--panel);border:1px solid var(--line);}
+  .seg button{border:0;background:transparent;padding:9px 16px;border-radius:9px;font:600 14px/1 Inter,sans-serif;color:var(--soft);}
+  .seg button.on{background:#fff;color:#0b1020;}
+  .find{flex:1 1 180px;min-width:0;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:#fff;font:500 16px/1 Inter,sans-serif;outline:0;}
+  .find::placeholder{color:#7f8aa6;}
+  .find:focus{border-color:var(--gold);}
+
+  .podium{display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:8px;align-items:end;margin-top:22px;}
+  .pod{border:1px solid var(--line);border-radius:14px 14px 0 0;background:linear-gradient(180deg,var(--panel2),var(--panel));padding:12px 8px 12px;text-align:center;min-width:0;}
+  .pod .pl{font:800 13px/1 'Inter Tight',sans-serif;color:var(--soft);letter-spacing:.08em;}
+  .pod .tn{margin-top:8px;font:700 14px/1.2 'Inter Tight',sans-serif;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pod .ct{margin-top:6px;font:800 30px/1 'Inter Tight',sans-serif;color:#fff;font-variant-numeric:tabular-nums;}
+  .pod.p1{padding-top:22px;padding-bottom:26px;border-color:rgba(246,212,136,.55);background:linear-gradient(180deg,rgba(232,182,71,.22),var(--panel));}
+  .pod.p1 .pl{color:var(--gold2);}
+  .pod.p1 .ct{font-size:40px;color:var(--gold2);}
+  .pod.p2{padding-bottom:18px;}
+
+  .list{margin-top:10px;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden;}
+  .row{border-top:1px solid var(--line);}
   .row:first-child{border-top:0;}
-  .rk{font:700 15px/1 'Inter Tight',sans-serif;color:var(--soft);}
-  .row.lead .rk{color:var(--gold2);}
-  .nm{min-width:0;}
+  .row > button{display:grid;grid-template-columns:34px 1fr auto 18px;align-items:center;gap:10px;width:100%;padding:14px 14px;border:0;background:transparent;text-align:left;}
+  .rk{font:700 14px/1 'Inter Tight',sans-serif;color:var(--soft);font-variant-numeric:tabular-nums;}
+  .nm{min-width:0;display:block;}
   .nm b{display:block;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .nm i{display:block;font-style:normal;font-size:13px;color:var(--soft);}
-  .bar{height:3px;border-radius:2px;background:rgba(255,255,255,.1);margin-top:9px;overflow:hidden;}
-  .bar u{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));}
-  .ct{font:800 24px/1 'Inter Tight',sans-serif;color:#fff;text-align:right;}
-  .ct small{display:block;margin-top:4px;font:500 11px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);}
-  #all{display:none;}
-  #all:target{display:block;}
-  .more{display:inline-block;margin-top:16px;color:var(--gold2);font-weight:600;text-decoration:none;border-bottom:1px solid rgba(246,212,136,.45);padding-bottom:2px;}
-  #all:target ~ .more{display:none;}
-  .stamp{margin-top:14px;font-size:13px;color:var(--soft);}
+  .nm i{display:block;font-style:normal;font-size:12.5px;color:var(--soft);}
+  .bar{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.09);margin-top:8px;overflow:hidden;}
+  .bar u{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .9s cubic-bezier(.2,.8,.2,1);}
+  .n{font:800 22px/1 'Inter Tight',sans-serif;color:#fff;text-align:right;font-variant-numeric:tabular-nums;}
+  .chev{width:9px;height:9px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);transition:transform .2s;justify-self:center;margin-top:-4px;}
+  .row.open .chev{transform:rotate(-135deg);margin-top:4px;}
+  .row.mine{background:rgba(232,182,71,.10);box-shadow:inset 3px 0 0 var(--gold);}
+  .more{display:none;padding:0 14px 16px 14px;}
+  .row.open .more{display:block;}
+  .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .facts div{background:rgba(255,255,255,.05);border-radius:10px;padding:10px 8px;text-align:center;}
+  .facts b{display:block;font:800 18px/1 'Inter Tight',sans-serif;color:#fff;}
+  .facts small{display:block;margin-top:5px;font:600 10px/1.2 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);}
+  .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+  .mini{height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;font:600 13.5px/1 Inter,sans-serif;color:#fff;}
+  .mini.gold{background:var(--gold);border-color:var(--gold);color:#1a1300;text-decoration:none;display:inline-flex;align-items:center;}
+  .none{padding:22px 16px;color:var(--soft);text-align:center;}
+  .showall{display:block;width:100%;margin-top:10px;height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;font:600 15px/1 Inter,sans-serif;color:#fff;}
+  .stamp{margin-top:12px;font-size:13px;color:var(--soft);}
 
-  /* steps */
-  .steps{display:grid;grid-template-columns:1fr;gap:0;margin-top:26px;border-top:1px solid var(--rule);}
-  .step{display:grid;grid-template-columns:52px 1fr;gap:6px 14px;padding:20px 0;border-bottom:1px solid var(--rule);}
-  .step .n{grid-row:span 2;font:800 30px/1 'Inter Tight',sans-serif;color:#c9a33d;}
-  .step h3{font-weight:700;font-size:19px;}
-  .step p{margin:0;color:var(--mute);font-size:15.5px;}
+  .know{padding:26px 0 40px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;}
+  .k{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px 14px 15px;}
+  .k small{display:block;font:600 10.5px/1.2 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);}
+  .k b{display:block;margin-top:7px;font:700 16px/1.25 'Inter Tight',sans-serif;color:#fff;}
 
-  /* closing */
-  .close{padding:60px 0 120px;text-align:center;background:
-    radial-gradient(700px 300px at 50% 0%,rgba(246,212,136,.16),transparent 65%),var(--night);}
-  .close h2{font-weight:800;font-size:clamp(30px,7vw,52px);color:#fff;line-height:1.05;}
-  .close p{margin:12px auto 0;max-width:30em;color:var(--soft);}
-  .close .btn{margin-top:26px;}
-  .foot{border-top:1px solid var(--line);padding:26px 0 110px;color:var(--soft);font-size:13px;}
-  .foot .in{display:flex;align-items:center;gap:12px;}
-  .foot img{width:34px;height:34px;display:block;background:#fff;border-radius:8px;padding:3px;}
-
-  /* phone action bar */
-  .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(10,15,30,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;}
-  .dock div{font:500 13px/1.3 Inter,sans-serif;color:var(--soft);}
-  .dock div b{display:block;font:700 16px/1.2 'Inter Tight',sans-serif;color:#fff;}
-  .dock .btn{height:48px;padding:0 24px;font-size:16px;border-radius:12px;}
+  .foot{border-top:1px solid var(--line);padding:22px 0 112px;color:var(--soft);font-size:12.5px;line-height:1.5;}
+  .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(7,11,22,.93);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;transform:translateY(110%);transition:transform .25s;}
+  .dock.show{transform:none;}
+  .dock div{font:500 13px/1.3 Inter,sans-serif;color:var(--soft);min-width:0;}
+  .dock div b{display:block;font:700 16px/1.2 'Inter Tight',sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dock .btn{height:48px;padding:0 22px;font-size:16px;border-radius:12px;flex:none;}
 
   @media (min-width:760px){
-    .hero{padding:96px 0 84px;}
-    .cards{grid-template-columns:repeat(3,1fr);gap:18px;}
-    .steps{grid-template-columns:repeat(3,1fr);border-top:0;gap:28px;}
-    .step{border-bottom:0;border-top:2px solid var(--ink);padding:18px 0 0;grid-template-columns:1fr;}
-    .step .n{grid-row:auto;}
-    .sec{padding:84px 0;}
-    .dock{display:none;}
+    .hero{min-height:92vh;background-position:center 45%;}
+    .hero .in{padding-bottom:44px;}
+    .live{max-width:560px;}
+    .podium{max-width:720px;gap:14px;}
+    .pod .tn{font-size:17px;}
+    .grid{grid-template-columns:repeat(4,1fr);}
+    .race{padding-top:70px;}
     .foot{padding-bottom:30px;}
-    .close{padding:90px 0;}
+    .dock{display:none;}
   }
+  @media (prefers-reduced-motion:reduce){.bar u{transition:none;}html{scroll-behavior:auto;}}
 </style>
 </head>
 <body>
 <!-- Event date June 11, 2027 is TO BE CONFIRMED with the Tacoma Rainiers. Change config.eventDate in sample-data.js. -->
-<!-- First pitch time and ticket price are not set yet. They show as "To be announced" from the two constants in the script below. -->
+<!-- Background photo: "Cheney Stadium during a game" by Kenny Rowland, CC BY-SA 4.0, Wikimedia Commons. Credit is shown in the footer. Swap --photo for a league photo any time. -->
 
-<div class="top">
+<div class="top" id="top">
   <div class="in">
-    <div class="host"><b>BLSLL</b> presents</div>
-    <a class="pill go" href="#checkout" data-checkout-url="">Get tickets</a>
+    <div class="host"><img src="https://go.blslittleleague.org/bls/assets/bls-logo.png" alt=""><span>BLSLL presents</span></div>
+    <a class="pill go" href="#checkout">Get tickets</a>
   </div>
 </div>
 
-<header class="hero">
+<header class="hero" id="hero">
   <div class="in">
-    <div class="eyebrow">Bonney Lake Sumner Little League presents</div>
-    <h1>Rainiers Day<span>A night at Cheney Stadium with the whole league</span></h1>
-    <ul class="meta">
-      <li><small>Date</small><span id="date">Friday, June 11, 2027</span></li>
-      <li><small>Venue</small>Cheney Stadium, Tacoma</li>
-      <li><small>First pitch</small><span id="pitch">To be announced</span></li>
-    </ul>
+    <div class="eyebrow">Bonney Lake Sumner Little League</div>
+    <h1>Rainiers<br>Day</h1>
+    <div class="where"><span id="date">Friday, June 11, 2027</span><br>Cheney Stadium, Tacoma</div>
     <div class="cta">
-      <a class="btn go" href="#checkout" data-checkout-url="">Get tickets</a>
-      <div class="from">Ticket <b class="price">price to be announced</b><br>Delivered by email</div>
+      <a class="btn go" href="#checkout">Get tickets</a>
+      <a class="ghost" href="#race">Team race</a>
     </div>
-    <div class="count"><b id="days">0</b> days to go</div>
+    <div class="live">
+      <div><b id="lTix">0</b><small>Tickets claimed</small></div>
+      <div><b id="lTeams">0</b><small>Teams in</small></div>
+      <div><b id="lDays">0</b><small>Days to go</small></div>
+    </div>
   </div>
 </header>
 
-<section class="light sec">
-  <div class="in">
-    <div class="kicker">The event</div>
-    <h2>One night, one league, one section</h2>
-    <div class="cards">
-      <div class="card"><div class="n">01</div><h3>Sit with your league</h3><p>BLSLL families are seated together at the ballpark.</p></div>
-      <div class="card"><div class="n">02</div><h3>Every ticket gives back</h3><p>Rainiers Day is a fundraiser. Part of each ticket goes back to BLSLL.</p></div>
-      <div class="card"><div class="n">03</div><h3>Tickets by email</h3><p>Digital tickets arrive in your inbox from the league.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="dark sec" id="standings">
+<section class="race" id="race">
   <div class="in">
     <div class="kicker">Team ticket race</div>
-    <h2>Which team brings the biggest crowd?</h2>
-    <div class="board" id="top5"></div>
-    <div class="board" id="all" style="margin-top:12px"></div>
-    <a class="more" href="#all">See every team</a>
+    <h2>Who brings the biggest crowd?</h2>
+    <div class="tools">
+      <div class="seg" role="tablist">
+        <button class="on" id="mTeam" role="tab" aria-selected="true">Teams</button>
+        <button id="mDiv" role="tab" aria-selected="false">Divisions</button>
+      </div>
+      <input class="find" id="find" type="search" placeholder="Find your team" autocomplete="off" aria-label="Find your team">
+    </div>
+    <div class="podium" id="podium"></div>
+    <div class="list" id="list"></div>
+    <button class="showall" id="showall">Show every team</button>
     <div class="stamp" id="stamp"></div>
   </div>
 </section>
 
-<section class="light sec">
+<section class="know">
   <div class="in">
-    <div class="kicker">Getting your tickets</div>
-    <h2>Three quick steps</h2>
-    <div class="steps">
-      <div class="step"><div class="n">1</div><h3>Choose your tickets</h3><p>Pick how many seats your family needs.</p></div>
-      <div class="step"><div class="n">2</div><h3>Name your team</h3><p>Add your player's division and team so your seats count in the race.</p></div>
-      <div class="step"><div class="n">3</div><h3>Check your email</h3><p>Your tickets are sent to the address you used at checkout.</p></div>
+    <div class="kicker">Know before you go</div>
+    <div class="grid">
+      <div class="k"><small>First pitch</small><b id="pitch">To be announced</b></div>
+      <div class="k"><small>Ticket price</small><b class="price">To be announced</b></div>
+      <div class="k"><small>Seats</small><b>With your league</b></div>
+      <div class="k"><small>Tickets</small><b>Sent by email</b></div>
     </div>
   </div>
 </section>
 
-<section class="close">
-  <div class="in">
-    <h2>See you at the ballpark</h2>
-    <p>Bring the family, the grandparents and the neighbors. Everyone is welcome.</p>
-    <a class="btn go" href="#checkout" data-checkout-url="">Get tickets</a>
-  </div>
-</section>
-
 <footer class="foot">
-  <div class="in"><img src="https://go.blslittleleague.org/bls/assets/bls-logo.png" alt=""><div>Hosted by Bonney Lake Sumner Little League</div></div>
+  <div class="in">Hosted by Bonney Lake Sumner Little League. A fundraiser for BLSLL.<br>Photo: Cheney Stadium by Kenny Rowland, CC BY-SA 4.0.</div>
 </footer>
 
-<div class="dock">
-  <div><b id="dockDate">Fri, June 11</b><span class="price">Price to be announced</span></div>
-  <a class="btn go" href="#checkout" data-checkout-url="">Get tickets</a>
+<div class="dock" id="dock">
+  <div><b>Rainiers Day</b><span id="dockSub">Fri, June 11</span></div>
+  <a class="btn go" href="#checkout">Get tickets</a>
 </div>
 
 <script src="sample-data.js"></script>
 <script>
 (function () {
-  // The two values not decided yet. Set TICKET_PRICE to a number (for example 28) and FIRST_PITCH to a time (for example '7:05 PM').
+  // Not decided yet. Set TICKET_PRICE to a number (for example 28) and FIRST_PITCH to a time (for example '7:05 PM').
   var TICKET_PRICE = null;
   var FIRST_PITCH = null;
   // One checkout link for every "Get tickets" button. Empty means the buttons do nothing yet.
   var CHECKOUT_URL = '';
+  var SAMPLE = true; // set to false when sample-data.js is replaced with real sales
 
   var D = window.RAINIERS_DATA, orders = D.orders;
   function $(id) { return document.getElementById(id); }
   function each(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   var ev = new Date(D.config.eventDate + 'T12:00:00');
   $('date').textContent = ev.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  $('dockDate').textContent = ev.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric' });
+  $('dockSub').textContent = ev.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric' });
   if (FIRST_PITCH) { $('pitch').textContent = FIRST_PITCH; }
-  if (TICKET_PRICE !== null) { each('.price', function (el) { el.textContent = "$" + TICKET_PRICE; }); }
-  var days = Math.max(0, Math.ceil((ev - new Date()) / 86400000));
-  $('days').textContent = days;
+  if (TICKET_PRICE !== null) { each('.price', function (el) { el.textContent = '$' + TICKET_PRICE; }); }
 
   each('.go', function (a) {
-    a.setAttribute('data-checkout-url', CHECKOUT_URL);
-    a.addEventListener('click', function (e) {
-      var u = a.getAttribute('data-checkout-url');
-      if (u) { a.href = u; } else { e.preventDefault(); }
-    });
+    a.addEventListener('click', function (e) { if (CHECKOUT_URL) { a.href = CHECKOUT_URL; } else { e.preventDefault(); } });
   });
 
-  var by = {}, total = 0;
-  orders.forEach(function (o) { total += o.qty; (by[o.team] = by[o.team] || { team: o.team, division: o.division, n: 0 }).n += o.qty; });
-  var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n || a.team.localeCompare(b.team); });
-  var max = list.length ? list[0].n : 1;
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function row(t, i) {
-    return '<div class="row' + (i === 0 ? ' lead' : '') + '"><div class="rk">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</div><div class="nm"><b>' + esc(t.team) + '</b><i>' + esc(t.division) + '</i><div class="bar"><u style="width:' + Math.round(t.n / max * 100) + '%"></u></div></div><div class="ct">' + t.n + '<small>' + (t.n === 1 ? 'ticket' : 'tickets') + '</small></div></div>';
+  var teams = {}, divs = {}, total = 0;
+  orders.forEach(function (o) {
+    total += o.qty;
+    var t = teams[o.team] = teams[o.team] || { name: o.team, sub: o.division, n: 0, orders: 0 };
+    t.n += o.qty; t.orders += 1;
+    var d = divs[o.division] = divs[o.division] || { name: o.division, sub: '', n: 0, orders: 0, teams: {} };
+    d.n += o.qty; d.orders += 1; d.teams[o.team] = 1;
+  });
+  function ranked(obj) { return Object.keys(obj).map(function (k) { return obj[k]; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); }); }
+  var teamList = ranked(teams), divList = ranked(divs);
+  divList.forEach(function (d, i) { d.sub = plural(Object.keys(d.teams).length, 'team'); d.rank = i + 1; });
+  teamList.forEach(function (t, i) { t.rank = i + 1; });
+
+  function countUp(el, to) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = to; return; }
+    var t0 = null, dur = 900;
+    function step(ts) { if (!t0) t0 = ts; var p = Math.min(1, (ts - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); else el.textContent = to; }
+    el.textContent = to; requestAnimationFrame(step);
   }
-  $('top5').innerHTML = list.slice(0, 5).map(row).join('');
-  $('all').innerHTML = list.slice(5).map(function (t, i) { return row(t, i + 5); }).join('');
-  $('stamp').textContent = total + ' tickets claimed across ' + list.length + ' teams (sample numbers)';
+  countUp($('lTix'), total);
+  countUp($('lTeams'), teamList.length);
+  countUp($('lDays'), Math.max(0, Math.ceil((ev - new Date()) / 86400000)));
+
+  var mode = 'team', query = '', showAll = false, openKey = null, mine = null;
+  try { mine = localStorage.getItem('rainiersMyTeam'); } catch (e) {}
+
+  function render() {
+    var src = mode === 'team' ? teamList : divList;
+    var max = src.length ? src[0].n : 1;
+    var q = query.trim().toLowerCase();
+    var searching = q.length > 0;
+
+    var pod = $('podium');
+    if (searching || src.length < 3) { pod.style.display = 'none'; }
+    else {
+      pod.style.display = '';
+      var order = [src[1], src[0], src[2]], cls = ['p2', 'p1', 'p3'], lab = ['2nd', '1st', '3rd'];
+      pod.innerHTML = order.map(function (x, i) { return '<div class="pod ' + cls[i] + '"><div class="pl">' + lab[i] + '</div><div class="tn">' + esc(x.name) + '</div><div class="ct">' + x.n + '</div></div>'; }).join('');
+    }
+
+    var rows = src.filter(function (x) { return !searching || (x.name + ' ' + x.sub).toLowerCase().indexOf(q) !== -1; });
+    if (!searching) { rows = rows.filter(function (x) { return x.rank > 3; }); }
+    var limit = (searching || showAll || mode === 'div') ? rows.length : 5;
+    var shown = rows.slice(0, limit);
+    if (mode === 'team' && mine && !searching && !showAll) {
+      var m = teams[mine];
+      if (m && m.rank > 3 && shown.indexOf(m) === -1) { shown.push(m); }
+    }
+
+    $('list').innerHTML = shown.length ? shown.map(function (x) {
+      var isMine = mode === 'team' && x.name === mine;
+      var open = openKey === mode + ':' + x.name;
+      var gap = src[0].n - x.n;
+      return '<div class="row' + (isMine ? ' mine' : '') + (open ? ' open' : '') + '" data-k="' + esc(x.name) + '">' +
+        '<button aria-expanded="' + open + '"><span class="rk">' + (x.rank < 10 ? '0' : '') + x.rank + '</span>' +
+        '<span class="nm"><b>' + esc(x.name) + (isMine ? ' (your team)' : '') + '</b><i>' + esc(x.sub) + '</i><span class="bar"><u data-w="' + Math.round(x.n / max * 100) + '"></u></span></span>' +
+        '<span class="n">' + x.n + '</span><span class="chev"></span></button>' +
+        '<div class="more"><div class="facts">' +
+        '<div><b>' + x.orders + '</b><small>' + (x.orders === 1 ? 'Family' : 'Families') + '</small></div>' +
+        '<div><b>' + Math.round(x.n / total * 100) + '%</b><small>Of all tickets</small></div>' +
+        '<div><b>' + (gap === 0 ? 'Tied' : gap) + '</b><small>' + (gap === 0 ? 'For 1st' : 'Behind 1st') + '</small></div></div>' +
+        (mode === 'team' ? '<div class="acts"><a class="mini gold go2" href="#checkout">Add tickets for this team</a><button class="mini pick" data-t="' + esc(x.name) + '">' + (isMine ? 'Not my team' : 'This is my team') + '</button></div>' : '') +
+        '</div></div>';
+    }).join('') : '<div class="none">No match yet.</div>';
+
+    $('list').style.display = (shown.length || searching) ? '' : 'none';
+    var sa = $('showall');
+    sa.style.display = (mode === 'team' && !searching && rows.length > 5) ? '' : 'none';
+    sa.textContent = showAll ? 'Show fewer' : 'Show every team';
+    $('stamp').textContent = plural(total, 'ticket') + ' claimed across ' + plural(teamList.length, 'team') + (SAMPLE ? ' (sample numbers)' : '');
+    $('mTeam').className = mode === 'team' ? 'on' : ''; $('mDiv').className = mode === 'div' ? 'on' : '';
+    $('mTeam').setAttribute('aria-selected', mode === 'team'); $('mDiv').setAttribute('aria-selected', mode === 'div');
+    $('find').placeholder = mode === 'team' ? 'Find your team' : 'Find a division';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { each('#list .bar u', function (u) { u.style.width = u.getAttribute('data-w') + '%'; }); }); });
+  }
+
+  $('mTeam').addEventListener('click', function () { mode = 'team'; openKey = null; render(); });
+  $('mDiv').addEventListener('click', function () { mode = 'div'; openKey = null; render(); });
+  $('find').addEventListener('input', function () { query = this.value; render(); });
+  $('showall').addEventListener('click', function () { showAll = !showAll; render(); });
+  $('list').addEventListener('click', function (e) {
+    if (!e.target.closest) { return; }
+    var pick = e.target.closest('.pick');
+    if (pick) {
+      var t = pick.getAttribute('data-t');
+      mine = (mine === t) ? null : t;
+      try { if (mine) localStorage.setItem('rainiersMyTeam', mine); else localStorage.removeItem('rainiersMyTeam'); } catch (err) {}
+      render(); return;
+    }
+    var buy = e.target.closest('.go2');
+    if (buy) { if (CHECKOUT_URL) { buy.href = CHECKOUT_URL; } else { e.preventDefault(); } return; }
+    var head = e.target.closest('.row > button');
+    if (head) {
+      var k = mode + ':' + head.parentNode.getAttribute('data-k');
+      openKey = openKey === k ? null : k; render();
+    }
+  });
+
+  function onScroll() {
+    var y = window.scrollY || document.documentElement.scrollTop;
+    $('top').className = 'top' + (y > 40 ? ' solid' : '');
+    $('dock').className = 'dock' + (y > $('hero').offsetHeight * 0.6 ? ' show' : '');
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  render();
 })();
 </script>
 </body>
