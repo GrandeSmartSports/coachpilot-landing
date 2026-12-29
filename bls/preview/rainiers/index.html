@@ -49,6 +49,7 @@
 
   .race{padding:40px 0 34px;scroll-margin-top:60px;background:linear-gradient(180deg,var(--page) 0%,#dcecff 100%);}
   .kicker{font:800 12px/1.3 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--sky);}
+    .sub{margin:8px 0 0;color:var(--soft);font-weight:500;}
   .race h2{margin-top:8px;font-weight:800;font-size:clamp(30px,7vw,46px);line-height:1.04;color:var(--ink);}
   .tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;}
   .seg{display:inline-flex;padding:4px;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(15,36,71,.08);}
@@ -100,6 +101,16 @@
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;}
   .k{border-radius:14px;background:#fff;padding:14px 14px 15px;box-shadow:0 6px 16px rgba(0,60,20,.18);}
   .k small{display:block;font:700 10.5px/1.2 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);}
+  .k span{display:block;margin-top:3px;font-size:13.5px;color:var(--soft);}
+  .k.wide{grid-column:1/-1;}
+  .dir{display:inline-flex;align-items:center;height:44px;margin-top:12px;padding:0 18px;border-radius:11px;background:var(--sky);color:#fff;font:700 14.5px/1 Inter,sans-serif;text-decoration:none;}
+  .lots{list-style:none;margin:8px 0 0;padding:0;}
+  .lots li{display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #edf2fa;}
+  .lots li:first-child{border-top:0;}
+  .lots li b{margin:0;font:800 15px/1.2 'Inter Tight',sans-serif;}
+  .lots li span{margin:0;}
+  .lots li i{font:800 17px/1 'Inter Tight',sans-serif;font-style:normal;color:var(--grass);}
+  .src{margin:14px 0 0;font-size:12.5px;color:#eaffd9;}
   .k b{display:block;margin-top:7px;font:700 16px/1.25 'Inter Tight',sans-serif;color:var(--ink);}
 
   .foot{background:#fff;padding:22px 0 112px;color:var(--soft);font-size:12.5px;line-height:1.5;}
@@ -116,6 +127,7 @@
     .podium{max-width:720px;gap:14px;}
     .pod .tn{font-size:17px;}
     .grid{grid-template-columns:repeat(4,1fr);}
+    .k.wide{grid-column:span 2;}
     .race{padding-top:60px;}
     .foot{padding-bottom:30px;}
     .dock{display:none;}
@@ -141,7 +153,7 @@
     <div class="where"><span id="date">Friday, June 11, 2027</span><br>Cheney Stadium, Tacoma</div>
     <div class="cta">
       <a class="btn go" href="#checkout">Get tickets</a>
-      <a class="ghost" href="#race">Team race</a>
+      <a class="ghost" href="#race">Ticket race</a>
     </div>
     <div class="live">
       <div><b id="lTix">0</b><small>Tickets claimed</small></div>
@@ -153,11 +165,13 @@
 
 <section class="race" id="race">
   <div class="in">
-    <div class="kicker">Team ticket race</div>
+    <div class="kicker">The ticket race</div>
     <h2>Who brings the biggest crowd?</h2>
+    <p class="sub">Two contests: top team and top player.</p>
     <div class="tools">
       <div class="seg" role="tablist">
         <button class="on" id="mTeam" role="tab" aria-selected="true">Teams</button>
+        <button id="mPlayer" role="tab" aria-selected="false">Players</button>
         <button id="mDiv" role="tab" aria-selected="false">Divisions</button>
       </div>
       <input class="find" id="find" type="search" placeholder="Find your team" autocomplete="off" aria-label="Find your team">
@@ -173,11 +187,21 @@
   <div class="in">
     <div class="kicker">Know before you go</div>
     <div class="grid">
-      <div class="k"><small>First pitch</small><b id="pitch">To be announced</b></div>
       <div class="k"><small>Ticket price</small><b class="price">To be announced</b></div>
-      <div class="k"><small>Seats</small><b>With your league</b></div>
-      <div class="k"><small>Tickets</small><b>Sent by email</b></div>
+      <div class="k"><small>First pitch</small><b id="pitch">To be announced</b></div>
+      <div class="k wide"><small>Where</small><b>Cheney Stadium</b><span>2502 S. Tyler St., Tacoma, WA 98405</span>
+        <a class="dir" href="https://www.google.com/maps/dir/?api=1&amp;destination=Cheney+Stadium+2502+S+Tyler+St+Tacoma+WA+98405" target="_blank" rel="noopener">Get directions</a></div>
+      <div class="k wide"><small>Parking, card only</small>
+        <ul class="lots"><li><b>Lot A</b><span>Enter from S Tyler St</span><i>$20</i></li><li><b>Lot B</b><span>Enter from S 19th St</span><i>$10</i></li><li><b>Lot C</b><span>Near Fred Meyer Garden Center</span><i>$10</i></li></ul>
+        <a class="dir" href="https://www.google.com/maps/dir/?api=1&amp;destination=Cheney+Stadium+Parking+2502+S+Tyler+St+Tacoma+WA+98405" target="_blank" rel="noopener">Directions to parking</a></div>
+      <div class="k"><small>Gates open</small><b>90 minutes before first pitch</b></div>
+      <div class="k"><small>Bags</small><b>Clear only</b><span>12 x 12 x 6 inches or smaller</span></div>
+      <div class="k"><small>Food and drink</small><b>No outside food</b><span>A sealed clear water bottle is fine</span></div>
+      <div class="k"><small>Paying inside</small><b>Cards only</b><span>No cash at the stadium</span></div>
+      <div class="k"><small>Little ones</small><b>Under 3 are free</b><span>They sit on a lap</span></div>
+      <div class="k"><small>Your tickets</small><b>On your phone</b><span>Save them before you arrive</span></div>
     </div>
+    <p class="src">Stadium details are from the Tacoma Rainiers fan guide, 2026 season.</p>
   </div>
 </section>
 
@@ -216,16 +240,20 @@
     a.addEventListener('click', function (e) { if (CHECKOUT_URL) { a.href = CHECKOUT_URL; } else { e.preventDefault(); } });
   });
 
-  var teams = {}, divs = {}, total = 0;
+  var teams = {}, divs = {}, players = {}, total = 0;
   orders.forEach(function (o) {
     total += o.qty;
     var t = teams[o.team] = teams[o.team] || { name: o.team, sub: o.division, n: 0, orders: 0 };
     t.n += o.qty; t.orders += 1;
     var d = divs[o.division] = divs[o.division] || { name: o.division, sub: '', n: 0, orders: 0, teams: {} };
     d.n += o.qty; d.orders += 1; d.teams[o.team] = 1;
+    var pk = o.player + '|' + o.team;
+    var p = players[pk] = players[pk] || { name: o.player, sub: o.team, n: 0, orders: 0 };
+    p.n += o.qty; p.orders += 1;
   });
   function ranked(obj) { return Object.keys(obj).map(function (k) { return obj[k]; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); }); }
-  var teamList = ranked(teams), divList = ranked(divs);
+  var teamList = ranked(teams), divList = ranked(divs), playerList = ranked(players);
+  playerList.forEach(function (p, i) { p.rank = i + 1; });
   divList.forEach(function (d, i) { d.sub = plural(Object.keys(d.teams).length, 'team'); d.rank = i + 1; });
   teamList.forEach(function (t, i) { t.rank = i + 1; });
 
@@ -243,7 +271,7 @@
   try { mine = localStorage.getItem('rainiersMyTeam'); } catch (e) {}
 
   function render() {
-    var src = mode === 'team' ? teamList : divList;
+    var src = mode === 'team' ? teamList : mode === 'player' ? playerList : divList;
     var max = src.length ? src[0].n : 1;
     var q = query.trim().toLowerCase();
     var searching = q.length > 0;
@@ -267,14 +295,15 @@
 
     $('list').innerHTML = shown.length ? shown.map(function (x) {
       var isMine = mode === 'team' && x.name === mine;
-      var open = openKey === mode + ':' + x.name;
+      var rowKey = x.name + (mode === 'player' ? '|' + x.sub : '');
+      var open = openKey === mode + ':' + rowKey;
       var gap = src[0].n - x.n;
-      return '<div class="row' + (isMine ? ' mine' : '') + (open ? ' open' : '') + '" data-k="' + esc(x.name) + '">' +
+      return '<div class="row' + (isMine ? ' mine' : '') + (open ? ' open' : '') + '" data-k="' + esc(rowKey) + '">' +
         '<button aria-expanded="' + open + '"><span class="rk">' + (x.rank < 10 ? '0' : '') + x.rank + '</span>' +
         '<span class="nm"><b>' + esc(x.name) + (isMine ? ' (your team)' : '') + '</b><i>' + esc(x.sub) + '</i><span class="bar"><u data-w="' + Math.round(x.n / max * 100) + '"></u></span></span>' +
         '<span class="n">' + x.n + '</span><span class="chev"></span></button>' +
         '<div class="more"><div class="facts">' +
-        '<div><b>' + x.orders + '</b><small>' + (x.orders === 1 ? 'Family' : 'Families') + '</small></div>' +
+        '<div><b>' + x.orders + '</b><small>' + (mode === 'player' ? (x.orders === 1 ? 'Order' : 'Orders') : (x.orders === 1 ? 'Family' : 'Families')) + '</small></div>' +
         '<div><b>' + Math.round(x.n / total * 100) + '%</b><small>Of all tickets</small></div>' +
         '<div><b>' + (gap === 0 ? 'Tied' : gap) + '</b><small>' + (gap === 0 ? 'For 1st' : 'Behind 1st') + '</small></div></div>' +
         (mode === 'team' ? '<div class="acts"><a class="mini gold go2" href="#checkout">Add tickets for this team</a><button class="mini pick" data-t="' + esc(x.name) + '">' + (isMine ? 'Not my team' : 'This is my team') + '</button></div>' : '') +
@@ -283,17 +312,18 @@
 
     $('list').style.display = (shown.length || searching) ? '' : 'none';
     var sa = $('showall');
-    sa.style.display = (mode === 'team' && !searching && rows.length > 5) ? '' : 'none';
-    sa.textContent = showAll ? 'Show fewer' : 'Show every team';
+    sa.style.display = (mode !== 'div' && !searching && rows.length > 5) ? '' : 'none';
+    sa.textContent = showAll ? 'Show fewer' : (mode === 'player' ? 'Show every player' : 'Show every team');
     $('stamp').textContent = plural(total, 'ticket') + ' claimed across ' + plural(teamList.length, 'team') + (SAMPLE ? ' (sample numbers)' : '');
-    $('mTeam').className = mode === 'team' ? 'on' : ''; $('mDiv').className = mode === 'div' ? 'on' : '';
+    $('mTeam').className = mode === 'team' ? 'on' : ''; $('mDiv').className = mode === 'div' ? 'on' : ''; $('mPlayer').className = mode === 'player' ? 'on' : ''; $('mPlayer').setAttribute('aria-selected', mode === 'player');
     $('mTeam').setAttribute('aria-selected', mode === 'team'); $('mDiv').setAttribute('aria-selected', mode === 'div');
-    $('find').placeholder = mode === 'team' ? 'Find your team' : 'Find a division';
+    $('find').placeholder = mode === 'team' ? 'Find your team' : mode === 'player' ? 'Find a player' : 'Find a division';
     requestAnimationFrame(function () { requestAnimationFrame(function () { each('#list .bar u', function (u) { u.style.width = u.getAttribute('data-w') + '%'; }); }); });
   }
 
   $('mTeam').addEventListener('click', function () { mode = 'team'; openKey = null; render(); });
-  $('mDiv').addEventListener('click', function () { mode = 'div'; openKey = null; render(); });
+  $('mDiv').addEventListener('click', function () { mode = 'div'; openKey = null; showAll = false; render(); });
+  $('mPlayer').addEventListener('click', function () { mode = 'player'; openKey = null; showAll = false; render(); });
   $('find').addEventListener('input', function () { query = this.value; render(); });
   $('showall').addEventListener('click', function () { showAll = !showAll; render(); });
   $('list').addEventListener('click', function (e) {

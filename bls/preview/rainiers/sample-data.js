@@ -17,6 +17,9 @@
     'Softball Majors': ['SM Lightning', 'SM Titans', 'SM Cobras']
   };
   var divisions = Object.keys(teams);
+  var firsts = ['Avery','Mason','Harper','Eli','Nora','Wyatt','Ruby','Jack','Lila','Owen','Piper','Cole','Sadie','Finn','Maya','Reid','Ivy','Luke','Tessa','Gus'];
+  var lasts = 'BCDGHKLMPRSTW';
+  function playerFor(team, i) { var h = 0, k; for (k = 0; k < team.length; k++) { h = (h * 31 + team.charCodeAt(k)) % 9973; } var slot = (i * 7) % 4; return firsts[(h + slot * 3) % firsts.length] + ' ' + lasts.charAt((h + slot) % lasts.length) + '.'; }
   var orders = [];
   var seed = 7;
   function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
@@ -34,6 +37,7 @@
       email: 'family' + i + '@example.org',
       division: d,
       team: t,
+      player: playerFor(t, i), // the player who gets credit for the sale
       qty: qty,
       paid: qty * config.price,
       date: '2027-' + mm + '-' + (dd < 10 ? '0' + dd : dd),

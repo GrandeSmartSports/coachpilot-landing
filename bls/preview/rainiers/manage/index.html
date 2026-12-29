@@ -81,7 +81,7 @@
   <section class="lead" id="leader"></section>
 
   <section class="cols">
-    <div class="box"><h2>Sales by team <span class="seg" id="seg"><button data-m="team" class="on">Team</button><button data-m="division">Division</button></span></h2><div id="rank"></div></div>
+    <div class="box"><h2>Sales by team <span class="seg" id="seg"><button data-m="team" class="on">Team</button><button data-m="player">Player</button><button data-m="division">Division</button></span></h2><div id="rank"></div></div>
     <div class="box"><h2>Sales over time</h2><div class="bar-note">Tickets per day</div><div class="bars" id="bars"></div><div class="axis" id="axis"></div></div>
   </section>
 
@@ -92,7 +92,7 @@
       <button class="chip" id="fUnsent">Not sent yet</button>
       <button class="dl" id="dl">Download list (CSV)</button>
     </div>
-    <div class="scroll"><table><thead><tr><th>Buyer</th><th>Division</th><th>Team</th><th class="n">Qty</th><th class="n">Paid</th><th>Sent</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Buyer</th><th>Division</th><th>Team</th><th>Player</th><th class="n">Qty</th><th class="n">Paid</th><th>Sent</th></tr></thead><tbody id="rows"></tbody></table></div>
   </section>
 </div>
 <script src="../sample-data.js"></script>
@@ -114,13 +114,13 @@
 
   function group(key) {
     var m = {};
-    O.forEach(function (o) { var g = m[o[key]] = m[o[key]] || { name: o[key], n: 0, orders: 0, div: o.division }; g.n += o.qty; g.orders++; });
+    O.forEach(function (o) { var k = key === 'player' ? o.player + '|' + o.team : o[key]; var g = m[k] = m[k] || { name: o[key], n: 0, orders: 0, div: key === 'player' ? o.team : o.division }; g.n += o.qty; g.orders++; });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
   }
   function renderRank(mode) {
     var g = group(mode), max = g.length ? g[0].n : 1;
     $('rank').innerHTML = g.map(function (x, i) {
-      return '<div class="rk"><div class="i">' + (i + 1) + '</div><div><b>' + esc(x.name) + (mode === 'team' ? ' <span style="font-weight:400;color:var(--mute);font-size:12px">' + esc(x.div) + '</span>' : '') + '</b><div class="bar"><u style="width:' + Math.round(x.n / max * 100) + '%"></u></div></div><div class="c">' + x.n + '<small>' + x.orders + (x.orders === 1 ? ' order' : ' orders') + '</small></div></div>';
+      return '<div class="rk"><div class="i">' + (i + 1) + '</div><div><b>' + esc(x.name) + (mode !== 'division' ? ' <span style="font-weight:400;color:var(--mute);font-size:12px">' + esc(x.div) + '</span>' : '') + '</b><div class="bar"><u style="width:' + Math.round(x.n / max * 100) + '%"></u></div></div><div class="c">' + x.n + '<small>' + x.orders + (x.orders === 1 ? ' order' : ' orders') + '</small></div></div>';
     }).join('');
     document.querySelector('.box h2').firstChild.nodeValue = 'Sales by ' + mode + ' ';
   }
@@ -132,8 +132,8 @@
   });
   renderRank('team');
 
-  var tg = group('team'), dg = group('division');
-  $('leader').innerHTML = '<div><div class="k">Contest leader, team</div><div class="t">' + esc(tg[0].name) + '</div></div><div><div class="k">Top division</div><div class="t">' + esc(dg[0].name) + '</div></div><div class="n">' + tg[0].n + '<small>tickets</small></div>';
+  var tg = group('team'), dg = group('division'), pg = group('player');
+  $('leader').innerHTML = '<div><div class="k">Contest leader, team</div><div class="t">' + esc(tg[0].name) + '</div></div><div><div class="k">Contest leader, player</div><div class="t">' + esc(pg[0].name) + ', ' + pg[0].n + '</div></div><div class="n">' + tg[0].n + '<small>tickets</small></div>';
 
   var days = {};
   O.forEach(function (o) { days[o.date] = (days[o.date] || 0) + o.qty; });
@@ -145,7 +145,7 @@
   function renderRows() {
     var list = onlyUnsent ? unsent : O;
     $('rows').innerHTML = list.map(function (o) {
-      return '<tr><td>' + esc(o.buyer) + '</td><td>' + esc(o.division) + '</td><td>' + esc(o.team) + '</td><td class="n">' + o.qty + '</td><td class="n">' + money(o.paid) + '</td><td><span class="pill ' + (o.sent ? 'yes' : 'no') + '">' + (o.sent ? 'Sent' : 'Not sent') + '</span></td></tr>';
+      return '<tr><td>' + esc(o.buyer) + '</td><td>' + esc(o.division) + '</td><td>' + esc(o.team) + '</td><td>' + esc(o.player) + '</td><td class="n">' + o.qty + '</td><td class="n">' + money(o.paid) + '</td><td><span class="pill ' + (o.sent ? 'yes' : 'no') + '">' + (o.sent ? 'Sent' : 'Not sent') + '</span></td></tr>';
     }).join('');
     $('fAll').classList.toggle('on', !onlyUnsent); $('fUnsent').classList.toggle('on', onlyUnsent);
   }
@@ -156,8 +156,8 @@
   $('dl').onclick = function () {
     var list = onlyUnsent ? unsent : O;
     function q(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
-    var lines = ['id,buyer,email,division,team,qty,paid,date,sent'].concat(list.map(function (o) {
-      return [o.id, o.buyer, o.email, o.division, o.team, o.qty, o.paid, o.date, o.sent ? 'yes' : 'no'].map(q).join(',');
+    var lines = ['id,buyer,email,division,team,player,qty,paid,date,sent'].concat(list.map(function (o) {
+      return [o.id, o.buyer, o.email, o.division, o.team, o.player, o.qty, o.paid, o.date, o.sent ? 'yes' : 'no'].map(q).join(',');
     }));
     var blob = new Blob([lines.join('\r\n')], { type: 'text/csv' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = onlyUnsent ? 'rainiers-not-sent.csv' : 'rainiers-orders.csv';
