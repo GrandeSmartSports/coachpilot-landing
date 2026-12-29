@@ -229,7 +229,7 @@
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = to; return; }
     var t0 = null, dur = 900;
     function step(ts) { if (!t0) t0 = ts; var p = Math.min(1, (ts - t0) / dur); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); else el.textContent = to; }
-    el.textContent = to; requestAnimationFrame(step);
+    requestAnimationFrame(step); setTimeout(function () { t0 = -1e9; el.textContent = to; }, 1300);
   }
   countUp($('lTix'), total);
   countUp($('lTeams'), teamList.length);
