@@ -100,23 +100,32 @@
   .showall{display:block;width:100%;margin-top:10px;height:48px;border-radius:12px;border:2px solid var(--sky);background:#fff;font:700 15px/1 Inter,sans-serif;color:var(--sky);}
   .stamp{margin-top:12px;font-size:13px;color:var(--soft);}
 
-  .know{padding:30px 0 34px;background:linear-gradient(180deg,#2bb257,#1c8f42);}
+  .know{padding:34px 0 38px;background:linear-gradient(180deg,#2bb257,#1c8f42);color:#fff;}
   .know .kicker{color:#eaffd9;}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;}
-  .k{border-radius:14px;background:#fff;padding:14px 14px 15px;box-shadow:0 6px 16px rgba(0,60,20,.18);}
-  .k small{display:block;font:700 10.5px/1.2 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);}
-  .k span{display:block;margin-top:3px;font-size:13.5px;color:var(--soft);}
-  .k.wide{grid-column:1/-1;}
-  .dir{display:inline-flex;align-items:center;height:44px;margin-top:12px;padding:0 18px;border-radius:11px;background:var(--sky);color:#fff;font:700 14.5px/1 Inter,sans-serif;text-decoration:none;}
-  .lots{list-style:none;margin:8px 0 0;padding:0;}
-  .lots li{display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #edf2fa;}
+  .stub{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;border-radius:16px;background:var(--ink);box-shadow:0 10px 24px rgba(0,50,20,.28);overflow:hidden;}
+  .stub div{padding:16px 12px 17px;text-align:center;border-left:2px dashed rgba(255,255,255,.22);min-width:0;}
+  .stub div:first-child{border-left:0;}
+  .stub small{display:block;font:700 10px/1.2 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--sun2);}
+  .stub b{display:block;margin-top:7px;font:800 17px/1.15 'Inter Tight',sans-serif;color:#fff;}
+  .kcols{display:grid;gap:26px;margin-top:26px;}
+  .kg h3{margin:0 0 4px;padding-bottom:9px;border-bottom:2px solid rgba(255,255,255,.3);font:800 20px/1.1 'Inter Tight',sans-serif;color:#fff;}
+  .klist{list-style:none;margin:0;padding:0;}
+  .klist li{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;padding:12px 0;border-top:1px solid rgba(255,255,255,.18);}
+  .klist li:first-child{border-top:0;}
+  .ico{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--sun);}
+  .ico svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+  .klist b{display:block;font:700 16.5px/1.25 'Inter Tight',sans-serif;color:#fff;}
+  .klist span:not(.ico){display:block;margin-top:2px;font-size:14px;line-height:1.35;color:#e6f7e9;}
+  .klist.park{margin-top:14px;border-top:1px solid rgba(255,255,255,.18);}
+  .dir{display:inline-flex;align-items:center;height:44px;margin:2px 0 0 52px;padding:0 18px;border-radius:11px;background:#fff;color:var(--ink);font:700 14.5px/1 Inter,sans-serif;text-decoration:none;}
+  .dir.ghost{margin-top:10px;background:transparent;border:2px solid rgba(255,255,255,.75);color:#fff;}
+  .lots{list-style:none;margin:0 0 0 52px;padding:0;}
+  .lots li{display:grid;grid-template-columns:50px 1fr auto;align-items:baseline;gap:8px;padding:7px 0;border-top:1px dashed rgba(255,255,255,.25);}
   .lots li:first-child{border-top:0;}
-  .lots li b{margin:0;font:800 15px/1.2 'Inter Tight',sans-serif;}
-  .lots li span{margin:0;}
-  .lots li i{font:800 17px/1 'Inter Tight',sans-serif;font-style:normal;color:var(--grass);}
-  .src{margin:14px 0 0;font-size:12.5px;color:#eaffd9;}
-  .k b{display:block;margin-top:7px;font:700 16px/1.25 'Inter Tight',sans-serif;color:var(--ink);}
-
+  .lots li b{font:800 15px/1.2 'Inter Tight',sans-serif;color:#fff;}
+  .lots li span{font-size:14px;color:#e6f7e9;}
+  .lots li i{font:800 17px/1 'Inter Tight',sans-serif;font-style:normal;color:var(--sun2);}
+  .src{margin:22px 0 0;font-size:12.5px;color:#eaffd9;}
   .foot{background:#fff;padding:22px 0 112px;color:var(--soft);font-size:12.5px;line-height:1.5;}
   .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 -4px 18px rgba(15,36,71,.14);display:flex;align-items:center;justify-content:space-between;gap:12px;transform:translateY(110%);transition:transform .25s;}
   .dock.show{transform:none;}
@@ -130,8 +139,9 @@
     .live{max-width:560px;}
     .podium{max-width:720px;gap:14px;}
     .pod .tn{font-size:17px;}
-    .grid{grid-template-columns:repeat(4,1fr);}
-    .k.wide{grid-column:span 2;}
+    .kcols{grid-template-columns:1.25fr 1fr 1fr;gap:36px;}
+    .stub b{font-size:24px;}
+    .stub div{padding:22px 16px;}
     .race{padding-top:60px;}
     .foot{padding-bottom:30px;}
     .dock{display:none;}
@@ -190,20 +200,39 @@
 <section class="know">
   <div class="in">
     <div class="kicker">Know before you go</div>
-    <div class="grid">
-      <div class="k"><small>Ticket price</small><b class="price">To be announced</b></div>
-      <div class="k"><small>First pitch</small><b id="pitch">To be announced</b></div>
-      <div class="k wide"><small>Where</small><b>Cheney Stadium</b><span>2502 S. Tyler St., Tacoma, WA 98405</span>
-        <a class="dir" href="https://www.google.com/maps/dir/?api=1&amp;destination=Cheney+Stadium+2502+S+Tyler+St+Tacoma+WA+98405" target="_blank" rel="noopener">Get directions</a></div>
-      <div class="k wide"><small>Parking, card only</small>
+    <div class="stub">
+      <div><small>Ticket price</small><b class="price">To be announced</b></div>
+      <div><small>First pitch</small><b id="pitch">To be announced</b></div>
+      <div><small>Gates open</small><b>90 minutes early</b></div>
+    </div>
+    <div class="kcols">
+      <div class="kg">
+        <h3>Getting there</h3>
+        <ul class="klist">
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5c0 5.3 7 11.5 7 11.5z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><div><b>Cheney Stadium</b><span>2502 S. Tyler St., Tacoma, WA 98405</span></div></li>
+        </ul>
+        <a class="dir" href="https://www.google.com/maps/dir/?api=1&amp;destination=Cheney+Stadium+2502+S+Tyler+St+Tacoma+WA+98405" target="_blank" rel="noopener">Get directions</a>
+        <ul class="klist park">
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-4l2-5h12l2 5v4"/><path d="M3 16h18v2H3z"/><circle cx="7.5" cy="14" r="1"/><circle cx="16.5" cy="14" r="1"/></svg></span><div><b>Parking</b><span>Card only at every lot</span></div></li>
+        </ul>
         <ul class="lots"><li><b>Lot A</b><span>Enter from S Tyler St</span><i>$20</i></li><li><b>Lot B</b><span>Enter from S 19th St</span><i>$10</i></li><li><b>Lot C</b><span>Near Fred Meyer Garden Center</span><i>$10</i></li></ul>
-        <a class="dir" href="https://www.google.com/maps/dir/?api=1&amp;destination=Cheney+Stadium+Parking+2502+S+Tyler+St+Tacoma+WA+98405" target="_blank" rel="noopener">Directions to parking</a></div>
-      <div class="k"><small>Gates open</small><b>90 minutes before first pitch</b></div>
-      <div class="k"><small>Bags</small><b>Clear only</b><span>12 x 12 x 6 inches or smaller</span></div>
-      <div class="k"><small>Food and drink</small><b>No outside food</b><span>A sealed clear water bottle is fine</span></div>
-      <div class="k"><small>Paying inside</small><b>Cards only</b><span>No cash at the stadium</span></div>
-      <div class="k"><small>Little ones</small><b>Under 3 are free</b><span>They sit on a lap</span></div>
-      <div class="k"><small>Your tickets</small><b>On your phone</b><span>Save them before you arrive</span></div>
+        <a class="dir ghost" href="https://www.google.com/maps/dir/?api=1&amp;destination=Cheney+Stadium+Parking+2502+S+Tyler+St+Tacoma+WA+98405" target="_blank" rel="noopener">Directions to parking</a>
+      </div>
+      <div class="kg">
+        <h3>At the gate</h3>
+        <ul class="klist">
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></svg></span><div><b>Tickets on your phone</b><span>Save them before you arrive</span></div></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><div><b>Clear bags only</b><span>12 x 12 x 6 inches or smaller</span></div></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/></svg></span><div><b>Under 3 are free</b><span>They sit on a lap</span></div></li>
+        </ul>
+      </div>
+      <div class="kg">
+        <h3>Inside the park</h3>
+        <ul class="klist">
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l-1.2 16H8.200z"/><path d="M7.4 9h9.2"/></svg></span><div><b>No outside food</b><span>A sealed clear water bottle is fine</span></div></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg></span><div><b>Cards only</b><span>No cash at the stadium</span></div></li>
+        </ul>
+      </div>
     </div>
     <p class="src">Stadium details are from the Tacoma Rainiers fan guide, 2026 season.</p>
   </div>
