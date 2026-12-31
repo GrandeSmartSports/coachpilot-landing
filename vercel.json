@@ -34,6 +34,17 @@
       "permanent": false
     },
     {
+      "source": "/rainiers",
+      "has": [
+        {
+          "type": "host",
+          "value": "go.blslittleleague.org"
+        }
+      ],
+      "destination": "/bls/preview/rainiers/",
+      "permanent": false
+    },
+    {
       "source": "/register",
       "has": [
         {
