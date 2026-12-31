@@ -77,6 +77,10 @@
   .nm{min-width:0;display:block;}
   .nm b{display:block;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .nm i{display:block;font-style:normal;font-size:12.5px;color:var(--soft);}
+  .nm .pt{display:flex;align-items:center;gap:8px;min-width:0;}
+  .nm .pt b{flex:0 1 auto;min-width:0;}
+  .nm .pt em{flex:0 0 auto;max-width:55%;margin-left:auto;font-style:normal;font-weight:600;font-size:12px;color:var(--sky);background:#e8f2ff;border-radius:999px;padding:3px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pod .tm{margin-top:3px;font:600 11.5px/1.2 'Inter Tight',sans-serif;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .bar{display:block;height:6px;border-radius:3px;background:#e6eefa;margin-top:8px;overflow:hidden;}
   .bar u{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,var(--sky),var(--sky2));transition:width .9s cubic-bezier(.2,.8,.2,1);}
   .n{font:800 22px/1 'Inter Tight',sans-serif;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;}
@@ -281,7 +285,7 @@
     else {
       pod.style.display = '';
       var order = [src[1], src[0], src[2]], cls = ['p2', 'p1', 'p3'], lab = ['2nd', '1st', '3rd'];
-      pod.innerHTML = order.map(function (x, i) { return '<div class="pod ' + cls[i] + '"><div class="pl">' + lab[i] + '</div><div class="tn">' + esc(x.name) + '</div><div class="ct">' + x.n + '</div></div>'; }).join('');
+      pod.innerHTML = order.map(function (x, i) { return '<div class="pod ' + cls[i] + '"><div class="pl">' + lab[i] + '</div><div class="tn">' + esc(x.name) + '</div>' + (mode === 'player' ? '<div class="tm">' + esc(x.sub) + '</div>' : '') + '<div class="ct">' + x.n + '</div></div>'; }).join('');
     }
 
     var rows = src.filter(function (x) { return !searching || (x.name + ' ' + x.sub).toLowerCase().indexOf(q) !== -1; });
@@ -300,7 +304,7 @@
       var gap = src[0].n - x.n;
       return '<div class="row' + (isMine ? ' mine' : '') + (open ? ' open' : '') + '" data-k="' + esc(rowKey) + '">' +
         '<button aria-expanded="' + open + '"><span class="rk">' + (x.rank < 10 ? '0' : '') + x.rank + '</span>' +
-        '<span class="nm"><b>' + esc(x.name) + (isMine ? ' (your team)' : '') + '</b><i>' + esc(x.sub) + '</i><span class="bar"><u data-w="' + Math.round(x.n / max * 100) + '"></u></span></span>' +
+        '<span class="nm">' + (mode === 'player' ? '<span class="pt"><b>' + esc(x.name) + '</b><em>' + esc(x.sub) + '</em></span>' : '<b>' + esc(x.name) + (isMine ? ' (your team)' : '') + '</b><i>' + esc(x.sub) + '</i>') + '<span class="bar"><u data-w="' + Math.round(x.n / max * 100) + '"></u></span></span>' +
         '<span class="n">' + x.n + '</span><span class="chev"></span></button>' +
         '<div class="more"><div class="facts">' +
         '<div><b>' + x.orders + '</b><small>' + (mode === 'player' ? (x.orders === 1 ? 'Order' : 'Orders') : (x.orders === 1 ? 'Family' : 'Families')) + '</small></div>' +
